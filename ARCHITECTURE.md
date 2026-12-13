@@ -216,7 +216,7 @@ erDiagram
 - **`BODYWEIGHT_ENTRY` stands alone** with no foreign keys, one entry per calendar day; logging again on the
   same day replaces that day's value. It is the table bodyweight exercises will read from when they are
   added.
-- **Starter content.** First launch seeds 15 muscles and 43 common exercises from `seed/library.json`, all
+- **Starter content.** First launch seeds 15 muscles and 37 common exercises from `seed/library.json`, all
   editable and deletable. The file refers to muscles by name; IDs are assigned on insert.
 - **RPE is optional per set.** Its field is hidden until the RPE toggle on the exercise card is switched on,
   and starts on when a set already has a value. It is recorded and shown but not used in any calculation yet.

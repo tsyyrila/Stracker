@@ -95,7 +95,7 @@ same screens.
   </tr>
 </table>
 
-- **Exercise and muscle library.** Starts with 15 muscles and 43 common exercises. Create, rename and archive
+- **Exercise and muscle library.** Starts with 15 muscles and 37 common exercises. Create, rename and archive
   your own, set each exercise as compound or isolation, and tap muscles to mark them primary or secondary.
 - **Settings.** kg or lb, the first day of the week, and a highlight color from presets or any hex or RGB value;
   buttons, charts and selected states all follow it.

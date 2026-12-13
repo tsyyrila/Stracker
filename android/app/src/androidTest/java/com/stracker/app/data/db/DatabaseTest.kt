@@ -46,7 +46,7 @@ class DatabaseTest {
         val muscles = db.libraryDao().observeMuscles().first()
         val exercises = db.libraryDao().observeExercises().first()
         assertEquals(15, muscles.size)
-        assertEquals(43, exercises.size)
+        assertEquals(37, exercises.size)
         val bench = exercises.single { it.name == "Bench press" }
         val mappings = db.libraryDao().observeAllMappings().first().filter { it.exerciseId == bench.id }
         assertEquals(listOf("Chest"), mappings.filter { it.role.name == "PRIMARY" }.map { it.muscleName })

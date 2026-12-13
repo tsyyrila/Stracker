@@ -2,7 +2,7 @@ import type { ExerciseType } from '../db/types';
 
 export const ISOLATION_KEYWORDS = [
   'curl', 'raise', 'extension', 'fly', 'pec deck', 'crunch', 'sit-up', 'shrug', 'pushdown',
-  'skull crusher', 'straight-arm', 'external rotation', 'face pull', 'kickback', 'pullover',
+  'skull crusher', 'skullcrusher', 'straight-arm', 'external rotation', 'face pull', 'kickback', 'pullover',
 ];
 
 export function guessExerciseType(name: string): ExerciseType {

@@ -16,17 +16,14 @@
 
     { "name": "Overhead press",             "primary": ["Front delts"],                        "secondary": ["Side delts", "Triceps"] },
     { "name": "Dumbbell shoulder press",    "primary": ["Front delts"],                        "secondary": ["Side delts", "Triceps"] },
-    { "name": "Lateral raise",              "primary": ["Side delts"],                         "secondary": [] },
+    { "name": "Dumbbell lateral raise",     "primary": ["Side delts"],                         "secondary": [] },
     { "name": "Reverse pec deck",           "primary": ["Rear delts"],                         "secondary": ["Upper back"] },
-    { "name": "Face pull",                  "primary": ["Rear delts"],                         "secondary": ["Upper back"] },
 
     { "name": "Barbell row",                "primary": ["Upper back", "Lats"],                 "secondary": ["Biceps", "Rear delts", "Lower back"] },
     { "name": "Dumbbell row",               "primary": ["Lats"],                               "secondary": ["Upper back", "Biceps"] },
     { "name": "Seated cable row",           "primary": ["Upper back"],                         "secondary": ["Lats", "Biceps"] },
-    { "name": "T-bar row",                  "primary": ["Upper back"],                         "secondary": ["Lats", "Biceps"] },
     { "name": "Lat pulldown",               "primary": ["Lats"],                               "secondary": ["Biceps", "Upper back"] },
-    { "name": "Straight-arm pulldown",      "primary": ["Lats"],                               "secondary": [] },
-    { "name": "Shrug",                      "primary": ["Upper back"],                         "secondary": ["Forearms"] },
+    { "name": "Barbell shrug",              "primary": ["Upper back"],                         "secondary": ["Forearms"] },
 
     { "name": "Deadlift",                   "primary": ["Glutes", "Hamstrings", "Lower back"], "secondary": ["Upper back", "Quads", "Forearms"] },
     { "name": "Romanian deadlift",          "primary": ["Hamstrings", "Glutes"],               "secondary": ["Lower back"] },
@@ -34,13 +31,13 @@
     { "name": "Barbell curl",               "primary": ["Biceps"],                             "secondary": ["Forearms"] },
     { "name": "Dumbbell curl",              "primary": ["Biceps"],                             "secondary": ["Forearms"] },
     { "name": "Hammer curl",                "primary": ["Biceps"],                             "secondary": ["Forearms"] },
-    { "name": "Preacher curl",              "primary": ["Biceps"],                             "secondary": [] },
+    { "name": "EZ bar preacher curl",       "primary": ["Biceps"],                           "secondary": [] },
     { "name": "Cable curl",                 "primary": ["Biceps"],                             "secondary": [] },
     { "name": "Wrist curl",                 "primary": ["Forearms"],                           "secondary": [] },
 
     { "name": "Triceps pushdown",           "primary": ["Triceps"],                            "secondary": [] },
     { "name": "Overhead triceps extension", "primary": ["Triceps"],                            "secondary": [] },
-    { "name": "Skull crusher",              "primary": ["Triceps"],                            "secondary": [] },
+    { "name": "EZ bar skullcrusher",        "primary": ["Triceps"],                           "secondary": [] },
     { "name": "Close-grip bench press",     "primary": ["Triceps"],                            "secondary": ["Chest", "Front delts"] },
 
     { "name": "Squat",                      "primary": ["Quads", "Glutes"],                    "secondary": ["Lower back"] },
@@ -51,10 +48,6 @@
     { "name": "Leg extension",              "primary": ["Quads"],                              "secondary": [] },
     { "name": "Lying leg curl",             "primary": ["Hamstrings"],                         "secondary": [] },
     { "name": "Seated leg curl",            "primary": ["Hamstrings"],                         "secondary": [] },
-    { "name": "Hip thrust",                 "primary": ["Glutes"],                             "secondary": ["Hamstrings"] },
-    { "name": "Standing calf raise",        "primary": ["Calves"],                             "secondary": [] },
-    { "name": "Seated calf raise",          "primary": ["Calves"],                             "secondary": [] },
-
-    { "name": "Cable crunch",               "primary": ["Abs"],                                "secondary": [] }
+    { "name": "Seated calf raise",          "primary": ["Calves"],                             "secondary": [] }
   ]
 }

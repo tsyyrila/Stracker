@@ -15,11 +15,11 @@ const muscleId = (name: string) => listMuscles().find((m) => m.name === name)!.i
 
 describe('library', () => {
   it('lists seeded exercises and hides archived ones unless asked', () => {
-    expect(listExercises()).toHaveLength(43);
+    expect(listExercises()).toHaveLength(37);
     const bench = listExercises().find((e) => e.name === 'Bench press')!;
     setExerciseArchived(bench.id, true);
-    expect(listExercises()).toHaveLength(42);
-    expect(listExercises(true)).toHaveLength(43);
+    expect(listExercises()).toHaveLength(36);
+    expect(listExercises(true)).toHaveLength(37);
     expect(getExercise(bench.id)!.archived).toBe(true);
   });
 

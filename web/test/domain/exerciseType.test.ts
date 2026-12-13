@@ -3,9 +3,9 @@ import { guessExerciseType } from '../../src/domain/exerciseType';
 
 const isolation = [
   'Ab crunch machine', 'Barbell curl', 'Cable crunch', 'Cable curl', 'Cable fly', 'Calf raise', 'Dumbbell curl',
-  'External rotation', 'Face pull', 'Hammer curl', 'Hip flexor raise', 'Incline dumbbell curl', 'Lateral raise',
-  'Leg curl', 'Leg extension', 'Lying leg curl', 'Overhead triceps extension', 'Pec deck', 'Preacher curl',
-  'Reverse pec deck', 'Seated calf raise', 'Seated leg curl', 'Shrug', 'Single-leg leg curl',
+  'External rotation', 'EZ bar skullcrusher', 'Face pull', 'Hammer curl', 'Hip flexor raise', 'Incline dumbbell curl',
+  'Lateral raise', 'Leg curl', 'Leg extension', 'Lying leg curl', 'Overhead triceps extension', 'Pec deck',
+  'Preacher curl', 'Reverse pec deck', 'Seated calf raise', 'Seated leg curl', 'Shrug', 'Single-leg leg curl',
   'Single-leg leg extension', 'Skull crusher', 'Standing calf raise', 'Straight-arm pulldown', 'Triceps pushdown',
   'Weighted sit-up', 'Wrist curl', 'Y raise',
 ];

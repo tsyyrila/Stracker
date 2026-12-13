@@ -38,10 +38,10 @@ describe('migration', () => {
 });
 
 describe('seed', () => {
-  it('inserts 15 muscles and 43 exercises with mappings', () => {
+  it('inserts 15 muscles and 37 exercises with mappings', () => {
     expect(count('muscle_group')).toBe(15);
-    expect(count('exercise')).toBe(43);
-    expect(count('exercise_muscle')).toBeGreaterThan(43);
+    expect(count('exercise')).toBe(37);
+    expect(count('exercise_muscle')).toBeGreaterThan(37);
     expect(db.get<{ type: string }>("SELECT type FROM exercise WHERE name = 'Bench press'")!.type).toBe('COMPOUND');
     expect(db.get<{ type: string }>("SELECT type FROM exercise WHERE name = 'Cable fly'")!.type).toBe('ISOLATION');
   });
@@ -49,7 +49,7 @@ describe('seed', () => {
   it('runs once: preparing an existing database again adds nothing', () => {
     prepareDb(db);
     expect(count('muscle_group')).toBe(15);
-    expect(count('exercise')).toBe(43);
+    expect(count('exercise')).toBe(37);
   });
 });
 
