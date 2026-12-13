@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stracker – UI mocks</title>
+<style>
+:root{--bg:#0e0e0e;--s:#191919;--s2:#262626;--t:#ececec;--t2:#a0a0a0;--t3:#6e6e6e;--b:rgba(255,255,255,.10);--b2:rgba(255,255,255,.24);--hl:#378ADD;--on:#fff;--ok:#5DCAA5}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:var(--bg);color:var(--t);font:13px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+h1{font-size:20px;font-weight:500;margin:0 0 4px}
+.note{color:var(--t2);margin:0 0 20px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px}
+.cap{font-size:12px;color:var(--t2);margin:0 0 6px 4px}
+.ph{background:var(--s);border:1px solid var(--b2);border-radius:18px;height:710px;display:flex;flex-direction:column;overflow:hidden}
+.tb{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--b);font-size:15px;font-weight:500}
+.tb i{font-size:18px;color:var(--t2)}
+.bd{flex:1;padding:12px 14px;overflow:hidden}
+.nv{display:flex;border-top:1px solid var(--b)}
+.nv div{flex:1;text-align:center;padding:8px 0;font-size:11px;color:var(--t2)}
+.nv i{display:block;font-size:18px}
+.nv .on{color:var(--hl)}
+.r{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--b)}
+.r.nb{border:0}
+.m{color:var(--t2);font-size:12px}
+.x{color:var(--t3)}
+.sp{flex:1}
+.h{font-weight:500}
+.c{border:1px solid var(--b);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.c.hl{border-color:var(--hl)}
+.chip{display:inline-block;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--b2);color:var(--t2);margin:0 4px 6px 0}
+.chip.on{background:var(--hl);border-color:var(--hl);color:var(--on)}
+.seg{display:flex;border:1px solid var(--b2);border-radius:8px;overflow:hidden;font-size:12px}
+.seg span{flex:1;text-align:center;padding:5px 8px;color:var(--t2);white-space:nowrap}
+.seg .on{background:var(--hl);color:var(--on)}
+.seg .s{background:var(--s2);color:var(--t)}
+.btn{text-align:center;padding:9px;border-radius:8px;background:var(--hl);color:var(--on);font-weight:500;margin-top:10px}
+.bt2{text-align:center;padding:8px;border-radius:8px;border:1px solid var(--b2);color:var(--t2);margin-top:8px}
+.cell{width:54px;text-align:center;padding:5px 0;border-radius:8px;background:var(--s2)}
+.cell.h0{background:none;color:var(--t2);font-size:12px}
+.mc{flex:1;background:var(--s2);border-radius:8px;padding:8px 10px}
+.big{font-size:20px;font-weight:500}
+.n{width:22px;height:22px;border-radius:50%;border:1px solid var(--b2);text-align:center;line-height:20px;font-size:12px;color:var(--t2)}
+.n.on{background:var(--hl);border-color:var(--hl);color:var(--on)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--b2)}
+.dot.on{background:var(--hl)}
+.in{border:1px solid var(--b2);border-radius:8px;padding:8px 10px;font-family:ui-monospace,Consolas,monospace}
+.sw{width:28px;height:28px;border-radius:50%}
+.sheet{background:var(--s);border-top:1px solid var(--b2);border-radius:16px 16px 0 0;padding:14px}
+svg text{font-size:11px;fill:var(--t2)}
+</style>
+</head>
+<body>
+<h1>Stracker – UI mocks</h1>
+<p class="note">Static reference for the first build. Dark only. All numbers are made up. The highlight color is the default blue.</p>
+<div class="g" id="g"></div>
+<script>
+const G={plus:"+",x:"✕",check:"✓",circle:"○","circle-check":"●","chevron-right":"›","chevron-left":"‹","chevron-down":"▾","arrow-left":"←","grip-vertical":"⋮⋮",edit:"✎","player-play":"▶",copy:"⧉",archive:"▣",books:"▤",settings:"⚙",download:"↓",upload:"↑",barbell:"◆",history:"↺","list-check":"☰","chart-line":"◢",dots:"⋯",search:"⌕"};
+const I=(n,s="")=>`<i style="font-style:normal;${s}">${G[n]||"•"}</i>`;
+const TABS=[["barbell","Workout"],["history","History"],["list-check","Programs"],["chart-line","Stats"]];
+const nav=a=>`<div class="nv">${TABS.map((t,i)=>`<div${i===a?' class="on"':''}>${I(t[0])}${t[1]}</div>`).join("")}</div>`;
+const P=(cap,top,body,tab)=>`<div><p class="cap">${cap}</p><div class="ph"><div class="tb">${top}</div><div class="bd">${body}</div>${tab==null?"":nav(tab)}</div></div>`;
+const SP='<span class="sp"></span>';
+const top2=t=>`${t}${SP}${I("books")}${I("settings")}`;
+const stats=a=>`<div class="seg" style="margin-bottom:12px">${["1RM","Weekly load","Bodyweight"].map((s,i)=>`<span${i===a?' class="on"':''}>${s}</span>`).join("")}</div>`;
+const setRow=(n,w,r,e,done,act)=>`<div class="r nb" style="padding:3px 0"><span class="m" style="width:22px">${n}</span><span class="cell"${act?' style="outline:1px solid var(--hl)"':''}>${w}</span><span class="cell">${r}</span><span class="cell">${e}</span>${SP}${done?I("check","color:var(--ok);font-size:18px"):I("circle","color:var(--t3);font-size:18px")}</div>`;
+const exRow=(n,mu,sr,w)=>`<div class="r">${I("grip-vertical","color:var(--t3)")}<div><div class="h">${n}</div><div class="m">${mu}</div></div>${SP}<span>${sr}</span><span class="m">${w}</span></div>`;
+const tset=(n,r,p,w)=>`<div class="r nb" style="padding:3px 0"><span class="m" style="width:22px">${n}</span><span class="cell">${r}</span><span class="cell">${p}</span>${SP}<span class="m">${w}</span></div>`;
+const tplRow=(n,l)=>`<div class="r"><span>${n}</span>${SP}<span class="m">Last: ${l}</span>${I("player-play","color:var(--t2)")}</div>`;
+const ses=(n,d,a,b)=>`<div class="c"><div class="r nb" style="padding:0"><span class="h">${n}</span>${SP}<span class="m">${d}</span></div><div class="m" style="margin-top:4px">${a}</div><div class="m">${b}</div></div>`;
+const slot=(i,n,d,on)=>`<div class="r">${I("grip-vertical","color:var(--t3)")}<span class="n${on?" on":""}">${i}</span><div><div class="h">${n}</div><div class="m">${d}${on?' · <span style="color:var(--hl)">next</span>':''}</div></div>${SP}${I("x","color:var(--t3)")}</div>`;
+const pick=(n,d,on)=>`<div class="r"><div><div class="h">${n}</div><div class="m">${d}</div></div>${SP}${on?I("circle-check","color:var(--hl);font-size:18px"):I("circle","color:var(--t3);font-size:18px")}</div>`;
+const mus=(n,v)=>`<div class="r"><span>${n}</span>${SP}<div class="seg">${["None","Primary","Secondary"].map((s,i)=>`<span${i===v?(i?' class="on"':' class="s"'):''}>${s}</span>`).join("")}</div></div>`;
+const chips=a=>`<div>${a.map(c=>`<span class="chip">${c}</span>`).join("")}</div>`;
+const cards=(a,b,c,d,col)=>`<div style="display:flex;gap:10px;margin-bottom:12px"><div class="mc"><div class="m">${a}</div><div class="big">${b}</div></div><div class="mc"><div class="m">${c}</div><div class="big"${col?` style="color:var(--ok)"`:''}>${d}</div></div></div>`;
+const setting=(l,v)=>`<div class="r"><span>${l}</span>${SP}<span class="m">${v}</span>${I("chevron-right","color:var(--t3)")}</div>`;
+
+const load=[["Lats",13],["Chest",11],["Quads",10],["Upper back",9],["Hamstrings",8],["Biceps",7],["Front delts",6.5],["Triceps",6.5],["Glutes",6],["Side delts",4],["Calves",3],["Rear delts",2]];
+const bars=load.map(x=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="m" style="width:78px">${x[0]}</span><div style="flex:1;height:12px;background:var(--s2);border-radius:4px"><div style="width:${Math.round(x[1]/13*100)}%;height:12px;border-radius:4px;background:var(--hl)"></div></div><span style="width:28px;text-align:right">${x[1]}</span></div>`).join("");
+
+let sd=7;const rnd=()=>{sd=(sd*9301+49297)%233280;return sd/233280};
+const bw=[];for(let d=91;d>=0;d--){if(d>0&&rnd()<0.35)continue;const t=91-d;bw.push({d,w:86-t*0.03+Math.sin(t/14)*0.4+(rnd()-0.5)*1.2})}
+bw.forEach(p=>{const a=bw.filter(q=>q.d>=p.d&&q.d<p.d+7);p.a=a.reduce((s,q)=>s+q.w,0)/a.length});
+const bx=d=>34+(91-d)/91*250,by=w=>12+(88-w)/6*140;
+const bwSvg=`<svg viewBox="0 0 292 180" width="100%">${[82,84,86,88].map(v=>`<line x1="34" x2="284" y1="${by(v)}" y2="${by(v)}" stroke="var(--b)"/><text x="28" y="${by(v)+4}" text-anchor="end">${v}</text>`).join("")}<text x="34" y="172">12 Sep</text><text x="284" y="172" text-anchor="end">12 Dec</text>${bw.map(p=>`<circle cx="${bx(p.d).toFixed(1)}" cy="${by(p.w).toFixed(1)}" r="2" fill="var(--t3)"/>`).join("")}<polyline fill="none" stroke="var(--hl)" stroke-width="2" stroke-linejoin="round" points="${bw.map(p=>bx(p.d).toFixed(1)+","+by(p.a).toFixed(1)).join(" ")}"/></svg>`;
+
+const rmSvg=`<svg viewBox="0 0 280 170" width="100%"><g stroke="var(--b)"><line x1="30" y1="20" x2="275" y2="20"/><line x1="30" y1="65" x2="275" y2="65"/><line x1="30" y1="110" x2="275" y2="110"/><line x1="30" y1="150" x2="275" y2="150"/></g><text x="2" y="24">100</text><text x="8" y="69">95</text><text x="8" y="114">90</text><text x="30" y="166">Sep</text><text x="110" y="166">Oct</text><text x="190" y="166">Nov</text><text x="252" y="166">Dec</text><polyline fill="none" stroke="var(--hl)" stroke-width="2" stroke-linejoin="round" points="35,110 57,104 79,108 101,96 123,92 145,97 167,84 189,80 211,72 233,76 255,60 270,53"/><g fill="var(--hl)"><circle cx="35" cy="110" r="2.5"/><circle cx="101" cy="96" r="2.5"/><circle cx="167" cy="84" r="2.5"/><circle cx="211" cy="72" r="2.5"/><circle cx="270" cy="53" r="3.5"/></g></svg>`;
+
+const S=[];
+
+S.push(P("1. Workout – start",top2("Workout"),
+`<div class="r nb" style="padding:0 0 6px"><span class="m">Next up · Upper / lower 4-day</span>${SP}<span class="dot"></span><span class="dot"></span><span class="dot on"></span><span class="dot"></span></div>
+<div class="c hl"><div class="h" style="font-size:15px">Upper B</div><div class="m" style="margin:4px 0">5 exercises · 15 sets · about 55 min</div><div class="m">Overhead press, Lat pulldown, Incline bench press, Seated cable row, Lateral raise</div><div style="display:flex;gap:8px;margin-top:10px"><div class="btn" style="flex:1;margin:0">Start Upper B</div><div class="bt2" style="margin:0;padding:9px 14px">Skip</div></div></div>
+<div class="m" style="margin:-2px 0 12px">Last workout: Lower A, 2 days ago</div>
+<p class="m" style="margin:0 0 2px">Other templates</p>
+${tplRow("Upper A","5 days ago")}${tplRow("Lower A","2 days ago")}${tplRow("Lower B","9 days ago")}${tplRow("Arms and abs","never")}
+<div class="bt2">Start empty workout</div>`,0));
+
+S.push(P("2. Workout – in progress",`${I("x")}Upper A${SP}<span class="m">42:10</span>`,
+`<div class="c"><div class="r nb" style="padding-top:0"><span class="h">Bench press</span>${SP}<span class="m">1RM 97.5 kg</span>${I("dots","color:var(--t2)")}</div>
+<div class="r nb" style="padding:2px 0"><span class="m" style="width:22px">Set</span><span class="cell h0">kg</span><span class="cell h0">Reps</span><span class="cell h0">RPE</span></div>
+${setRow("W",40,8,"–",1)}${setRow(1,62.5,5,6,1)}${setRow(2,72.5,5,7,1)}${setRow(3,82.5,5,"–",0,1)}
+<div class="bt2" style="padding:6px">${I("plus")} Add set</div></div>
+<div class="c"><div class="r nb" style="padding:0"><span class="h">Barbell row</span>${SP}<span class="m">3 × 8 @ 70 kg</span>${I("dots","color:var(--t2)")}</div></div>
+<div class="c"><div class="r nb" style="padding:0"><span class="h">Overhead press</span>${SP}<span class="m">3 × 6 @ 47.5 kg</span>${I("dots","color:var(--t2)")}</div></div>
+<div class="bt2">${I("plus")} Add exercise</div><div class="btn">Finish workout</div>`,0));
+
+S.push(P("3. History",top2("History"),
+`<p class="m" style="margin:0 0 6px">This week</p>
+${ses("Upper A","Sat 12 Dec","5 exercises · 16 sets · 58 min","Bench press 82.5 × 5 · Barbell row 70 × 8")}
+${ses("Lower A","Thu 10 Dec","4 exercises · 14 sets · 51 min","Squat 110 × 5 · Romanian deadlift 90 × 8")}
+${ses("Freestyle","Tue 8 Dec","3 exercises · 9 sets · 30 min","Dumbbell curl 17.5 × 10 · Triceps pushdown 30 × 12")}
+<p class="m" style="margin:12px 0 6px">Last week</p>
+${ses("Upper B","Sat 5 Dec","5 exercises · 15 sets · 55 min","Overhead press 52.5 × 5 · Lat pulldown 65 × 8")}
+${ses("Lower B","Thu 3 Dec","4 exercises · 13 sets · 49 min","Deadlift 140 × 3 · Leg press 180 × 10")}`,1));
+
+S.push(P("4. Programs – rotation","Programs",
+`<div class="seg" style="margin-bottom:12px"><span class="on">Rotation</span><span>Templates</span></div>
+<div class="r nb" style="border:1px solid var(--b2);border-radius:8px;padding:8px 10px;margin-bottom:6px"><span class="h">Upper / lower 4-day</span><span class="chip" style="margin:0;border-color:var(--hl);color:var(--hl)">Active</span>${SP}${I("chevron-down")}</div>
+${slot(1,"Upper A","5 exercises · 14 sets")}${slot(2,"Lower A","4 exercises · 14 sets")}${slot(3,"Upper B","5 exercises · 15 sets",1)}${slot(4,"Lower B","4 exercises · 13 sets")}
+<div class="bt2">${I("plus")} Add template to rotation</div>
+<p class="m" style="margin:14px 0 6px">Planned sets per full cycle</p>
+${chips(["Lats 12","Quads 10","Chest 9","Upper back 9","Hamstrings 8","Biceps 7","Triceps 6"])}`,2));
+
+S.push(`<div><p class="cap">5. Programs – add template to rotation</p><div class="ph" style="background:#000"><div style="flex:1"></div><div class="sheet">
+<div style="width:36px;height:4px;border-radius:2px;background:var(--b2);margin:0 auto 12px"></div>
+<div class="h" style="font-size:15px;margin-bottom:6px">Add to rotation</div>
+${pick("Upper A","5 exercises · 14 sets · slot 1")}${pick("Lower A","4 exercises · 14 sets · slot 2")}${pick("Upper B","5 exercises · 15 sets · slot 3")}${pick("Lower B","4 exercises · 13 sets · slot 4")}${pick("Arms and abs","4 exercises · 10 sets · not in rotation",1)}
+<div class="bt2">${I("plus")} New template</div><div class="btn">Add as slot 5</div></div></div></div>`);
+
+S.push(P("6. Programs – template editor",`${I("arrow-left")}Upper A${SP}${I("copy")}${I("archive")}`,
+`<p class="m" style="margin:0 0 4px">Slot 1 in Upper / lower 4-day</p>
+<div class="c" style="margin-top:6px"><div class="r nb" style="padding-top:0">${I("grip-vertical","color:var(--t3)")}<span class="h">Bench press</span>${SP}<span class="m">1RM 97.5 kg</span>${I("chevron-down","color:var(--t2)")}</div>
+<div class="r nb" style="padding:2px 0"><span class="m" style="width:22px">Set</span><span class="cell h0">Reps</span><span class="cell h0">% 1RM</span>${SP}<span class="m">Gives</span></div>
+${tset(1,5,"65%","62.5 kg")}${tset(2,5,"75%","72.5 kg")}${tset(3,5,"85%","82.5 kg")}
+<div class="bt2" style="padding:6px">${I("plus")} Add set</div></div>
+${exRow("Barbell row","Upper back, lats · biceps","3 × 8","75%")}
+${exRow("Overhead press","Front delts · side delts, triceps","3 × 6","70–80%")}
+${exRow("Dumbbell curl","Biceps · forearms","2 × 12","last used")}
+<div class="bt2">${I("plus")} Add exercise</div>
+<p class="m" style="margin:14px 0 6px">Sets in this template</p>
+${chips(["Biceps 3.5","Upper back 3","Lats 3","Front delts 4.5","Chest 3","Triceps 3"])}`,2));
+
+S.push(P("7. Stats – estimated 1RM","Stats",
+`${stats(0)}<div class="r nb" style="border:1px solid var(--b2);border-radius:8px;padding:8px 10px"><span class="h">Bench press</span>${SP}${I("chevron-down")}</div>
+<div style="height:12px"></div>${cards("Current","96.3 kg","12 weeks","+6.3 kg",1)}${rmSvg}
+<div style="margin-top:8px"><span class="chip">4 w</span><span class="chip on">12 w</span><span class="chip">1 y</span><span class="chip">All</span></div>
+<div class="r nb"><span class="m">Best set</span>${SP}<span>82.5 kg × 5 · 12 Dec</span></div>`,3));
+
+S.push(P("8. Stats – weekly load","Stats",
+`${stats(1)}<div class="r nb" style="padding:0 0 8px">${I("chevron-left")}${SP}<span class="h">7 – 13 Dec</span>${SP}${I("chevron-right")}</div>
+<div class="r nb" style="padding:0 0 10px"><span class="m">Sets per muscle</span>${SP}<div class="seg"><span class="s">Sets</span><span>Volume</span></div></div>
+${bars}<div class="r nb"><span class="m">Total</span>${SP}<span>61 sets · 3 sessions</span></div>`,3));
+
+S.push(P("9. Stats – bodyweight",`Stats${SP}${I("plus")}`,
+`${stats(2)}${cards("Current","83.4 kg","Change, 3 months","−2.6 kg")}
+<div class="seg" style="margin-bottom:8px"><span>1 m</span><span class="on">3 m</span><span>6 m</span><span>1 y</span><span>All</span></div>
+<div class="r nb" style="padding:0 0 6px"><span class="m">Vertical axis</span>${SP}<div class="seg" style="width:150px"><span class="s">Fit</span><span>From zero</span></div></div>
+${bwSvg}
+<div class="m" style="margin:4px 0 8px"><span style="display:inline-block;width:14px;height:2px;background:var(--hl);vertical-align:middle;margin-right:4px"></span>7-day average<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--t3);margin:0 4px 0 12px"></span>Logged weight</div>
+<div class="r"><span>12 Dec</span>${SP}<span>83.4 kg</span>${I("edit","color:var(--t3)")}</div>
+<div class="r nb"><span>11 Dec</span>${SP}<span>83.9 kg</span>${I("edit","color:var(--t3)")}</div>
+<div class="btn">Log today's weight</div>`,3));
+
+S.push(P("10. Library – edit exercise",`${I("arrow-left")}Edit exercise${SP}${I("archive")}`,
+`<div class="m" style="margin-bottom:4px">Name</div><div class="in" style="font-family:inherit;margin-bottom:14px">Bench press</div>
+<div class="r nb" style="padding:0 0 4px"><span class="m">Muscles trained</span>${SP}<span class="m">${I("edit")} Edit muscles</span></div>
+${mus("Chest",1)}${mus("Triceps",2)}${mus("Front delts",2)}${mus("Side delts",0)}${mus("Rear delts",0)}${mus("Lats",0)}${mus("Upper back",0)}${mus("Biceps",0)}${mus("Quads",0)}
+<div class="btn">Save</div>`,null));
+
+S.push(P("11. Settings",`${I("arrow-left")}Settings`,
+`<p class="m" style="margin:0">Display</p>
+<div class="r"><span>Units</span>${SP}<div class="seg"><span class="on" style="padding:5px 14px">kg</span><span style="padding:5px 14px">lb</span></div></div>
+<div style="padding:10px 0;border-bottom:1px solid var(--b)"><div style="margin-bottom:10px">Highlight color</div>
+<div style="display:flex;gap:10px;margin-bottom:12px">${["#378ADD","#1D9E75","#D85A30","#7F77DD","#D4537E","#BA7517"].map((c,i)=>`<span class="sw" style="background:${c};${i?'':'box-shadow:0 0 0 2px var(--s),0 0 0 4px '+c}"></span>`).join("")}</div>
+<div style="display:flex;align-items:flex-end;gap:8px"><span style="width:36px;height:36px;border-radius:8px;background:var(--hl)"></span><div style="flex:1"><div class="m">Hex</div><div class="in">#378ADD</div></div></div>
+<div style="display:flex;gap:8px;margin-top:8px">${[["R",55],["G",138],["B",221]].map(x=>`<div style="flex:1"><div class="m">${x[0]}</div><div class="in">${x[1]}</div></div>`).join("")}</div></div>
+<p class="m" style="margin:12px 0 0">Training</p>${setting("1RM per exercise","6 of 43 set")}${setting("Week starts on","Monday")}${setting("1RM formula","Epley")}
+<p class="m" style="margin:12px 0 0">Data</p>
+<div class="r">${I("download")}<span>Export backup</span></div><div class="r nb">${I("upload")}<span>Import backup</span></div>`,null));
+
+const rm=(n,v,est,use)=>`<div class="r"><div><div class="h">${n}</div><div class="m">${est?"Estimated "+est+" kg":"No estimate yet"}${use?' · <span style="color:var(--hl)">Use estimate</span>':''}</div></div>${SP}<span class="cell" style="width:64px${v?'':';color:var(--t3)'}">${v||"Not set"}</span><span class="m">kg</span></div>`;
+S.push(P("12. Settings – 1RM per exercise",`${I("arrow-left")}1RM per exercise`,
+`<div class="in" style="font-family:inherit;color:var(--t3);margin-bottom:6px">${I("search")} Search exercises</div>
+<p class="m" style="margin:6px 0 0">Used for template percentages. Changing a value affects workouts you start from now on.</p>
+${rm("Bench press","97.5","96.3")}${rm("Squat","130","128.3")}${rm("Deadlift","160","163.3",1)}${rm("Overhead press","60","58.3")}${rm("Barbell row","92.5","88.7")}${rm("Lat pulldown","85","86.7",1)}${rm("Dumbbell curl","","20.0")}${rm("Leg press","","")}`,null));
+
+document.getElementById("g").innerHTML=S.join("");
+</script>
+</body>
+</html>

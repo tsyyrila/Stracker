@@ -1,0 +1,145 @@
+import { backupToRows, parseBackup, rowsToBackup, type BackupRows } from '../backup/format';
+import { getDb } from '../db/connection';
+import type { Db } from '../db/sqlite';
+import type { ExerciseType, MuscleRole } from '../db/types';
+import { getSettings, replaceSettings, updateSettings } from './settings';
+
+export interface BackupSummary {
+  exportedAt: string;
+  sessions: number;
+  exercises: number;
+}
+
+type Row = Record<string, unknown>;
+
+const flag = (v: unknown) => v !== 0;
+
+function readRows(db: Db): BackupRows {
+  const all = <T = Row>(table: string, order = 'id') => db.all<T>(`SELECT * FROM ${table} ORDER BY ${order}`);
+  return {
+    muscleGroups: all<{ id: number; name: string; archived: number }>('muscle_group').map((r) => ({
+      id: r.id, name: r.name, archived: flag(r.archived),
+    })),
+    exercises: all<{ id: number; name: string; notes: string; one_rm_kg: number | null; archived: number; type: ExerciseType }>(
+      'exercise',
+    ).map((r) => ({
+      id: r.id, name: r.name, notes: r.notes, oneRmKg: r.one_rm_kg, archived: flag(r.archived), type: r.type,
+    })),
+    exerciseMuscles: all<{ exercise_id: number; muscle_group_id: number; role: MuscleRole }>(
+      'exercise_muscle', 'exercise_id, muscle_group_id',
+    ).map((r) => ({ exerciseId: r.exercise_id, muscleGroupId: r.muscle_group_id, role: r.role })),
+    templates: all<{ id: number; name: string; archived: number }>('workout_template').map((r) => ({
+      id: r.id, name: r.name, archived: flag(r.archived),
+    })),
+    templateExercises: all<{ id: number; template_id: number; exercise_id: number; position: number; rest_seconds: number | null }>(
+      'template_exercise',
+    ).map((r) => ({
+      id: r.id, templateId: r.template_id, exerciseId: r.exercise_id, position: r.position, restSeconds: r.rest_seconds,
+    })),
+    templateSets: all<{
+      id: number; template_exercise_id: number; position: number; reps: number; percent_of_1rm: number | null; is_warmup: number;
+    }>('template_set').map((r) => ({
+      id: r.id, templateExerciseId: r.template_exercise_id, position: r.position, reps: r.reps,
+      percentOf1rm: r.percent_of_1rm, isWarmup: flag(r.is_warmup),
+    })),
+    programs: all<{ id: number; name: string; active: number; next_position: number; archived: number }>('program').map((r) => ({
+      id: r.id, name: r.name, active: flag(r.active), nextPosition: r.next_position, archived: flag(r.archived),
+    })),
+    programSlots: all<{ id: number; program_id: number; position: number; template_id: number }>('program_slot').map((r) => ({
+      id: r.id, programId: r.program_id, position: r.position, templateId: r.template_id,
+    })),
+    sessions: all<{
+      id: number; template_id: number | null; started_at: number; finished_at: number | null; local_date: string; notes: string;
+    }>('workout_session').map((r) => ({
+      id: r.id, templateId: r.template_id, startedAt: r.started_at, finishedAt: r.finished_at,
+      localDate: r.local_date, notes: r.notes,
+    })),
+    sessionExercises: all<{ id: number; session_id: number; exercise_id: number; position: number; rest_seconds: number | null }>(
+      'session_exercise',
+    ).map((r) => ({
+      id: r.id, sessionId: r.session_id, exerciseId: r.exercise_id, position: r.position, restSeconds: r.rest_seconds,
+    })),
+    sets: all<{
+      id: number; session_exercise_id: number; position: number; weight_kg: number | null; reps: number;
+      rpe: number | null; is_warmup: number; is_completed: number;
+    }>('set_entry').map((r) => ({
+      id: r.id, sessionExerciseId: r.session_exercise_id, position: r.position, weightKg: r.weight_kg, reps: r.reps,
+      rpe: r.rpe, isWarmup: flag(r.is_warmup), isCompleted: flag(r.is_completed),
+    })),
+    bodyweightEntries: all<{ id: number; local_date: string; measured_at: number; weight_kg: number; note: string | null }>(
+      'bodyweight_entry',
+    ).map((r) => ({
+      id: r.id, localDate: r.local_date, measuredAt: r.measured_at, weightKg: r.weight_kg, note: r.note,
+    })),
+  };
+}
+
+// Children before parents so restrict foreign keys never fire.
+const DELETE_ORDER = [
+  'set_entry', 'session_exercise', 'workout_session', 'program_slot', 'program', 'template_set', 'template_exercise',
+  'workout_template', 'exercise_muscle', 'exercise', 'muscle_group', 'bodyweight_entry',
+];
+
+function insertAll<T>(db: Db, sql: string, rows: T[], params: (r: T) => unknown[]): void {
+  for (const r of rows) db.run(sql, params(r));
+}
+
+function writeRows(db: Db, rows: BackupRows): void {
+  for (const table of DELETE_ORDER) db.run(`DELETE FROM ${table}`);
+  insertAll(db, 'INSERT INTO muscle_group (id, name, archived) VALUES (?, ?, ?)', rows.muscleGroups,
+    (r) => [r.id, r.name, r.archived]);
+  insertAll(db, 'INSERT INTO exercise (id, name, notes, one_rm_kg, archived, type) VALUES (?, ?, ?, ?, ?, ?)', rows.exercises,
+    (r) => [r.id, r.name, r.notes, r.oneRmKg, r.archived, r.type]);
+  insertAll(db, 'INSERT INTO exercise_muscle (exercise_id, muscle_group_id, role) VALUES (?, ?, ?)', rows.exerciseMuscles,
+    (r) => [r.exerciseId, r.muscleGroupId, r.role]);
+  insertAll(db, 'INSERT INTO workout_template (id, name, archived) VALUES (?, ?, ?)', rows.templates,
+    (r) => [r.id, r.name, r.archived]);
+  insertAll(db, 'INSERT INTO template_exercise (id, template_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?, ?)',
+    rows.templateExercises, (r) => [r.id, r.templateId, r.exerciseId, r.position, r.restSeconds]);
+  insertAll(db,
+    'INSERT INTO template_set (id, template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, ?, ?, ?, ?, ?)',
+    rows.templateSets, (r) => [r.id, r.templateExerciseId, r.position, r.reps, r.percentOf1rm, r.isWarmup]);
+  insertAll(db, 'INSERT INTO program (id, name, active, next_position, archived) VALUES (?, ?, ?, ?, ?)', rows.programs,
+    (r) => [r.id, r.name, r.active, r.nextPosition, r.archived]);
+  insertAll(db, 'INSERT INTO program_slot (id, program_id, position, template_id) VALUES (?, ?, ?, ?)', rows.programSlots,
+    (r) => [r.id, r.programId, r.position, r.templateId]);
+  insertAll(db,
+    'INSERT INTO workout_session (id, template_id, started_at, finished_at, local_date, notes) VALUES (?, ?, ?, ?, ?, ?)',
+    rows.sessions, (r) => [r.id, r.templateId, r.startedAt, r.finishedAt, r.localDate, r.notes]);
+  insertAll(db, 'INSERT INTO session_exercise (id, session_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?, ?)',
+    rows.sessionExercises, (r) => [r.id, r.sessionId, r.exerciseId, r.position, r.restSeconds]);
+  insertAll(db,
+    'INSERT INTO set_entry (id, session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    rows.sets, (r) => [r.id, r.sessionExerciseId, r.position, r.weightKg, r.reps, r.rpe, r.isWarmup, r.isCompleted]);
+  insertAll(db, 'INSERT INTO bodyweight_entry (id, local_date, measured_at, weight_kg, note) VALUES (?, ?, ?, ?, ?)',
+    rows.bodyweightEntries, (r) => [r.id, r.localDate, r.measuredAt, r.weightKg, r.note]);
+}
+
+/** The backup file as JSON text, built in one transaction; records the export time in the settings. */
+export function exportBackup(): string {
+  const db = getDb();
+  const text = db.tx(() => {
+    const file = rowsToBackup(readRows(db), getSettings());
+    return JSON.stringify(file, null, 2);
+  });
+  updateSettings({ lastBackupAt: Date.now() });
+  return text;
+}
+
+/** Validates the whole file without writing anything; for the confirmation before an import. */
+export function inspectBackup(text: string): BackupSummary {
+  const file = parseBackup(text);
+  return { exportedAt: file.exportedAt, sessions: file.sessions.length, exercises: file.exercises.length };
+}
+
+/** Replaces all data and settings with the file's, validated in full first; keeps `lastBackupAt`. */
+export function importBackup(text: string): BackupSummary {
+  const file = parseBackup(text);
+  const { settings, rows } = backupToRows(file);
+  const db = getDb();
+  db.tx(() => {
+    writeRows(db, rows);
+    replaceSettings({ ...settings, lastBackupAt: null });
+  });
+  return { exportedAt: file.exportedAt, sessions: file.sessions.length, exercises: file.exercises.length };
+}

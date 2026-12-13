@@ -1,0 +1,549 @@
+import { getDb } from '../db/connection';
+import type { ExerciseType, SetEntry, WorkoutSession } from '../db/types';
+import { startOfWeek, addDays, todayLocal } from '../domain/dates';
+import { roundToStep } from '../domain/units';
+import { getSettings } from './settings';
+
+export interface SessionExerciseView {
+  id: number;
+  exerciseId: number;
+  name: string;
+  type: ExerciseType;
+  position: number;
+  sets: SetEntry[];
+}
+
+export interface SessionDetail {
+  session: WorkoutSession;
+  templateName: string | null;
+  exercises: SessionExerciseView[];
+}
+
+export interface HistoryRow {
+  id: number;
+  title: string;
+  localDate: string;
+  sets: number;
+  volumeKg: number;
+  notesLine: string | null;
+}
+
+export interface TemplateRef { id: number; name: string }
+
+export interface HomeState {
+  programName: string | null;
+  /** 1-based slot of `next` in the rotation, 0 without a program. */
+  position: number;
+  slotCount: number;
+  next: TemplateRef | null;
+  others: TemplateRef[];
+}
+
+export interface PreviewExercise {
+  id: number;
+  name: string;
+  type: ExerciseType;
+  oneRmKg: number | null;
+  sets: { reps: number; percentOf1rm: number | null }[];
+}
+
+export interface LastSessionSummary {
+  localDate: string;
+  startedAt: number;
+  finishedAt: number;
+  volumeKg: number;
+}
+
+export interface WeekDay { date: string; trained: boolean; today: boolean }
+
+export type SetPatch = Partial<Pick<SetEntry, 'weightKg' | 'reps' | 'rpe' | 'isWarmup' | 'isCompleted'>>;
+
+interface SessionDbRow {
+  id: number;
+  template_id: number | null;
+  started_at: number;
+  finished_at: number | null;
+  local_date: string;
+  notes: string;
+}
+
+interface SetDbRow {
+  id: number;
+  session_exercise_id: number;
+  position: number;
+  weight_kg: number | null;
+  reps: number;
+  rpe: number | null;
+  is_warmup: number;
+  is_completed: number;
+}
+
+const toSet = (r: SetDbRow): SetEntry => ({
+  id: r.id,
+  sessionExerciseId: r.session_exercise_id,
+  position: r.position,
+  weightKg: r.weight_kg,
+  reps: r.reps,
+  rpe: r.rpe,
+  isWarmup: r.is_warmup !== 0,
+  isCompleted: r.is_completed !== 0,
+});
+
+const toSession = (r: SessionDbRow): WorkoutSession => ({
+  id: r.id,
+  templateId: r.template_id,
+  startedAt: r.started_at,
+  finishedAt: r.finished_at,
+  localDate: r.local_date,
+  notes: r.notes,
+});
+
+const WORK_SETS = 's.is_completed = 1 AND s.is_warmup = 0';
+
+function loadDetail(row: SessionDbRow): SessionDetail {
+  const db = getDb();
+  const templateName = row.template_id
+    ? (db.get<{ name: string }>('SELECT name FROM workout_template WHERE id = ?', [row.template_id])?.name ?? null)
+    : null;
+  const exercises = db
+    .all<{ id: number; exercise_id: number; name: string; type: ExerciseType; position: number }>(
+      'SELECT x.id, x.exercise_id, e.name, e.type, x.position FROM session_exercise x ' +
+        'JOIN exercise e ON e.id = x.exercise_id WHERE x.session_id = ? ORDER BY x.position',
+      [row.id],
+    )
+    .map((x) => ({
+      id: x.id,
+      exerciseId: x.exercise_id,
+      name: x.name,
+      type: x.type,
+      position: x.position,
+      sets: [] as SetEntry[],
+    }));
+  const byId = new Map(exercises.map((x) => [x.id, x]));
+  const sets = db.all<SetDbRow>(
+    'SELECT s.* FROM set_entry s JOIN session_exercise x ON x.id = s.session_exercise_id ' +
+      'WHERE x.session_id = ? ORDER BY s.session_exercise_id, s.position',
+    [row.id],
+  );
+  for (const s of sets) byId.get(s.session_exercise_id)?.sets.push(toSet(s));
+  return { session: toSession(row), templateName, exercises };
+}
+
+export function getSession(id: number): SessionDetail | null {
+  const row = getDb().get<SessionDbRow>('SELECT * FROM workout_session WHERE id = ?', [id]);
+  return row ? loadDetail(row) : null;
+}
+
+function inProgressRow(): SessionDbRow | undefined {
+  return getDb().get<SessionDbRow>(
+    'SELECT * FROM workout_session WHERE finished_at IS NULL ORDER BY started_at DESC LIMIT 1',
+  );
+}
+
+export function getInProgressId(): number | null {
+  return inProgressRow()?.id ?? null;
+}
+
+export function getInProgress(): SessionDetail | null {
+  const row = inProgressRow();
+  return row ? loadDetail(row) : null;
+}
+
+/** Completed sets of an exercise in its most recent finished session that has any, in set order. */
+function lastCompletedSets(exerciseId: number): SetEntry[] {
+  return getDb()
+    .all<SetDbRow>(
+      `SELECT s.* FROM set_entry s
+       WHERE s.is_completed = 1 AND s.session_exercise_id = (
+         SELECT x.id FROM session_exercise x
+         JOIN workout_session w ON w.id = x.session_id
+         WHERE x.exercise_id = ? AND w.finished_at IS NOT NULL
+           AND EXISTS (SELECT 1 FROM set_entry c WHERE c.session_exercise_id = x.id AND c.is_completed = 1)
+         ORDER BY w.local_date DESC, w.started_at DESC, x.position DESC
+         LIMIT 1
+       )
+       ORDER BY s.position`,
+      [exerciseId],
+    )
+    .map(toSet);
+}
+
+/** "Last:" data for the exercises of a session, by exercise id. */
+export function getPreviousSets(sessionId: number): Record<number, SetEntry[]> {
+  const ids = getDb().all<{ exercise_id: number }>(
+    'SELECT DISTINCT exercise_id FROM session_exercise WHERE session_id = ?',
+    [sessionId],
+  );
+  const result: Record<number, SetEntry[]> = {};
+  for (const { exercise_id } of ids) {
+    const sets = lastCompletedSets(exercise_id);
+    if (sets.length > 0) result[exercise_id] = sets;
+  }
+  return result;
+}
+
+function newSession(templateId: number | null): number {
+  return getDb().run(
+    "INSERT INTO workout_session (template_id, started_at, finished_at, local_date, notes) VALUES (?, ?, NULL, ?, '')",
+    [templateId, Date.now(), todayLocal()],
+  ).lastInsertRowid;
+}
+
+/** Starts a freestyle session, or returns the one already in progress. */
+export function startFreestyle(): number {
+  const db = getDb();
+  return db.tx(() => inProgressRow()?.id ?? newSession(null));
+}
+
+/** Instantiates a template as a new session, or returns the one already in progress. */
+export function startFromTemplate(templateId: number): number {
+  const db = getDb();
+  const unit = getSettings().unit;
+  return db.tx(() => {
+    const existing = inProgressRow();
+    if (existing) return existing.id;
+    const template = db.get<{ id: number }>('SELECT id FROM workout_template WHERE id = ?', [templateId]);
+    const sessionId = newSession(template?.id ?? null);
+    if (!template) return sessionId;
+
+    const exercises = db.all<{
+      id: number;
+      exercise_id: number;
+      rest_seconds: number | null;
+      type: ExerciseType;
+      one_rm_kg: number | null;
+    }>(
+      'SELECT te.id, te.exercise_id, te.rest_seconds, e.type, e.one_rm_kg FROM template_exercise te ' +
+        'JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ? ORDER BY te.position',
+      [templateId],
+    );
+    exercises.forEach((te, exIndex) => {
+      // Isolation exercises take no rest and no 1RM percentage, even from an old template row that has one.
+      const compound = te.type === 'COMPOUND';
+      const seId = db.run(
+        'INSERT INTO session_exercise (session_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?)',
+        [sessionId, te.exercise_id, exIndex, compound ? te.rest_seconds : null],
+      ).lastInsertRowid;
+      const last = lastCompletedSets(te.exercise_id);
+      const sets = db.all<{ reps: number; percent_of_1rm: number | null; is_warmup: number }>(
+        'SELECT reps, percent_of_1rm, is_warmup FROM template_set WHERE template_exercise_id = ? ORDER BY position',
+        [te.id],
+      );
+      sets.forEach((ts, i) => {
+        const weight =
+          compound && te.one_rm_kg !== null && ts.percent_of_1rm !== null
+            ? roundToStep((te.one_rm_kg * ts.percent_of_1rm) / 100, unit)
+            : ((last[i] ?? last[last.length - 1])?.weightKg ?? null);
+        db.run(
+          'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed) ' +
+            'VALUES (?, ?, ?, ?, NULL, ?, 0)',
+          [seId, i, weight, ts.reps, ts.is_warmup],
+        );
+      });
+    });
+    return sessionId;
+  });
+}
+
+function nextSlotTemplateId(programId: number, nextPosition: number): number | null {
+  return (
+    getDb().get<{ template_id: number }>(
+      'SELECT template_id FROM program_slot WHERE program_id = ? ORDER BY position LIMIT 1 OFFSET ?',
+      [programId, nextPosition],
+    )?.template_id ?? null
+  );
+}
+
+// Same rule as the rotation in programs.ts: the marker wraps to the first slot after the last.
+function advanceRotation(): void {
+  const db = getDb();
+  const program = db.get<{ id: number; next_position: number }>('SELECT id, next_position FROM program WHERE active = 1 LIMIT 1');
+  if (!program) return;
+  const count = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM program_slot WHERE program_id = ?', [program.id])!.n;
+  if (count === 0) return;
+  db.run('UPDATE program SET next_position = ? WHERE id = ?', [(program.next_position + 1) % count, program.id]);
+}
+
+export function skip(): void {
+  const db = getDb();
+  db.tx(advanceRotation);
+}
+
+/** Deletes uncompleted sets, marks the session finished and advances the rotation if it was the next slot. */
+export function finish(sessionId: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const session = db.get<SessionDbRow>('SELECT * FROM workout_session WHERE id = ?', [sessionId]);
+    if (!session || session.finished_at !== null) return;
+    db.run(
+      'DELETE FROM set_entry WHERE is_completed = 0 AND session_exercise_id IN ' +
+        '(SELECT id FROM session_exercise WHERE session_id = ?)',
+      [sessionId],
+    );
+    db.run(
+      'DELETE FROM session_exercise WHERE session_id = ? AND id NOT IN (SELECT session_exercise_id FROM set_entry)',
+      [sessionId],
+    );
+    db.run('UPDATE workout_session SET finished_at = ? WHERE id = ?', [Date.now(), sessionId]);
+    if (session.template_id === null) return;
+    const program = db.get<{ id: number; next_position: number }>('SELECT id, next_position FROM program WHERE active = 1 LIMIT 1');
+    if (program && nextSlotTemplateId(program.id, program.next_position) === session.template_id) advanceRotation();
+  });
+}
+
+export function deleteSession(id: number): void {
+  getDb().run('DELETE FROM workout_session WHERE id = ?', [id]);
+}
+
+export const discard = deleteSession;
+
+export function setNotes(sessionId: number, notes: string): void {
+  getDb().run('UPDATE workout_session SET notes = ? WHERE id = ?', [notes, sessionId]);
+}
+
+export function addExercise(sessionId: number, exerciseId: number): number {
+  const db = getDb();
+  return db.tx(() => {
+    const session = db.get<{ finished_at: number | null }>('SELECT finished_at FROM workout_session WHERE id = ?', [sessionId]);
+    const position = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM session_exercise WHERE session_id = ?', [sessionId])!.n;
+    const seId = db.run(
+      'INSERT INTO session_exercise (session_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, NULL)',
+      [sessionId, exerciseId, position],
+    ).lastInsertRowid;
+    const last = lastCompletedSets(exerciseId).at(-1);
+    db.run(
+      'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed) ' +
+        'VALUES (?, 0, ?, ?, NULL, 0, ?)',
+      [seId, last?.weightKg ?? null, last?.reps ?? 0, session?.finished_at != null],
+    );
+    return seId;
+  });
+}
+
+/** Swaps the exercise; an isolation exercise drops the rest time. */
+export function replaceExercise(sessionExerciseId: number, exerciseId: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const type = db.get<{ type: ExerciseType }>('SELECT type FROM exercise WHERE id = ?', [exerciseId])?.type;
+    db.run(
+      'UPDATE session_exercise SET exercise_id = ?, rest_seconds = CASE WHEN ? THEN NULL ELSE rest_seconds END WHERE id = ?',
+      [exerciseId, type === 'ISOLATION', sessionExerciseId],
+    );
+  });
+}
+
+function renumber(table: 'session_exercise' | 'set_entry', ids: number[]): void {
+  const db = getDb();
+  ids.forEach((id, position) => db.run(`UPDATE ${table} SET position = ? WHERE id = ?`, [position, id]));
+}
+
+export function removeExercise(sessionExerciseId: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const se = db.get<{ session_id: number }>('SELECT session_id FROM session_exercise WHERE id = ?', [sessionExerciseId]);
+    if (!se) return;
+    db.run('DELETE FROM session_exercise WHERE id = ?', [sessionExerciseId]);
+    renumber(
+      'session_exercise',
+      db.all<{ id: number }>('SELECT id FROM session_exercise WHERE session_id = ? ORDER BY position', [se.session_id]).map((r) => r.id),
+    );
+  });
+}
+
+function move(ids: number[], id: number, delta: number): number[] | null {
+  const from = ids.indexOf(id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= ids.length) return null;
+  const next = [...ids];
+  next.splice(to, 0, next.splice(from, 1)[0]);
+  return next;
+}
+
+export function moveExercise(sessionExerciseId: number, delta: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const se = db.get<{ session_id: number }>('SELECT session_id FROM session_exercise WHERE id = ?', [sessionExerciseId]);
+    if (!se) return;
+    const ids = db.all<{ id: number }>('SELECT id FROM session_exercise WHERE session_id = ? ORDER BY position', [se.session_id]).map((r) => r.id);
+    const next = move(ids, sessionExerciseId, delta);
+    if (next) renumber('session_exercise', next);
+  });
+}
+
+/** Adds a set copying the last one; sets added to a finished session count as completed. */
+export function addSet(sessionExerciseId: number): number {
+  const db = getDb();
+  return db.tx(() => {
+    const se = db.get<{ finished_at: number | null }>(
+      'SELECT w.finished_at FROM session_exercise x JOIN workout_session w ON w.id = x.session_id WHERE x.id = ?',
+      [sessionExerciseId],
+    );
+    if (!se) return 0;
+    const sets = db.all<SetDbRow>('SELECT * FROM set_entry WHERE session_exercise_id = ? ORDER BY position', [sessionExerciseId]);
+    const last = sets.at(-1);
+    return db.run(
+      'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed) ' +
+        'VALUES (?, ?, ?, ?, NULL, 0, ?)',
+      [sessionExerciseId, sets.length, last?.weight_kg ?? null, last?.reps ?? 0, se.finished_at !== null],
+    ).lastInsertRowid;
+  });
+}
+
+export function removeSet(setId: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const set = db.get<{ session_exercise_id: number }>('SELECT session_exercise_id FROM set_entry WHERE id = ?', [setId]);
+    if (!set) return;
+    db.run('DELETE FROM set_entry WHERE id = ?', [setId]);
+    renumber(
+      'set_entry',
+      db.all<{ id: number }>('SELECT id FROM set_entry WHERE session_exercise_id = ? ORDER BY position', [set.session_exercise_id]).map((r) => r.id),
+    );
+  });
+}
+
+export function moveSet(setId: number, delta: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const set = db.get<{ session_exercise_id: number }>('SELECT session_exercise_id FROM set_entry WHERE id = ?', [setId]);
+    if (!set) return;
+    const ids = db.all<{ id: number }>('SELECT id FROM set_entry WHERE session_exercise_id = ? ORDER BY position', [set.session_exercise_id]).map((r) => r.id);
+    const next = move(ids, setId, delta);
+    if (next) renumber('set_entry', next);
+  });
+}
+
+const SET_COLUMNS = {
+  weightKg: 'weight_kg',
+  reps: 'reps',
+  rpe: 'rpe',
+  isWarmup: 'is_warmup',
+  isCompleted: 'is_completed',
+} as const;
+
+export function updateSet(setId: number, patch: SetPatch): void {
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  for (const key of Object.keys(SET_COLUMNS) as (keyof typeof SET_COLUMNS)[]) {
+    if (!(key in patch)) continue;
+    let value: unknown = patch[key];
+    if (key === 'reps') value = Math.max(0, Math.trunc(Number(value) || 0));
+    if (key === 'rpe' && value !== null) value = Math.min(10, Math.max(1, Number(value)));
+    clauses.push(`${SET_COLUMNS[key]} = ?`);
+    params.push(value);
+  }
+  if (clauses.length === 0) return;
+  getDb().run(`UPDATE set_entry SET ${clauses.join(', ')} WHERE id = ?`, [...params, setId]);
+}
+
+export function listHistory(): HistoryRow[] {
+  return getDb()
+    .all<{
+      id: number;
+      template_name: string | null;
+      local_date: string;
+      notes: string;
+      sets: number;
+      volume_kg: number;
+    }>(
+      `SELECT w.id, t.name AS template_name, w.local_date, w.notes,
+         (SELECT COUNT(*) FROM set_entry s JOIN session_exercise x ON x.id = s.session_exercise_id
+            WHERE x.session_id = w.id AND ${WORK_SETS}) AS sets,
+         COALESCE((SELECT SUM(COALESCE(s.weight_kg, 0) * s.reps) FROM set_entry s
+            JOIN session_exercise x ON x.id = s.session_exercise_id
+            WHERE x.session_id = w.id AND ${WORK_SETS}), 0) AS volume_kg
+       FROM workout_session w LEFT JOIN workout_template t ON t.id = w.template_id
+       WHERE w.finished_at IS NOT NULL
+       ORDER BY w.local_date DESC, w.started_at DESC`,
+    )
+    .map((r) => ({
+      id: r.id,
+      title: r.template_name ?? 'Freestyle',
+      localDate: r.local_date,
+      sets: r.sets,
+      volumeKg: r.volume_kg,
+      notesLine: r.notes.split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? null,
+    }));
+}
+
+export function getHome(): HomeState {
+  const db = getDb();
+  const program = db.get<{ id: number; name: string; next_position: number }>(
+    'SELECT id, name, next_position FROM program WHERE active = 1 LIMIT 1',
+  );
+  const slots = program
+    ? db.all<TemplateRef>(
+        'SELECT t.id, t.name FROM program_slot s JOIN workout_template t ON t.id = s.template_id ' +
+          'WHERE s.program_id = ? ORDER BY s.position',
+        [program.id],
+      )
+    : [];
+  const next = program ? (slots[program.next_position] ?? null) : null;
+  const others = db
+    .all<TemplateRef>('SELECT id, name FROM workout_template WHERE archived = 0 ORDER BY name COLLATE NOCASE')
+    .filter((t) => t.id !== next?.id);
+  return {
+    programName: program?.name ?? null,
+    position: program ? program.next_position + 1 : 0,
+    slotCount: slots.length,
+    next,
+    others,
+  };
+}
+
+export function getTemplatePreview(templateId: number): PreviewExercise[] {
+  const db = getDb();
+  return db
+    .all<{ id: number; name: string; type: ExerciseType; one_rm_kg: number | null }>(
+      'SELECT te.id, e.name, e.type, e.one_rm_kg FROM template_exercise te JOIN exercise e ON e.id = te.exercise_id ' +
+        'WHERE te.template_id = ? ORDER BY te.position',
+      [templateId],
+    )
+    .map((te) => ({
+      id: te.id,
+      name: te.name,
+      type: te.type,
+      oneRmKg: te.one_rm_kg,
+      sets: db
+        .all<{ reps: number; percent_of_1rm: number | null }>(
+          'SELECT reps, percent_of_1rm FROM template_set WHERE template_exercise_id = ? ORDER BY position',
+          [te.id],
+        )
+        .map((s) => ({ reps: s.reps, percentOf1rm: s.percent_of_1rm })),
+    }));
+}
+
+/** The most recent finished session started from the template, with its completed working-set volume. */
+export function getLastFromTemplate(templateId: number): LastSessionSummary | null {
+  const row = getDb().get<{ local_date: string; started_at: number; finished_at: number; volume_kg: number }>(
+    `SELECT w.local_date, w.started_at, w.finished_at,
+       COALESCE((SELECT SUM(COALESCE(s.weight_kg, 0) * s.reps) FROM set_entry s
+          JOIN session_exercise x ON x.id = s.session_exercise_id
+          WHERE x.session_id = w.id AND ${WORK_SETS}), 0) AS volume_kg
+     FROM workout_session w
+     WHERE w.template_id = ? AND w.finished_at IS NOT NULL
+     ORDER BY w.local_date DESC, w.started_at DESC LIMIT 1`,
+    [templateId],
+  );
+  return row
+    ? { localDate: row.local_date, startedAt: row.started_at, finishedAt: row.finished_at, volumeKg: row.volume_kg }
+    : null;
+}
+
+/** The current week from the week start setting, with the days that have a finished session. */
+export function getWeek(): WeekDay[] {
+  const today = todayLocal();
+  const start = startOfWeek(today, getSettings().weekStart);
+  const trained = new Set(
+    getDb()
+      .all<{ local_date: string }>(
+        'SELECT DISTINCT local_date FROM workout_session WHERE finished_at IS NOT NULL AND local_date BETWEEN ? AND ?',
+        [start, addDays(start, 6)],
+      )
+      .map((r) => r.local_date),
+  );
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(start, i);
+    return { date, trained: trained.has(date), today: date === today };
+  });
+}

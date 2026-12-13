@@ -1,0 +1,6 @@
+<resources>
+    <!-- Window theme shown before Compose draws; the app is dark only. -->
+    <style name="Theme.Stracker" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>

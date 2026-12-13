@@ -1,0 +1,363 @@
+import { getDb } from '../db/connection';
+import type { Db } from '../db/sqlite';
+import type { Exercise, ExerciseType, TemplateExercise, TemplateSet, WorkoutTemplate } from '../db/types';
+import type { RemoveResult } from './library';
+import { removeTemplateFromPrograms } from './programs';
+
+export const MAX_ISOLATION_SETS = 20;
+const DEFAULT_REPS = 5;
+
+interface TemplateDbRow { id: number; name: string; archived: number }
+interface TemplateExerciseDbRow { id: number; template_id: number; exercise_id: number; position: number; rest_seconds: number | null }
+interface TemplateSetDbRow {
+  id: number;
+  template_exercise_id: number;
+  position: number;
+  reps: number;
+  percent_of_1rm: number | null;
+  is_warmup: number;
+}
+
+const toTemplate = (r: TemplateDbRow): WorkoutTemplate => ({ id: r.id, name: r.name, archived: r.archived !== 0 });
+const toTemplateExercise = (r: TemplateExerciseDbRow): TemplateExercise => ({
+  id: r.id,
+  templateId: r.template_id,
+  exerciseId: r.exercise_id,
+  position: r.position,
+  restSeconds: r.rest_seconds,
+});
+const toSet = (r: TemplateSetDbRow): TemplateSet => ({
+  id: r.id,
+  templateExerciseId: r.template_exercise_id,
+  position: r.position,
+  reps: r.reps,
+  percentOf1rm: r.percent_of_1rm,
+  isWarmup: r.is_warmup !== 0,
+});
+
+export interface TemplateSummary extends WorkoutTemplate { exerciseCount: number; setCount: number }
+
+export interface TemplateExerciseDetail {
+  templateExercise: TemplateExercise;
+  exercise: Exercise;
+  sets: TemplateSet[];
+}
+
+export interface TemplateDetail {
+  template: WorkoutTemplate;
+  exercises: TemplateExerciseDetail[];
+}
+
+function cleanName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error('The name must not be empty');
+  return trimmed;
+}
+
+function withUniqueName<T>(name: string, write: () => T): T {
+  try {
+    return write();
+  } catch (e) {
+    if (e instanceof Error && /UNIQUE constraint failed/.test(e.message)) {
+      throw new Error(`A template named "${name}" already exists`);
+    }
+    throw e;
+  }
+}
+
+function isIsolation(db: Db, exerciseId: number): boolean {
+  return db.get<{ type: ExerciseType }>('SELECT type FROM exercise WHERE id = ?', [exerciseId])?.type === 'ISOLATION';
+}
+
+function setsOf(db: Db, templateExerciseId: number): TemplateSetDbRow[] {
+  return db.all<TemplateSetDbRow>('SELECT * FROM template_set WHERE template_exercise_id = ? ORDER BY position', [
+    templateExerciseId,
+  ]);
+}
+
+function exercisesOf(db: Db, templateId: number): TemplateExerciseDbRow[] {
+  return db.all<TemplateExerciseDbRow>('SELECT * FROM template_exercise WHERE template_id = ? ORDER BY position', [
+    templateId,
+  ]);
+}
+
+function renumber(db: Db, table: 'template_exercise' | 'template_set', idsInOrder: number[]): void {
+  idsInOrder.forEach((id, i) => db.run(`UPDATE ${table} SET position = ? WHERE id = ?`, [i, id]));
+}
+
+function reordered(currentIds: number[], idsInOrder: number[]): number[] {
+  const known = new Set(currentIds);
+  const listed = idsInOrder.filter((id) => known.has(id));
+  return [...listed, ...currentIds.filter((id) => !listed.includes(id))];
+}
+
+export function listTemplates(includeArchived = false): WorkoutTemplate[] {
+  return getDb()
+    .all<TemplateDbRow>('SELECT * FROM workout_template WHERE archived = 0 OR ? ORDER BY name COLLATE NOCASE', [
+      includeArchived,
+    ])
+    .map(toTemplate);
+}
+
+export function listTemplateSummaries(includeArchived = false): TemplateSummary[] {
+  return getDb()
+    .all<TemplateDbRow & { exercise_count: number; set_count: number }>(
+      'SELECT t.*, ' +
+        '(SELECT COUNT(*) FROM template_exercise te WHERE te.template_id = t.id) AS exercise_count, ' +
+        '(SELECT COUNT(*) FROM template_set ts JOIN template_exercise te ON te.id = ts.template_exercise_id ' +
+        'WHERE te.template_id = t.id) AS set_count ' +
+        'FROM workout_template t WHERE t.archived = 0 OR ? ORDER BY t.name COLLATE NOCASE',
+      [includeArchived],
+    )
+    .map((r) => ({ ...toTemplate(r), exerciseCount: r.exercise_count, setCount: r.set_count }));
+}
+
+export function getTemplateDetail(id: number): TemplateDetail | null {
+  const db = getDb();
+  const row = db.get<TemplateDbRow>('SELECT * FROM workout_template WHERE id = ?', [id]);
+  if (!row) return null;
+
+  const setsByExercise = new Map<number, TemplateSet[]>();
+  const setRows = db.all<TemplateSetDbRow>(
+    'SELECT ts.* FROM template_set ts JOIN template_exercise te ON te.id = ts.template_exercise_id ' +
+      'WHERE te.template_id = ? ORDER BY ts.position',
+    [id],
+  );
+  for (const r of setRows) {
+    const list = setsByExercise.get(r.template_exercise_id) ?? [];
+    list.push(toSet(r));
+    setsByExercise.set(r.template_exercise_id, list);
+  }
+
+  const exercises = db
+    .all<TemplateExerciseDbRow & { ex_name: string; ex_notes: string; ex_one_rm: number | null; ex_archived: number; ex_type: ExerciseType }>(
+      'SELECT te.*, e.name AS ex_name, e.notes AS ex_notes, e.one_rm_kg AS ex_one_rm, e.archived AS ex_archived, e.type AS ex_type ' +
+        'FROM template_exercise te JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ? ORDER BY te.position',
+      [id],
+    )
+    .map((r) => ({
+      templateExercise: toTemplateExercise(r),
+      exercise: {
+        id: r.exercise_id,
+        name: r.ex_name,
+        notes: r.ex_notes,
+        oneRmKg: r.ex_one_rm,
+        archived: r.ex_archived !== 0,
+        type: r.ex_type,
+      },
+      sets: setsByExercise.get(r.id) ?? [],
+    }));
+  return { template: toTemplate(row), exercises };
+}
+
+export function createTemplate(name: string): number {
+  const clean = cleanName(name);
+  return withUniqueName(clean, () =>
+    getDb().run('INSERT INTO workout_template (name, archived) VALUES (?, 0)', [clean]).lastInsertRowid,
+  );
+}
+
+export function renameTemplate(id: number, name: string): void {
+  const clean = cleanName(name);
+  withUniqueName(clean, () => getDb().run('UPDATE workout_template SET name = ? WHERE id = ?', [clean, id]));
+}
+
+export function setTemplateArchived(id: number, archived: boolean): void {
+  getDb().run('UPDATE workout_template SET archived = ? WHERE id = ?', [archived, id]);
+}
+
+/** Copies the template with its exercises and sets under a free name ("Name (copy)", "Name (copy 2)", ...). */
+export function duplicateTemplate(id: number, newName?: string): number {
+  const db = getDb();
+  return db.tx(() => {
+    const source = getTemplateDetail(id);
+    if (!source) throw new Error(`Template ${id} not found`);
+    let name: string;
+    if (newName !== undefined) {
+      name = cleanName(newName);
+    } else {
+      const names = new Set(db.all<{ name: string }>('SELECT name FROM workout_template').map((r) => r.name));
+      let n = 1;
+      const candidate = () => (n === 1 ? `${source.template.name} (copy)` : `${source.template.name} (copy ${n})`);
+      while (names.has(candidate())) n++;
+      name = candidate();
+    }
+    const newId = withUniqueName(name, () =>
+      db.run('INSERT INTO workout_template (name, archived) VALUES (?, 0)', [name]).lastInsertRowid,
+    );
+    for (const te of source.exercises) {
+      const isolation = te.exercise.type === 'ISOLATION';
+      const teId = db.run(
+        'INSERT INTO template_exercise (template_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?)',
+        [newId, te.templateExercise.exerciseId, te.templateExercise.position, isolation ? null : te.templateExercise.restSeconds],
+      ).lastInsertRowid;
+      for (const s of te.sets) {
+        db.run(
+          'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, ?, ?, ?, ?)',
+          [teId, s.position, s.reps, isolation ? null : s.percentOf1rm, s.isWarmup],
+        );
+      }
+    }
+    return newId;
+  });
+}
+
+/** Archives when a session was started from the template; otherwise deletes it and its program slots. */
+export function removeTemplate(id: number): RemoveResult {
+  const db = getDb();
+  return db.tx(() => {
+    const row = db.get<TemplateDbRow>('SELECT * FROM workout_template WHERE id = ?', [id]);
+    if (!row) return 'deleted';
+    const refs = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM workout_session WHERE template_id = ?', [id])!.n;
+    if (refs > 0) {
+      db.run('UPDATE workout_template SET archived = 1 WHERE id = ?', [id]);
+      return 'archived';
+    }
+    removeTemplateFromPrograms(id);
+    db.run('DELETE FROM workout_template WHERE id = ?', [id]);
+    return 'deleted';
+  });
+}
+
+/** Appends the exercise with one starter set of 5 reps; returns the template exercise id. */
+export function addExercise(templateId: number, exerciseId: number): number {
+  const db = getDb();
+  return db.tx(() => {
+    const position = exercisesOf(db, templateId).length;
+    const teId = db.run(
+      'INSERT INTO template_exercise (template_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, NULL)',
+      [templateId, exerciseId, position],
+    ).lastInsertRowid;
+    db.run(
+      'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, 0, ?, NULL, 0)',
+      [teId, DEFAULT_REPS],
+    );
+    return teId;
+  });
+}
+
+export function replaceExercise(templateExerciseId: number, exerciseId: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const te = db.get<TemplateExerciseDbRow>('SELECT * FROM template_exercise WHERE id = ?', [templateExerciseId]);
+    if (!te) return;
+    if (isIsolation(db, exerciseId)) {
+      db.run('UPDATE template_exercise SET exercise_id = ?, rest_seconds = NULL WHERE id = ?', [exerciseId, te.id]);
+      db.run('UPDATE template_set SET percent_of_1rm = NULL WHERE template_exercise_id = ?', [te.id]);
+    } else {
+      db.run('UPDATE template_exercise SET exercise_id = ? WHERE id = ?', [exerciseId, te.id]);
+    }
+  });
+}
+
+/** Clears percentages and rest left on isolation exercises by templates made before the rule. */
+export function normalizeIsolation(templateId: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const dirty = db.get<{ n: number }>(
+      'SELECT (SELECT COUNT(*) FROM template_set ts JOIN template_exercise te ON te.id = ts.template_exercise_id ' +
+        'JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ?1 AND e.type = \'ISOLATION\' AND ts.percent_of_1rm IS NOT NULL) + ' +
+        '(SELECT COUNT(*) FROM template_exercise te JOIN exercise e ON e.id = te.exercise_id ' +
+        'WHERE te.template_id = ?1 AND e.type = \'ISOLATION\' AND te.rest_seconds IS NOT NULL) AS n',
+      [templateId],
+    )!.n;
+    if (dirty === 0) return;
+    db.run(
+      'UPDATE template_set SET percent_of_1rm = NULL WHERE percent_of_1rm IS NOT NULL AND template_exercise_id IN (' +
+        'SELECT te.id FROM template_exercise te JOIN exercise e ON e.id = te.exercise_id ' +
+        "WHERE te.template_id = ? AND e.type = 'ISOLATION')",
+      [templateId],
+    );
+    db.run(
+      'UPDATE template_exercise SET rest_seconds = NULL WHERE template_id = ? AND rest_seconds IS NOT NULL ' +
+        "AND exercise_id IN (SELECT id FROM exercise WHERE type = 'ISOLATION')",
+      [templateId],
+    );
+  });
+}
+
+/** Isolation exercises are planned as sets x reps: count rows (1-20), all with reps and no percentage. */
+export function setIsolationSets(templateExerciseId: number, count: number, reps: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const te = db.get<TemplateExerciseDbRow>('SELECT * FROM template_exercise WHERE id = ?', [templateExerciseId]);
+    if (!te) return;
+    const n = Math.min(Math.max(Math.round(count), 1), MAX_ISOLATION_SETS);
+    const r = Math.max(Math.round(reps), 1);
+    const current = setsOf(db, templateExerciseId);
+    for (const s of current.slice(n)) db.run('DELETE FROM template_set WHERE id = ?', [s.id]);
+    current.slice(0, n).forEach((s, i) =>
+      db.run('UPDATE template_set SET position = ?, reps = ?, percent_of_1rm = NULL, is_warmup = 0 WHERE id = ?', [i, r, s.id]),
+    );
+    for (let i = current.length; i < n; i++) {
+      db.run(
+        'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, ?, ?, NULL, 0)',
+        [templateExerciseId, i, r],
+      );
+    }
+    if (te.rest_seconds !== null) db.run('UPDATE template_exercise SET rest_seconds = NULL WHERE id = ?', [te.id]);
+  });
+}
+
+export function removeExercise(templateExerciseId: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const te = db.get<TemplateExerciseDbRow>('SELECT * FROM template_exercise WHERE id = ?', [templateExerciseId]);
+    if (!te) return;
+    db.run('DELETE FROM template_exercise WHERE id = ?', [te.id]);
+    renumber(db, 'template_exercise', exercisesOf(db, te.template_id).map((e) => e.id));
+  });
+}
+
+export function reorderExercises(templateId: number, templateExerciseIdsInOrder: number[]): void {
+  const db = getDb();
+  db.tx(() => {
+    const current = exercisesOf(db, templateId).map((e) => e.id);
+    renumber(db, 'template_exercise', reordered(current, templateExerciseIdsInOrder));
+  });
+}
+
+/** An isolation exercise never keeps a percentage. */
+export function addSet(templateExerciseId: number, reps: number, percentOf1rm: number | null = null, isWarmup = false): number {
+  const db = getDb();
+  return db.tx(() => {
+    const te = db.get<TemplateExerciseDbRow>('SELECT * FROM template_exercise WHERE id = ?', [templateExerciseId]);
+    const isolation = te !== undefined && isIsolation(db, te.exercise_id);
+    const position = setsOf(db, templateExerciseId).length;
+    return db.run(
+      'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, ?, ?, ?, ?)',
+      [templateExerciseId, position, reps, isolation ? null : percentOf1rm, isWarmup],
+    ).lastInsertRowid;
+  });
+}
+
+export function updateSet(setId: number, patch: { reps?: number; percentOf1rm?: number | null }): void {
+  const db = getDb();
+  db.tx(() => {
+    const set = db.get<TemplateSetDbRow>('SELECT * FROM template_set WHERE id = ?', [setId]);
+    if (!set) return;
+    const te = db.get<TemplateExerciseDbRow>('SELECT * FROM template_exercise WHERE id = ?', [set.template_exercise_id]);
+    const isolation = te !== undefined && isIsolation(db, te.exercise_id);
+    const reps = patch.reps ?? set.reps;
+    const percent = isolation ? null : patch.percentOf1rm !== undefined ? patch.percentOf1rm : set.percent_of_1rm;
+    db.run('UPDATE template_set SET reps = ?, percent_of_1rm = ?, is_warmup = 0 WHERE id = ?', [reps, percent, setId]);
+  });
+}
+
+export function removeSet(setId: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const set = db.get<TemplateSetDbRow>('SELECT * FROM template_set WHERE id = ?', [setId]);
+    if (!set) return;
+    db.run('DELETE FROM template_set WHERE id = ?', [setId]);
+    renumber(db, 'template_set', setsOf(db, set.template_exercise_id).map((s) => s.id));
+  });
+}
+
+export function reorderSets(templateExerciseId: number, setIdsInOrder: number[]): void {
+  const db = getDb();
+  db.tx(() => {
+    const current = setsOf(db, templateExerciseId).map((s) => s.id);
+    renumber(db, 'template_set', reordered(current, setIdsInOrder));
+  });
+}

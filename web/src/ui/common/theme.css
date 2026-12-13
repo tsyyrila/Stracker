@@ -1,0 +1,110 @@
+:root {
+  color-scheme: dark;
+
+  --bg: #121212;
+  --surface-variant: #2a2a2a;
+  --on-surface: #ececec;
+  --on-surface-variant: #a0a0a0;
+  --on-surface-faint: #6e6e6e;
+  --outline: rgba(255, 255, 255, 0.24);
+  --outline-variant: rgba(255, 255, 255, 0.1);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --ok: #5dcaa5;
+  --error: #f07178;
+
+  --accent: #378add;
+  --on-accent: #ffffff;
+  --accent-container: #0f2740;
+  --on-accent-container: #ffffff;
+
+  --radius: 6px;
+  --hairline: 1px;
+  --touch: 44px;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
+
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--on-surface);
+  font: 15px/1.4 var(--font-sans);
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+input {
+  font-size: 16px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Feature roots: .screen fills the view, .screen-body scrolls under the TopBar. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.screen-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-left: var(--inset-left);
+  padding-right: var(--inset-right);
+}
+
+.text-input {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  outline: none;
+}
+
+.text-input:focus {
+  border-color: var(--accent);
+}
