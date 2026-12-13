@@ -93,8 +93,8 @@ describe('migration 2', () => {
       reps: 5, percent_of_1rm: 80, reps_max: null, amrap: 0, rpe_target: null, optional: 0, step_offset: 0,
     });
     expect(db.get('SELECT notes FROM session_exercise')).toEqual({ notes: '' });
-    expect(db.get('SELECT weight_kg, reps, reps_max, amrap, rpe_target, optional FROM set_entry')).toEqual({
-      weight_kg: 80, reps: 5, reps_max: null, amrap: 0, rpe_target: null, optional: 0,
+    expect(db.get('SELECT weight_kg, reps, reps_max, amrap, rpe_target, optional, reps_min FROM set_entry')).toEqual({
+      weight_kg: 80, reps: 5, reps_max: null, amrap: 0, rpe_target: null, optional: 0, reps_min: null,
     });
     expect(db.all('SELECT * FROM program_max')).toEqual([]);
     expect(db.all('SELECT * FROM program_week')).toEqual([]);
@@ -108,7 +108,7 @@ describe('migration 2', () => {
     expect(columnNames(db, 'template_exercise').slice(-1)).toEqual(['notes']);
     expect(columnNames(db, 'template_set').slice(-5)).toEqual(['reps_max', 'amrap', 'rpe_target', 'optional', 'step_offset']);
     expect(columnNames(db, 'session_exercise').slice(-1)).toEqual(['notes']);
-    expect(columnNames(db, 'set_entry').slice(-4)).toEqual(['reps_max', 'amrap', 'rpe_target', 'optional']);
+    expect(columnNames(db, 'set_entry').slice(-5)).toEqual(['reps_max', 'amrap', 'rpe_target', 'optional', 'reps_min']);
     expect(columnNames(db, 'program_max')).toEqual(['program_id', 'exercise_id', 'max_kg']);
     expect(columnNames(db, 'program_week')).toEqual(['program_id', 'week', 'name']);
   });

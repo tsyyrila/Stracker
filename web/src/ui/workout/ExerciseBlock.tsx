@@ -52,6 +52,7 @@ export function ExerciseBlock({ exercise, unit, previous = [], first, last, onRe
             <Icon name="more" size={22} />
           </button>
         </div>
+        {exercise.notes && <p className={styles.notes}>{exercise.notes}</p>}
         <div className={styles.labels}>
           <LogLabel text="Set" />
           <LogLabel text={`Weight (${unitLabel(unit)})`} className={styles.center} />

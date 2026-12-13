@@ -119,6 +119,7 @@ export const api = {
     'reorderExercises',
     'reorderSets',
     'replaceExercise',
+    'setExerciseNotes',
     'setIsolationSets',
     'setTemplateArchived',
     'updateSet',

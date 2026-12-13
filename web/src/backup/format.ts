@@ -243,6 +243,7 @@ const decodeSet = (o: Obj, p: string): SetEntry => ({
   amrap: opt(o, 'amrap', p, asBool, BOOL, false),
   rpeTarget: opt(o, 'rpeTarget', p, orNull(asNum), 'must be a number or null', null),
   optional: opt(o, 'optional', p, asBool, BOOL, false),
+  repsMin: opt(o, 'repsMin', p, orNull(asInt), 'must be an integer or null', null),
 });
 
 const decodeBodyweight = (o: Obj, p: string): BackupBodyweight => ({

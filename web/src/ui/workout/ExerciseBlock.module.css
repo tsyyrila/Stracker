@@ -46,3 +46,11 @@
   color: var(--accent);
   font-weight: 500;
 }
+
+.notes {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

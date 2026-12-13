@@ -96,11 +96,12 @@ function readHistory(
     sets: selectAll<{
       id: number; session_exercise_id: number; position: number; weight_kg: number | null; reps: number;
       rpe: number | null; is_warmup: number; is_completed: number; reps_max: number | null; amrap: number;
-      rpe_target: number | null; optional: number;
+      rpe_target: number | null; optional: number; reps_min: number | null;
     }>(db, 'set_entry').map((r) => ({
       id: r.id, sessionExerciseId: r.session_exercise_id, position: r.position, weightKg: r.weight_kg, reps: r.reps,
       rpe: r.rpe, isWarmup: flag(r.is_warmup), isCompleted: flag(r.is_completed), repsMax: r.reps_max,
       amrap: flag(r.amrap), rpeTarget: r.rpe_target, optional: flag(r.optional),
+      repsMin: r.reps_min,
     })),
     bodyweightEntries: selectAll<{
       id: number; local_date: string; measured_at: number; weight_kg: number; note: string | null;
@@ -162,10 +163,10 @@ function writeRows(db: Db, rows: BackupRows): void {
     rows.sessionExercises, (r) => [r.id, r.sessionId, r.exerciseId, r.position, r.restSeconds, r.notes]);
   insertAll(db,
     'INSERT INTO set_entry (id, session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed, reps_max, ' +
-      'amrap, rpe_target, optional) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'amrap, rpe_target, optional, reps_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     rows.sets,
     (r) => [r.id, r.sessionExerciseId, r.position, r.weightKg, r.reps, r.rpe, r.isWarmup, r.isCompleted, r.repsMax,
-      r.amrap, r.rpeTarget, r.optional]);
+      r.amrap, r.rpeTarget, r.optional, r.repsMin]);
   insertAll(db, 'INSERT INTO bodyweight_entry (id, local_date, measured_at, weight_kg, note) VALUES (?, ?, ?, ?, ?)',
     rows.bodyweightEntries, (r) => [r.id, r.localDate, r.measuredAt, r.weightKg, r.note]);
 }

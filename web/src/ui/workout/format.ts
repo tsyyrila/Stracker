@@ -1,7 +1,8 @@
 import type { SetEntry, WeightUnit } from '../../db/types';
 import { dayOfWeek } from '../../domain/dates';
-import { formatNumber, formatVolume, formatWeightWithUnit, roundToStep } from '../../domain/units';
+import { formatNumber, formatVolume, formatWeightWithUnit } from '../../domain/units';
 import type { PreviewExercise, SessionDetail } from '../../repo/sessions';
+import { percentLabel, plannedWeightKg, repsLabel } from '../program/setSummary';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -76,20 +77,20 @@ export function formatPrevious(set: SetEntry, unit: WeightUnit): string {
   return set.rpe !== null ? `${load} · RPE ${formatNumber(set.rpe)}` : load;
 }
 
-// "3 × 5 @ 75% · 97.5 kg" when every set is the same, otherwise the sets one by one.
+// "3 × 5 @ 75% +1 · 97.5 kg" when every set is the same, otherwise the sets one by one.
 export function previewSummary(ex: PreviewExercise, unit: WeightUnit): string {
   const sets = ex.sets;
   if (sets.length === 0) return 'No sets';
   const usesPercent = ex.type === 'COMPOUND' && sets.some((s) => s.percentOf1rm !== null);
-  const one = (reps: number, pct: number | null) => (usesPercent && pct !== null ? `${reps} @ ${formatNumber(pct)}%` : `${reps}`);
+  const one = (s: PreviewExercise['sets'][number]) => repsLabel(s) + (usesPercent ? percentLabel(s) : '');
   const first = sets[0];
-  const uniform = sets.every((s) => s.reps === first.reps && (!usesPercent || s.percentOf1rm === first.percentOf1rm));
-  if (!uniform) return sets.map((s) => one(s.reps, s.percentOf1rm)).join(', ');
+  const uniform = sets.every((s) => one(s) === one(first));
+  if (!uniform) return sets.map(one).join(', ');
   const weight =
     usesPercent && ex.oneRmKg !== null && first.percentOf1rm !== null
-      ? ' · ' + formatWeightWithUnit(roundToStep((ex.oneRmKg * first.percentOf1rm) / 100, unit), unit)
+      ? ' · ' + formatWeightWithUnit(plannedWeightKg(ex.oneRmKg, first.percentOf1rm, first.stepOffset, unit), unit)
       : '';
-  return `${sets.length} × ${one(first.reps, first.percentOf1rm)}${weight}`;
+  return `${sets.length} × ${one(first)}${weight}`;
 }
 
 // "Last Upper A · Tue 8 Dec · 52 min · 9.8 t"; duration left out under a minute, volume when nothing was lifted.
@@ -103,4 +104,14 @@ export function lastSessionLine(
   if (minutes !== null) parts.push(formatMinutes(minutes));
   if (s.volumeKg > 0) parts.push(formatVolume(s.volumeKg, unit));
   return parts.join(' · ');
+}
+
+// "4–6 MR @8 optional": what the template asked of the set; null for a plain set.
+export function prescriptionLabel(set: SetEntry): string | null {
+  const parts: string[] = [];
+  if (set.repsMax !== null) parts.push(`${set.repsMin ?? set.reps}–${set.repsMax}`);
+  if (set.amrap) parts.push('MR');
+  if (set.rpeTarget !== null) parts.push(`@${formatNumber(set.rpeTarget)}`);
+  if (set.optional) parts.push('optional');
+  return parts.length > 0 ? parts.join(' ') : null;
 }

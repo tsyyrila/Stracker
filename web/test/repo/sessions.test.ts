@@ -284,3 +284,26 @@ describe('history', () => {
     expect(week.find((d) => d.today)!.trained).toBe(true);
   });
 });
+
+describe('set prescription at start', () => {
+  const SQUAT = () => exerciseId('Squat');
+
+  it('copies the prescription columns and exercise notes into the session', () => {
+    const t = template('Rx', [{ exerciseId: SQUAT(), sets: [[4, 80]] }]);
+    db.run('UPDATE template_exercise SET notes = ? WHERE template_id = ?', ['Back-off sets', t]);
+    db.run('UPDATE template_set SET reps_max = 6, amrap = 1, rpe_target = 8.5, optional = 1');
+    db.run('INSERT INTO template_set (template_exercise_id, position, reps, is_warmup) SELECT id, 1, 5, 0 FROM template_exercise');
+    const detail = getSession(startFromTemplate(t))!;
+    expect(detail.exercises[0].notes).toBe('Back-off sets');
+    expect(detail.exercises[0].sets[0]).toMatchObject({ reps: 4, repsMax: 6, amrap: true, rpeTarget: 8.5, optional: true, repsMin: 4 });
+    expect(detail.exercises[0].sets[1]).toMatchObject({ reps: 5, repsMax: null, amrap: false, repsMin: null });
+  });
+
+  it('adds the step offset after rounding the percentage', () => {
+    db.run('UPDATE exercise SET one_rm_kg = 100 WHERE id = ?', [SQUAT()]);
+    const t = template('Steps', [{ exerciseId: SQUAT(), sets: [[5, 81], [5, 81], [5, 81]] }]);
+    db.run('UPDATE template_set SET step_offset = CASE position WHEN 1 THEN 1 WHEN 2 THEN -2 ELSE 0 END');
+    const weights = getSession(startFromTemplate(t))!.exercises[0].sets.map((s) => s.weightKg);
+    expect(weights).toEqual([80, 82.5, 75]);
+  });
+});

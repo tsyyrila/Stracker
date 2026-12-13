@@ -1,0 +1,9 @@
+textarea.notes {
+  display: block;
+  box-sizing: border-box;
+  resize: vertical;
+  width: calc(100% - 8px);
+  min-height: 40px;
+  margin: 0 4px 4px;
+  font-size: 14px;
+}

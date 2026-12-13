@@ -7,7 +7,7 @@ import { Icon } from '../common/Icon';
 import { MonoText } from '../common/MonoText';
 import { NumberField } from '../common/NumberField';
 import { act, commitFocused } from './actions';
-import { formatPrevious } from './format';
+import { formatPrevious, prescriptionLabel } from './format';
 import styles from './SetRow.module.css';
 
 interface SetRowProps {
@@ -62,8 +62,10 @@ export function SetRow({ set, index, unit, showRpe, previous, onMenu }: SetRowPr
     act(api.sessions.updateSet(set.id, { isCompleted: !set.isCompleted }));
   }
 
+  const prescription = prescriptionLabel(set);
+
   return (
-    <div className={styles.set}>
+    <div className={classNames(styles.set, set.optional && styles.optional)}>
       <div className={styles.row}>
         <button
           type="button"
@@ -99,8 +101,9 @@ export function SetRow({ set, index, unit, showRpe, previous, onMenu }: SetRowPr
           <Icon name={set.isCompleted ? 'circle-check' : 'circle'} size={28} />
         </button>
       </div>
-      {(showRpe || previous) && (
+      {(showRpe || previous || prescription) && (
         <div className={styles.sub}>
+          {prescription && <MonoText text={prescription} className={styles.prescription} />}
           {showRpe && (
             <NumberField
               className={styles.rpe}

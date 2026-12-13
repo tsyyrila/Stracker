@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseDecimal, parseIntInRange } from '../../src/domain/numbers';
+import {
+  parseDecimal, parseDecimalInRange, parseIntInRange, parseSignedIntInRange,
+} from '../../src/domain/numbers';
 
 describe('parseDecimal', () => {
   it('reads dot and comma decimals and trims whitespace', () => {
@@ -28,5 +30,28 @@ describe('parseIntInRange', () => {
     for (const text of ['0', '1000', '', '5.5', '5,5', '-3', '+3', 'x']) {
       expect(parseIntInRange(text, 1, 999), text).toBeNull();
     }
+  });
+});
+
+describe('parseSignedIntInRange', () => {
+  it('accepts signed whole numbers inside the range', () => {
+    expect(parseSignedIntInRange('+1', -5, 5)).toBe(1);
+    expect(parseSignedIntInRange(' -2 ', -5, 5)).toBe(-2);
+    expect(parseSignedIntInRange('0', -5, 5)).toBe(0);
+  });
+
+  it('rejects decimals, text and out-of-range values', () => {
+    for (const text of ['', '1.5', 'a', '6', '-6', '+-1']) expect(parseSignedIntInRange(text, -5, 5), text).toBeNull();
+  });
+});
+
+describe('parseDecimalInRange', () => {
+  it('reads decimals inside the range', () => {
+    expect(parseDecimalInRange('8,5', 1, 10)).toBe(8.5);
+    expect(parseDecimalInRange('10', 1, 10)).toBe(10);
+  });
+
+  it('rejects empty, invalid and out-of-range text', () => {
+    for (const text of ['', 'x', '0.5', '10.5']) expect(parseDecimalInRange(text, 1, 10), text).toBeNull();
   });
 });

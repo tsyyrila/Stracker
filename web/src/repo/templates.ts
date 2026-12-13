@@ -189,18 +189,28 @@ function freeCopyName(db: Db, sourceName: string): string {
   return candidate();
 }
 
-// Isolation exercises never carry rest or percentages, so the copy drops them.
+// Isolation exercises never carry rest or percentages, so the copy drops them (and the step offset, which needs one).
 function copyExercises(db: Db, source: TemplateDetail, targetTemplateId: number): void {
   for (const te of source.exercises) {
     const isolation = te.exercise.type === 'ISOLATION';
     const teId = db.run(
-      'INSERT INTO template_exercise (template_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?)',
-      [targetTemplateId, te.templateExercise.exerciseId, te.templateExercise.position, isolation ? null : te.templateExercise.restSeconds],
+      'INSERT INTO template_exercise (template_id, exercise_id, position, rest_seconds, notes) VALUES (?, ?, ?, ?, ?)',
+      [
+        targetTemplateId,
+        te.templateExercise.exerciseId,
+        te.templateExercise.position,
+        isolation ? null : te.templateExercise.restSeconds,
+        te.templateExercise.notes,
+      ],
     ).lastInsertRowid;
     for (const s of te.sets) {
       db.run(
-        'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, ?, ?, ?, ?)',
-        [teId, s.position, s.reps, isolation ? null : s.percentOf1rm, s.isWarmup],
+        'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup, ' +
+          'reps_max, amrap, rpe_target, optional, step_offset) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          teId, s.position, s.reps, isolation ? null : s.percentOf1rm, s.isWarmup,
+          s.repsMax, s.amrap, s.rpeTarget, s.optional, isolation ? 0 : s.stepOffset,
+        ],
       );
     }
   }
@@ -336,21 +346,41 @@ export function reorderExercises(templateId: number, templateExerciseIdsInOrder:
   });
 }
 
-/** An isolation exercise never keeps a percentage. */
+/** Copies the previous set's prescription. An isolation exercise never keeps a percentage. */
 export function addSet(templateExerciseId: number, reps: number, percentOf1rm: number | null = null, isWarmup = false): number {
   const db = getDb();
   return db.tx(() => {
     const te = db.get<TemplateExerciseDbRow>('SELECT * FROM template_exercise WHERE id = ?', [templateExerciseId]);
     const isolation = te !== undefined && isIsolation(db, te.exercise_id);
-    const position = setsOf(db, templateExerciseId).length;
+    const existing = setsOf(db, templateExerciseId);
+    const previous = existing.at(-1);
+    const percent = isolation ? null : percentOf1rm;
     return db.run(
-      'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, ?, ?, ?, ?)',
-      [templateExerciseId, position, reps, isolation ? null : percentOf1rm, isWarmup],
+      'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup, ' +
+        'reps_max, amrap, rpe_target, optional, step_offset) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        templateExerciseId, existing.length, reps, percent, isWarmup,
+        previous?.reps_max != null && previous.reps_max > reps ? previous.reps_max : null,
+        previous?.amrap ?? 0, previous?.rpe_target ?? null, previous?.optional ?? 0,
+        percent === null ? 0 : (previous?.step_offset ?? 0),
+      ],
     ).lastInsertRowid;
   });
 }
 
-export function updateSet(setId: number, patch: { reps?: number; percentOf1rm?: number | null }): void {
+export interface SetPatch {
+  reps?: number;
+  /** Upper end of a rep range; null clears it. */
+  repsMax?: number | null;
+  percentOf1rm?: number | null;
+  amrap?: boolean;
+  rpeTarget?: number | null;
+  optional?: boolean;
+  stepOffset?: number;
+}
+
+/** A set without a percentage has no step offset, and an isolation exercise never keeps a percentage. */
+export function updateSet(setId: number, patch: SetPatch): void {
   const db = getDb();
   db.tx(() => {
     const set = db.get<TemplateSetDbRow>('SELECT * FROM template_set WHERE id = ?', [setId]);
@@ -358,9 +388,28 @@ export function updateSet(setId: number, patch: { reps?: number; percentOf1rm?: 
     const te = db.get<TemplateExerciseDbRow>('SELECT * FROM template_exercise WHERE id = ?', [set.template_exercise_id]);
     const isolation = te !== undefined && isIsolation(db, te.exercise_id);
     const reps = patch.reps ?? set.reps;
+    const repsMax = patch.repsMax !== undefined ? patch.repsMax : set.reps_max;
     const percent = isolation ? null : patch.percentOf1rm !== undefined ? patch.percentOf1rm : set.percent_of_1rm;
-    db.run('UPDATE template_set SET reps = ?, percent_of_1rm = ?, is_warmup = 0 WHERE id = ?', [reps, percent, setId]);
+    const stepOffset = percent === null ? 0 : (patch.stepOffset ?? set.step_offset);
+    db.run(
+      'UPDATE template_set SET reps = ?, reps_max = ?, percent_of_1rm = ?, is_warmup = 0, amrap = ?, rpe_target = ?, ' +
+        'optional = ?, step_offset = ? WHERE id = ?',
+      [
+        reps,
+        repsMax !== null && repsMax <= reps ? null : repsMax,
+        percent,
+        patch.amrap ?? set.amrap !== 0,
+        patch.rpeTarget !== undefined ? patch.rpeTarget : set.rpe_target,
+        patch.optional ?? set.optional !== 0,
+        stepOffset,
+        setId,
+      ],
+    );
   });
+}
+
+export function setExerciseNotes(templateExerciseId: number, notes: string): void {
+  getDb().run('UPDATE template_exercise SET notes = ? WHERE id = ?', [notes.trim(), templateExerciseId]);
 }
 
 export function removeSet(setId: number): void {

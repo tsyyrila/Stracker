@@ -61,7 +61,7 @@ function addBlockProgram(db: TrackedDb): void {
   const sid = db.get<{ id: number }>('SELECT id FROM workout_session ORDER BY id LIMIT 1')!.id;
   const seId = db.get<{ id: number }>('SELECT id FROM session_exercise WHERE session_id = ?', [sid])!.id;
   db.run("UPDATE session_exercise SET notes = 'Then back-off sets' WHERE id = ?", [seId]);
-  db.run('UPDATE set_entry SET reps_max = 6, amrap = 1, rpe_target = 8, optional = 1 WHERE session_exercise_id = ?', [seId]);
+  db.run('UPDATE set_entry SET reps_max = 6, amrap = 1, rpe_target = 8, optional = 1, reps_min = 4 WHERE session_exercise_id = ?', [seId]);
 }
 
 function populate(db: TrackedDb): void {
@@ -157,6 +157,7 @@ describe('backup', () => {
     expect(file.programs.find((p) => p.kind === 'BLOCK')).toMatchObject({ notes: 'Source line' });
     expect(file.templates.find((t) => t.programId !== null)).toMatchObject({ name: 'Push' });
     expect(file.templateSets.find((t) => t.amrap)).toMatchObject({ repsMax: 6, rpeTarget: 8.5, optional: true, stepOffset: -1 });
+    expect(file.sets.find((s) => s.amrap)).toMatchObject({ repsMax: 6, repsMin: 4 });
   });
 
   it('imports a v3 file, filling the v4 columns with their defaults', () => {
@@ -186,8 +187,8 @@ describe('backup', () => {
     expect(db.get('SELECT reps_max, amrap, rpe_target, optional, step_offset FROM template_set')).toEqual({
       reps_max: null, amrap: 0, rpe_target: null, optional: 0, step_offset: 0,
     });
-    expect(db.get('SELECT reps_max, amrap, rpe_target, optional FROM set_entry')).toEqual({
-      reps_max: null, amrap: 0, rpe_target: null, optional: 0,
+    expect(db.get('SELECT reps_max, amrap, rpe_target, optional, reps_min FROM set_entry')).toEqual({
+      reps_max: null, amrap: 0, rpe_target: null, optional: 0, reps_min: null,
     });
     expect(db.all('SELECT * FROM program_max')).toEqual([]);
     expect(db.all('SELECT * FROM program_week')).toEqual([]);

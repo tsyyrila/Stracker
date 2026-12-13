@@ -1,7 +1,7 @@
 import { getDb } from '../db/connection';
-import type { ExerciseType, SetEntry, WeightUnit, WorkoutSession } from '../db/types';
+import type { ExerciseType, SetEntry, TemplateSet, WeightUnit, WorkoutSession } from '../db/types';
 import { startOfWeek, addDays, todayLocal } from '../domain/dates';
-import { roundToStep } from '../domain/units';
+import { roundToStep, stepKg } from '../domain/units';
 import { advance as advanceRotation, nextTemplateId as nextRotationTemplateId } from './programs';
 import { getSettings } from './settings';
 
@@ -11,6 +11,7 @@ export interface SessionExerciseView {
   name: string;
   type: ExerciseType;
   position: number;
+  notes: string;
   sets: SetEntry[];
 }
 
@@ -45,7 +46,7 @@ export interface PreviewExercise {
   name: string;
   type: ExerciseType;
   oneRmKg: number | null;
-  sets: { reps: number; percentOf1rm: number | null }[];
+  sets: Pick<TemplateSet, 'reps' | 'repsMax' | 'amrap' | 'percentOf1rm' | 'stepOffset'>[];
 }
 
 export interface LastSessionSummary {
@@ -81,6 +82,7 @@ interface SetDbRow {
   amrap: number;
   rpe_target: number | null;
   optional: number;
+  reps_min: number | null;
 }
 
 const toSet = (r: SetDbRow): SetEntry => ({
@@ -96,6 +98,7 @@ const toSet = (r: SetDbRow): SetEntry => ({
   amrap: r.amrap !== 0,
   rpeTarget: r.rpe_target,
   optional: r.optional !== 0,
+  repsMin: r.reps_min,
 });
 
 const toSession = (r: SessionDbRow): WorkoutSession => ({
@@ -115,8 +118,8 @@ function loadDetail(row: SessionDbRow): SessionDetail {
     ? (db.get<{ name: string }>('SELECT name FROM workout_template WHERE id = ?', [row.template_id])?.name ?? null)
     : null;
   const exercises = db
-    .all<{ id: number; exercise_id: number; name: string; type: ExerciseType; position: number }>(
-      'SELECT x.id, x.exercise_id, e.name, e.type, x.position FROM session_exercise x ' +
+    .all<{ id: number; exercise_id: number; name: string; type: ExerciseType; position: number; notes: string }>(
+      'SELECT x.id, x.exercise_id, e.name, e.type, x.position, x.notes FROM session_exercise x ' +
         'JOIN exercise e ON e.id = x.exercise_id WHERE x.session_id = ? ORDER BY x.position',
       [row.id],
     )
@@ -126,6 +129,7 @@ function loadDetail(row: SessionDbRow): SessionDetail {
       name: x.name,
       type: x.type,
       position: x.position,
+      notes: x.notes,
       sets: [] as SetEntry[],
     }));
   const byId = new Map(exercises.map((x) => [x.id, x]));
@@ -212,8 +216,20 @@ interface TemplateExerciseRow {
   id: number;
   exercise_id: number;
   rest_seconds: number | null;
+  notes: string;
   type: ExerciseType;
   one_rm_kg: number | null;
+}
+
+interface TemplateSetRow {
+  reps: number;
+  percent_of_1rm: number | null;
+  is_warmup: number;
+  reps_max: number | null;
+  amrap: number;
+  rpe_target: number | null;
+  optional: number;
+  step_offset: number;
 }
 
 // Isolation exercises take no rest and no 1RM percentage, even from an old template row that has one.
@@ -221,23 +237,27 @@ function copyTemplateExercise(sessionId: number, position: number, te: TemplateE
   const db = getDb();
   const compound = te.type === 'COMPOUND';
   const sessionExerciseId = db.run(
-    'INSERT INTO session_exercise (session_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?)',
-    [sessionId, te.exercise_id, position, compound ? te.rest_seconds : null],
+    'INSERT INTO session_exercise (session_id, exercise_id, position, rest_seconds, notes) VALUES (?, ?, ?, ?, ?)',
+    [sessionId, te.exercise_id, position, compound ? te.rest_seconds : null, te.notes],
   ).lastInsertRowid;
   const last = lastCompletedSets(te.exercise_id);
-  const templateSets = db.all<{ reps: number; percent_of_1rm: number | null; is_warmup: number }>(
-    'SELECT reps, percent_of_1rm, is_warmup FROM template_set WHERE template_exercise_id = ? ORDER BY position',
+  const templateSets = db.all<TemplateSetRow>(
+    'SELECT reps, percent_of_1rm, is_warmup, reps_max, amrap, rpe_target, optional, step_offset ' +
+      'FROM template_set WHERE template_exercise_id = ? ORDER BY position',
     [te.id],
   );
   templateSets.forEach((ts, i) => {
     const weight =
       compound && te.one_rm_kg !== null && ts.percent_of_1rm !== null
-        ? roundToStep((te.one_rm_kg * ts.percent_of_1rm) / 100, unit)
+        ? roundToStep((te.one_rm_kg * ts.percent_of_1rm) / 100, unit) + ts.step_offset * stepKg(unit)
         : ((last[i] ?? last[last.length - 1])?.weightKg ?? null);
     db.run(
-      'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed) ' +
-        'VALUES (?, ?, ?, ?, NULL, ?, 0)',
-      [sessionExerciseId, i, weight, ts.reps, ts.is_warmup],
+      'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed, ' +
+        'reps_max, amrap, rpe_target, optional, reps_min) VALUES (?, ?, ?, ?, NULL, ?, 0, ?, ?, ?, ?, ?)',
+      [
+        sessionExerciseId, i, weight, ts.reps, ts.is_warmup, ts.reps_max, ts.amrap, ts.rpe_target, ts.optional,
+        ts.reps_max !== null || ts.amrap !== 0 ? ts.reps : null,
+      ],
     );
   });
 }
@@ -254,7 +274,7 @@ export function startFromTemplate(templateId: number): number {
     if (!template) return sessionId;
 
     const exercises = db.all<TemplateExerciseRow>(
-      'SELECT te.id, te.exercise_id, te.rest_seconds, e.type, e.one_rm_kg FROM template_exercise te ' +
+      'SELECT te.id, te.exercise_id, te.rest_seconds, te.notes, e.type, e.one_rm_kg FROM template_exercise te ' +
         'JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ? ORDER BY te.position',
       [templateId],
     );
@@ -514,11 +534,17 @@ export function getTemplatePreview(templateId: number): PreviewExercise[] {
       type: te.type,
       oneRmKg: te.one_rm_kg,
       sets: db
-        .all<{ reps: number; percent_of_1rm: number | null }>(
-          'SELECT reps, percent_of_1rm FROM template_set WHERE template_exercise_id = ? ORDER BY position',
+        .all<{ reps: number; reps_max: number | null; amrap: number; percent_of_1rm: number | null; step_offset: number }>(
+          'SELECT reps, reps_max, amrap, percent_of_1rm, step_offset FROM template_set WHERE template_exercise_id = ? ORDER BY position',
           [te.id],
         )
-        .map((s) => ({ reps: s.reps, percentOf1rm: s.percent_of_1rm })),
+        .map((s) => ({
+          reps: s.reps,
+          repsMax: s.reps_max,
+          amrap: s.amrap !== 0,
+          percentOf1rm: s.percent_of_1rm,
+          stepOffset: s.step_offset,
+        })),
     }));
 }
 

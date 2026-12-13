@@ -55,6 +55,7 @@ export const SCHEMA_V2: string[] = [
   'ALTER TABLE `set_entry` ADD COLUMN `amrap` INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE `set_entry` ADD COLUMN `rpe_target` REAL',
   'ALTER TABLE `set_entry` ADD COLUMN `optional` INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE `set_entry` ADD COLUMN `reps_min` INTEGER',
   'CREATE TABLE IF NOT EXISTS `program_max` (`program_id` INTEGER NOT NULL, `exercise_id` INTEGER NOT NULL, `max_kg` REAL, PRIMARY KEY(`program_id`, `exercise_id`), FOREIGN KEY(`program_id`) REFERENCES `program`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`exercise_id`) REFERENCES `exercise`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )',
   'CREATE INDEX IF NOT EXISTS `index_program_max_exercise_id` ON `program_max` (`exercise_id`)',
   'CREATE TABLE IF NOT EXISTS `program_week` (`program_id` INTEGER NOT NULL, `week` INTEGER NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`program_id`, `week`), FOREIGN KEY(`program_id`) REFERENCES `program`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )',

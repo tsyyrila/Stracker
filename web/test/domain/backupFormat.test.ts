@@ -89,7 +89,7 @@ const rows: BackupRows = {
   sets: [
     {
       id: 1, sessionExerciseId: 1, position: 0, weightKg: 82.5, reps: 5, rpe: 8.5, isWarmup: false, isCompleted: true,
-      repsMax: 6, amrap: true, rpeTarget: 8, optional: false,
+      repsMax: 6, amrap: true, rpeTarget: 8, optional: false, repsMin: 4,
     },
   ],
   bodyweightEntries: [{ id: 1, localDate: '2026-01-01', measuredAt: 1_767_240_000_000, weightKg: 80.4, note: null }],
@@ -132,7 +132,7 @@ describe('backup format', () => {
     expect(f.templateSets[0]).toMatchObject({
       repsMax: null, amrap: false, rpeTarget: null, optional: false, stepOffset: 0,
     });
-    expect(f.sets[0]).toMatchObject({ repsMax: null, amrap: false, rpeTarget: null, optional: false });
+    expect(f.sets[0]).toMatchObject({ repsMax: null, amrap: false, rpeTarget: null, optional: false, repsMin: null });
     expect(f.sessionExercises[0].notes).toBe('');
     expect(f.programMaxes).toEqual([]);
     expect(f.programWeeks).toEqual([]);

@@ -32,6 +32,7 @@ export interface SetEntry {
   id: number; sessionExerciseId: number; position: number; weightKg: number | null; reps: number; rpe: number | null;
   isWarmup: boolean; isCompleted: boolean;
   repsMax: number | null; amrap: boolean; rpeTarget: number | null; optional: boolean;
+  repsMin: number | null; // planned minimum of a range or max-reps set; `reps` is what was logged
 }
 export interface BodyweightEntry { id: number; localDate: string; measuredAt: number; weightKg: number; note: string | null }
 

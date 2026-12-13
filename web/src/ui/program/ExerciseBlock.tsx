@@ -5,6 +5,7 @@ import { RuleBlock } from '../common/RuleBlock';
 import { CompoundBody } from './CompoundBody';
 import { DragGrip } from './DragGrip';
 import styles from './ExerciseBlock.module.css';
+import { ExerciseNotes } from './ExerciseNotes';
 import { IsolationFields } from './IsolationFields';
 import { RowIconButton } from './RowIconButton';
 
@@ -35,6 +36,7 @@ export function ExerciseBlock({ te, unit, expanded, onToggle, onReplace, onRemov
             <Icon name="x" size={20} />
           </RowIconButton>
         </div>
+        <ExerciseNotes templateExerciseId={te.templateExercise.id} value={te.templateExercise.notes} />
         {isolation ? (
           <IsolationFields te={te} />
         ) : (

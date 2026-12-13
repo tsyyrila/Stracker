@@ -23,3 +23,19 @@
   height: var(--touch);
   color: var(--on-surface-variant);
 }
+
+.block {
+  padding-bottom: 2px;
+}
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 4px 26px;
+}
+
+.small {
+  flex: none;
+  width: 84px;
+}
