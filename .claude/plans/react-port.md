@@ -1,6 +1,6 @@
 # Plan: Port the web app from Svelte 5 to React, and simplify it
 
-**Status:** planned · **Profile:** lean
+**Status:** done · **Profile:** lean
 
 ## Objective
 

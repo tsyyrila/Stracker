@@ -23,16 +23,17 @@ const EXIT_MS = 120;
 export function TextPrompt({
   open, title, label = '', initial = '', confirmLabel = 'OK', onConfirm, onCancel,
 }: TextPromptProps) {
-  const { mounted, leaving } = usePresence(open, EXIT_MS);
+  const { mounted, leaving, openCount } = usePresence(open, EXIT_MS);
   useEscapeKey(open, onCancel);
 
   if (!mounted) return null;
   return (
     <div
       className={classNames(styles.scrim, leaving && styles.leaving)}
+      inert={leaving}
       onClick={(e) => e.target === e.currentTarget && onCancel()}
     >
-      <PromptForm title={title} label={label} initial={initial} confirmLabel={confirmLabel} onConfirm={onConfirm} onCancel={onCancel} />
+      <PromptForm key={openCount} title={title} label={label} initial={initial} confirmLabel={confirmLabel} onConfirm={onConfirm} onCancel={onCancel} />
     </div>
   );
 }

@@ -25,6 +25,7 @@ export function ConfirmDialog({
   return (
     <div
       className={classNames(styles.scrim, leaving && styles.leaving)}
+      inert={leaving}
       onClick={(e) => e.target === e.currentTarget && onCancel()}
     >
       <div className={styles.dialog} role="alertdialog" aria-modal="true" aria-label={title}>

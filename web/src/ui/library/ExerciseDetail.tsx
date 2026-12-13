@@ -40,6 +40,8 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
   const [draft, setDraft] = useState<string | null>(null);
 
   const exercise = snapshot?.exercises.find((e) => e.id === id);
+  // Kept until the live query delivers the saved text, so neither the old notes nor a failed write's text is lost.
+  if (draft !== null && exercise && draft === exercise.notes) setDraft(null);
   const roles = new Map(
     (snapshot?.mappings ?? []).filter((m) => m.exerciseId === id).map((m) => [m.muscleGroupId, m.role]),
   );
@@ -49,7 +51,6 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
     if (exercise && draft !== null && draft !== exercise.notes) {
       await attempt(() => api.library.setExerciseNotes(id, draft));
     }
-    setDraft(null);
   }
 
   useFlushOnHide(() => {

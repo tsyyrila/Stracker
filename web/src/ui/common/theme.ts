@@ -26,7 +26,7 @@ const contentOn = (rgb: Rgb) => (luminance(rgb) > 0.5 ? '#000000' : '#ffffff');
 const darken = ([r, g, b]: Rgb, t: number): Rgb => [r * (1 - t), g * (1 - t), b * (1 - t)];
 
 export function applyTheme(hex: string): void {
-  const rgb = parseHex(hex) ?? parseHex(DEFAULT_SETTINGS.highlightColor)!;
+  const rgb = parseHex(hex) ?? parseHex(DEFAULT_SETTINGS.highlightColor)!; // the default is a valid hex literal
   const container = darken(rgb, 0.55);
   const style = document.documentElement.style;
   style.setProperty('--accent', toHex(rgb));

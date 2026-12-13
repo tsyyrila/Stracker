@@ -22,7 +22,7 @@ const DISMISS_FLICK_VELOCITY = 0.5; // [px/ms]
  * Content scrolls inside the sheet; the sheet is at most 85% of the viewport high.
  */
 export function Sheet({ open, onClose, title, children }: SheetProps) {
-  const { mounted, leaving } = usePresence(open, EXIT_MS);
+  const { mounted, leaving, openCount } = usePresence(open, EXIT_MS);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ y: 0, time: 0 });
@@ -52,12 +52,13 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
 
   return (
     <>
-      <div className={classNames(styles.backdrop, leaving && styles.leaving)} onClick={onClose} />
+      <div className={classNames(styles.backdrop, leaving && styles.leaving)} inert={leaving} onClick={onClose} />
       <div
         className={classNames(styles.sheet, dragging && styles.dragging, leaving && styles.leaving)}
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        inert={leaving}
         style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
       >
         <div
@@ -70,7 +71,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
           <div className={styles.handle} />
           {title && <div className={styles.title}>{title}</div>}
         </div>
-        <div className={styles.content}>{children}</div>
+        <div key={openCount} className={styles.content}>{children}</div>
       </div>
     </>
   );

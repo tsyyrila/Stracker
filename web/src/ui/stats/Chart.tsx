@@ -5,6 +5,7 @@ import styles from './Chart.module.css';
 import { createPlot, type ChartSeries, type ChartSpec } from './chartOptions';
 
 const defaultYLabel = (v: number) => String(v);
+const LABEL_PROBES = [0, 1, 2.5, 10, 1000];
 
 interface ChartProps {
   /** Ascending; epoch days or bar indices. */
@@ -31,7 +32,7 @@ interface ChartProps {
  * plotted values and the options below decide whether the plot is rebuilt.
  */
 export function Chart(props: ChartProps) {
-  const { x, series, yFrom = 'fit', integerY = false, height = 220, selectedX = null, onPick, label } = props;
+  const { x, series, xLabel, yLabel, yFrom = 'fit', integerY = false, height = 220, selectedX = null, onPick, label } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<uPlot | null>(null);
   // The plot's callbacks read the latest props from here, so they never go stale.
@@ -81,9 +82,12 @@ export function Chart(props: ChartProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plotted]);
 
+  // Label functions are recreated on every render, so a change shows only in what they produce.
+  const labelSignature = JSON.stringify([x.map(xLabel), LABEL_PROBES.map((v) => (yLabel ?? defaultYLabel)(v))]);
+
   useEffect(() => {
     plotRef.current?.redraw(false);
-  }, [selectedX]);
+  }, [selectedX, labelSignature]);
 
   return <div className={styles.chart} ref={hostRef} role="img" aria-label={label} />;
 }
