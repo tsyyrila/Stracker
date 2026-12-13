@@ -37,6 +37,12 @@ describe('units', () => {
     expect(roundToStep(81.2, 'KG')).toBeCloseTo(80, 9);
     expect(formatWeight(roundToStep(100, 'LB'), 'LB')).toBe('220');
   });
+
+  it('rounds a half step up despite the noise of the kg conversion', () => {
+    const seventyPercentOf225Lb = 225 * KG_PER_LB * 0.7;
+    expect(formatWeight(roundToStep(seventyPercentOf225Lb, 'LB'), 'LB')).toBe('160');
+    expect(roundToStep(81.25, 'KG')).toBe(82.5);
+  });
 });
 
 describe('formatVolume', () => {

@@ -93,6 +93,91 @@ describe('importProgram', () => {
   });
 });
 
+type SheetRow = [week: number, day: number, lift: string, weights: number[]];
+
+/**
+ * The author's spreadsheet (Inputs: lb, bench 225, squat 225, deadlift 320), its cached cell values per day and lift,
+ * percentage sets only. The comment names the cells; "text" is a rule written under the lift instead of a cell.
+ */
+const LB_TABLE: SheetRow[] = [
+  [1, 1, 'Squat', [180, 180, 180, 180]], // Week 1 C5 E5 G5 I5
+  [1, 1, 'Deadlift', [255, 255]], // C6 E6
+  [1, 2, 'Bench press', [115, 150, 170, 175]], // C12 E12 G12 I12
+  [1, 3, 'Bench press', [115, 150, 170, 175]], // C21 E21 G21 I21
+  [1, 4, 'Squat', [160, 160, 160, 160]], // C30 E30 G30 I30
+  [1, 4, 'Deadlift', [225, 225]], // C31 E31
+  [1, 5, 'Bench press', [180]], // C37
+  [2, 1, 'Squat', [180, 185, 185, 185, 185, 185]], // Week 2 C5, then text A6: add 5 lb for 5 sets of 3
+  [2, 2, 'Bench press', [165, 175, 185]], // C15 E15 G15
+  [2, 3, 'Squat', [185, ...Array<number>(10).fill(175)]], // C24, then text A25: reduce by 10 lb (8 or 10 sets of 3)
+  [2, 4, 'Bench press', [165, 175, 185]], // C36 E36 G36
+  [2, 5, 'Bench press', [175]], // C45
+  [3, 1, 'Squat', [195, 195, 195]], // Week 3 C5 E5 G5
+  [3, 1, 'Deadlift', [280, 280]], // C6 E6
+  [3, 2, 'Bench press', [190, 190, 190]], // C11 E11 G11
+  [3, 3, 'Squat', [200]], // C19
+  [3, 4, 'Bench press', [195, 195, 195]], // C25 E25 G25
+  [4, 1, 'Squat', [200, 205, 210]], // Week 4 C5 E5 G5
+  [4, 2, 'Bench press', [190, 200, 205]], // C12 E12 G12
+  [4, 3, 'Squat', [210, 215]], // C21 E21
+  [4, 3, 'Deadlift', [295, 305]], // C22 E22
+  [4, 4, 'Bench press', [195, 205, 215]], // C28 E28 G28
+  [5, 1, 'Squat', [220]], // Week 5 C5
+  [5, 1, 'Deadlift', [215, 225, 230]], // C6 E6 G6
+  [5, 2, 'Bench press', [220]], // C12
+  [5, 3, 'Deadlift', [310]], // C21
+];
+
+/**
+ * The same cells evaluated with the sheet's kg formulas (MROUND to 2.5 kg, offsets of 2.5 kg) for a 100 kg max,
+ * for the sets that carry an offset. Week 4 day 2 is the one deliberate difference: the sheet's kg formula
+ * subtracts 5 kg (82.5, 85, 90) while the program takes one step off in both units, as the lb numbers do.
+ */
+const KG_TABLE: SheetRow[] = [
+  [2, 1, 'Squat', [80, 82.5, 82.5, 82.5, 82.5, 82.5]], // Week 2 C5, text A6: add 2.5 kg
+  [2, 2, 'Bench press', [72.5, 77.5, 82.5]], // C15 E15 G15
+  [2, 3, 'Squat', [82.5, ...Array<number>(10).fill(77.5)]], // C24, text A25: reduce by 5 kg
+  [2, 5, 'Bench press', [77.5]], // C45
+  [3, 1, 'Squat', [87.5, 87.5, 87.5]], // Week 3 C5 E5 G5
+  [3, 1, 'Deadlift', [87.5, 87.5]], // C6 E6
+  [3, 3, 'Squat', [90]], // C19
+  [3, 4, 'Bench press', [87.5, 87.5, 87.5]], // C25 E25 G25 = C11 + 2.5
+  [4, 1, 'Squat', [87.5, 90, 92.5]], // Week 4 C5 E5 G5
+  [4, 2, 'Bench press', [85, 87.5, 90]], // C12 E12 G12, see above
+  [4, 3, 'Squat', [92.5, 95]], // C21 E21
+  [4, 3, 'Deadlift', [92.5, 95]], // C22 E22
+  [5, 1, 'Deadlift', [67.5, 70, 72.5]], // Week 5 C6 E6 G6
+];
+
+const key = (week: number, day: number, lift: string) => `W${week}D${day} ${lift}`;
+
+/** Imports the program, sets the maxes and starts every day in turn: the weights of the percentage sets per day and lift. */
+function planWeights(unit: 'KG' | 'LB', maxes: Record<string, number>): Record<string, number[]> {
+  updateSettings({ unit });
+  const programId = addFromLibrary('candito-6-week');
+  setActive(programId);
+  for (const [lift, value] of Object.entries(maxes)) setProgramMax(programId, exerciseId(lift), fromDisplay(value, unit));
+  const slots = getProgramDetail(programId)!.slots;
+  const result: Record<string, number[]> = {};
+  slots.forEach((slot, position) => {
+    const day = slots.slice(0, position + 1).filter((s) => s.week === slot.week).length;
+    setNextPosition(programId, position);
+    const inProgress = getInProgressId();
+    if (inProgress !== null) discard(inProgress);
+    const template = getTemplateDetail(slot.templateId)!;
+    const exercises = getSession(startFromTemplate(slot.templateId))!.exercises;
+    template.exercises.forEach((te, i) => {
+      const weights = te.sets.flatMap((set, n) =>
+        set.percentOf1rm === null ? [] : [Math.round(toDisplay(exercises[i].sets[n].weightKg!, unit) * 100) / 100],
+      );
+      if (weights.length === 0) return;
+      const k = key(slot.week!, day, te.exercise.name);
+      result[k] = [...(result[k] ?? []), ...weights];
+    });
+  });
+  return result;
+}
+
 describe('bundled Candito 6 Week', () => {
   it('is listed with its week and day counts', () => {
     const info = listLibraryPrograms().find((p) => p.key === 'candito-6-week')!;
@@ -110,28 +195,17 @@ describe('bundled Candito 6 Week', () => {
     expect(notes.filter(Boolean).length).toBeGreaterThan(10);
   });
 
-  it('plans the spreadsheet weights from 225/225/320 lb maxes', () => {
-    updateSettings({ unit: 'LB' });
-    const programId = addFromLibrary('candito-6-week');
-    setActive(programId);
-    setProgramMax(programId, exerciseId('Squat'), fromDisplay(225, 'LB'));
-    setProgramMax(programId, exerciseId('Bench press'), fromDisplay(225, 'LB'));
-    setProgramMax(programId, exerciseId('Deadlift'), fromDisplay(320, 'LB'));
-    const days = getProgramDetail(programId)!.slots;
+  it('plans every percentage set as the spreadsheet does, in lb from its 225/225/320 example maxes', () => {
+    const actual = planWeights('LB', { Squat: 225, 'Bench press': 225, Deadlift: 320 });
+    expect(actual).toEqual(Object.fromEntries(LB_TABLE.map(([week, day, lift, weights]) => [key(week, day, lift), weights])));
+    const sheetSets = LB_TABLE.reduce((sum, row) => sum + row[3].length, 0);
+    expect(sheetSets).toBe((candito as unknown as LibraryProgram).weeks.flatMap((w) => w.days.flatMap((d) => d.exercises.flatMap((e) => e.sets)))
+      .filter((set) => set.percent !== undefined)
+      .reduce((sum, set) => sum + (set.count ?? 1), 0));
+  });
 
-    function planned(week: number, day: number, exercise: number): number[] {
-      const position = days.findIndex((s) => s.week === week && days.filter((o) => o.week === week).indexOf(s) === day - 1);
-      setNextPosition(programId, position);
-      const inProgress = getInProgressId();
-      if (inProgress !== null) discard(inProgress);
-      const sets = getSession(startFromTemplate(days[position].templateId))!.exercises[exercise].sets;
-      return sets.map((s) => Math.round(toDisplay(s.weightKg!, 'LB') * 100) / 100);
-    }
-
-    expect(planned(1, 1, 0)).toEqual([180, 180, 180, 180]);
-    expect(planned(2, 1, 1)[0]).toBe(185);
-    expect(planned(2, 3, 1)[0]).toBe(175);
-    expect(planned(4, 2, 0)).toEqual([190, 200, 205]);
-    expect(planned(5, 3, 0)).toEqual([310]);
+  it('plans the sets with a plate-step offset in kg from a 100 kg max', () => {
+    const actual = planWeights('KG', { Squat: 100, 'Bench press': 100, Deadlift: 100 });
+    for (const [week, day, lift, weights] of KG_TABLE) expect(actual[key(week, day, lift)], key(week, day, lift)).toEqual(weights);
   });
 });

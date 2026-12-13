@@ -6,7 +6,7 @@ import {
   addSlot, applyOneRmUpdates, createProgram, getProgram, getProgramDetail, proposeOneRmUpdates, restartBlock,
   setNextPosition, setProgramMax,
 } from '../../src/repo/programs';
-import { addExercise, createTemplate } from '../../src/repo/templates';
+import { addExercise, createTemplate, getTemplateDetail, updateSet } from '../../src/repo/templates';
 
 let db: TrackedDb;
 beforeEach(async () => {
@@ -19,14 +19,20 @@ const BENCH = () => exerciseId('Bench press');
 const oneRm = (id: number) => listExercises().find((e) => e.id === id)!.oneRmKg;
 const maxes = (programId: number) => getProgramDetail(programId)!.maxes.map((m) => [m.exerciseName, m.maxKg]);
 
+/** An owned template with one lift whose set has a percentage, so the lift is one of the block's maxes. */
+function percentDay(programId: number, name: string, lift: number): number {
+  const day = createTemplate(name, programId);
+  addExercise(day, lift);
+  updateSet(getTemplateDetail(day)!.exercises[0].sets[0].id, { percentOf1rm: 80 });
+  return day;
+}
+
 function block() {
   setOneRm(SQUAT(), 200);
   setOneRm(BENCH(), 100);
   const programId = createProgram('Block', 'BLOCK');
-  const day1 = createTemplate('Day 1', programId);
-  addExercise(day1, SQUAT());
-  const day2 = createTemplate('Day 2', programId);
-  addExercise(day2, BENCH());
+  const day1 = percentDay(programId, 'Day 1', SQUAT());
+  const day2 = percentDay(programId, 'Day 2', BENCH());
   addSlot(programId, day1, 1);
   addSlot(programId, day2, 1);
   return { programId, templates: [day1, day2] };
@@ -63,14 +69,14 @@ describe('restartBlock', () => {
     expect(maxes(programId)).toContainEqual(['Squat', 180]);
   });
 
-  it('re-snapshots every max from the current 1RMs', () => {
+  it('re-snapshots every max from the current 1RMs, keeping the max of a lift without a 1RM', () => {
     const { programId } = block();
     setProgramMax(programId, SQUAT(), 180);
     setOneRm(SQUAT(), 210);
     setOneRm(BENCH(), null);
     restartBlock(programId, true);
     expect(getProgram(programId)!.nextPosition).toBe(0);
-    expect(maxes(programId)).toEqual(expect.arrayContaining([['Squat', 210], ['Bench press', null]]));
+    expect(maxes(programId)).toEqual([['Bench press', 100], ['Squat', 210]]);
   });
 
   it('refuses a rotation', () => {
@@ -86,6 +92,17 @@ describe('proposeOneRmUpdates', () => {
     expect(squat.currentKg).toBe(200);
     expect(squat.source).toMatchObject({ weightKg: 170, reps: 2, date: '2026-01-05' });
     expect(squat.proposedKg).toBe(181.3);
+  });
+
+  it('counts only the sessions of the last week, so a high-rep set earlier does not win', () => {
+    const { programId, templates } = block();
+    const test = percentDay(programId, 'Week 2 Day 1', SQUAT());
+    addSlot(programId, test, 2);
+    logSession(templates[0], SQUAT(), [{ weightKg: 150, reps: 20 }]);
+    logSession(test, SQUAT(), [{ weightKg: 180, reps: 1 }]);
+    const squat = proposeOneRmUpdates(programId).find((p) => p.exerciseId === SQUAT())!;
+    expect(squat.source).toMatchObject({ weightKg: 180, reps: 1 });
+    expect(proposeOneRmUpdates(programId).find((p) => p.exerciseId === BENCH())).toMatchObject({ proposedKg: null, source: null });
   });
 
   it('ignores warm-ups, uncompleted sets and unfinished sessions', () => {
@@ -124,12 +141,14 @@ describe('applyOneRmUpdates', () => {
     expect(maxes(programId)).toContainEqual(['Squat', 200]);
   });
 
-  it('restarts with a new snapshot when asked', () => {
+  it('restarts with a new snapshot of the updated lifts only', () => {
     const { programId } = block();
+    setProgramMax(programId, BENCH(), 95);
+    setOneRm(BENCH(), 120);
     setNextPosition(programId, 1);
     applyOneRmUpdates(programId, [{ exerciseId: SQUAT(), oneRmKg: 215 }], true);
     expect(getProgram(programId)!.nextPosition).toBe(0);
-    expect(maxes(programId)).toEqual(expect.arrayContaining([['Squat', 215], ['Bench press', 100]]));
+    expect(maxes(programId)).toEqual([['Bench press', 95], ['Squat', 215]]);
   });
 
   it('rejects a bad value without writing anything', () => {

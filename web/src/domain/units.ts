@@ -43,7 +43,9 @@ export function formatNumber(value: number): string {
 
 export function roundToStep(kg: number, unit: WeightUnit): number {
   const s = stepKg(unit);
-  return fromDisplay(Math.round(toDisplay(kg, unit) / s) * s, unit);
+  // 70% of 225 lb reaches here as 157.49999999999997 lb; a half step must still round up, as a spreadsheet's MROUND does.
+  const steps = Number((toDisplay(kg, unit) / s).toFixed(6));
+  return fromDisplay(Math.round(steps) * s, unit);
 }
 
 // No unit suffix; null (no weight logged) gives an empty string.

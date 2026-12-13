@@ -221,14 +221,33 @@ describe('the finite marker', () => {
     expect(templates).toHaveLength(3);
   });
 
-  it('makes a day added after completion the next one', () => {
-    const { programId } = block();
+  it('stays complete when a day is added, a slot is added or a week is copied', () => {
+    const { programId, templates } = block();
     setActive(programId);
-    advance();
-    advance();
-    advance();
-    const added = addDay(programId, 2);
-    expect(nextTemplateId()).toBe(added);
+    setNextPosition(programId, 3);
+    expect(marker(programId)).toBe(3);
+    addDay(programId, 2);
+    expect(marker(programId)).toBe(4);
+    addDay(programId, 1);
+    expect(marker(programId)).toBe(5);
+    addSlot(programId, templates[0], 1);
+    expect(marker(programId)).toBe(6);
+    copyWeek(programId, 1);
+    expect(marker(programId)).toBe(getProgramDetail(programId)!.slots.length);
+    expect(nextTemplateId()).toBeNull();
+  });
+
+  it('accepts the slot count as the marker of a block but not of a rotation', () => {
+    const { programId } = block();
+    setNextPosition(programId, 3);
+    expect(marker(programId)).toBe(3);
+    setNextPosition(programId, 9);
+    expect(marker(programId)).toBe(3);
+    const rotation = createProgram('R');
+    addSlot(rotation, createTemplate('A'));
+    addSlot(rotation, createTemplate('B'));
+    setNextPosition(rotation, 2);
+    expect(marker(rotation)).toBe(1);
   });
 
   it('still wraps a rotation', () => {
@@ -249,26 +268,117 @@ describe('the finite marker', () => {
   });
 });
 
-describe('program maxes', () => {
-  it('snapshots compound maxes from the 1RM when slots are added, skipping isolation exercises', () => {
-    setOneRm(SQUAT(), 140);
-    setOneRm(CURL(), 30);
+describe('the marker when its day is removed', () => {
+  /** Three weeks of five days; the marker sits on week 2 day 3. */
+  function fiveDayWeeks() {
     const programId = createProgram('B', 'BLOCK');
-    const t = createTemplate('D', programId);
-    addExercise(t, SQUAT());
-    addExercise(t, BENCH());
-    addExercise(t, CURL());
-    addSlot(programId, t, 1);
-    expect(maxes(programId)).toEqual([['Bench press', null], ['Squat', 140]]);
+    const days = [1, 2, 3].map((week) => [1, 2, 3, 4, 5].map(() => addDay(programId, week)));
+    setActive(programId);
+    setNextPosition(programId, 7);
+    return { programId, days };
+  }
+  const markedTemplate = (programId: number) => getProgramDetail(programId)!.slots[marker(programId)]?.templateId;
+
+  it('moves to the first day after a removed week', () => {
+    const { programId, days } = fiveDayWeeks();
+    removeWeek(programId, 2);
+    expect(marker(programId)).toBe(5);
+    expect(markedTemplate(programId)).toBe(days[2][0]);
   });
 
-  it('gives an exercise added later its row from the 1RM at that moment', () => {
+  it('stays on the same day when an earlier week is removed', () => {
+    const { programId, days } = fiveDayWeeks();
+    removeWeek(programId, 1);
+    expect(marker(programId)).toBe(2);
+    expect(markedTemplate(programId)).toBe(days[1][2]);
+  });
+
+  it('moves to the next day when the marked day is removed', () => {
+    const { programId, days } = fiveDayWeeks();
+    removeSlot(getProgramDetail(programId)!.slots[7].id);
+    expect(marker(programId)).toBe(7);
+    expect(markedTemplate(programId)).toBe(days[1][3]);
+  });
+
+  it('does the same when a shared template is deleted from its days', () => {
+    const programId = createProgram('B', 'BLOCK');
+    const shared = createTemplate('Shared');
+    const other = createTemplate('Other');
+    [other, shared, other, shared, other].forEach((t) => addSlot(programId, t, 1));
+    setNextPosition(programId, 1);
+    removeTemplate(shared);
+    expect(getProgramDetail(programId)!.slots.map((x) => x.templateId)).toEqual([other, other, other]);
+    expect(marker(programId)).toBe(1);
+  });
+
+  it('completes the block when only earlier days are left', () => {
+    const { programId } = block();
+    setNextPosition(programId, 2);
+    removeSlot(getProgramDetail(programId)!.slots[2].id);
+    expect(marker(programId)).toBe(2);
+  });
+});
+
+describe('addDay', () => {
+  it('takes the lowest day number not used in the week', () => {
+    const programId = createProgram('B', 'BLOCK');
+    addDay(programId, 1);
+    addDay(programId, 1);
+    addDay(programId, 1);
+    removeSlot(getProgramDetail(programId)!.slots[1].id);
+    addDay(programId, 1);
+    const slots = getProgramDetail(programId)!.slots;
+    expect(slots.map((x) => [x.dayName, x.templateName])).toEqual([
+      ['Day 1', 'Week 1 Day 1'], ['Day 3', 'Week 1 Day 3'], ['Day 2', 'Week 1 Day 2'],
+    ]);
+  });
+});
+
+describe('addSlot', () => {
+  it('refuses a template owned by another program', () => {
+    const a = createProgram('A', 'BLOCK');
+    const b = createProgram('B', 'BLOCK');
+    const owned = createTemplate('Owned', a);
+    expect(() => addSlot(b, owned, 1)).toThrow(/another program/);
+    expect(getProgramDetail(b)!.slots).toEqual([]);
+    expect(() => addSlot(a, owned, 1)).not.toThrow();
+  });
+});
+
+describe('program maxes', () => {
+  const setPercent = (templateId: number, exercise: number, percent: number) =>
+    updateSet(getTemplateDetail(templateId)!.exercises.find((e) => e.exercise.id === exercise)!.sets[0].id, { percentOf1rm: percent });
+
+  it('snapshots compound lifts with a percentage set from the 1RM, skipping isolation lifts and sets without one', () => {
+    setOneRm(SQUAT(), 140);
+    setOneRm(CURL(), 30);
+    setOneRm(FRONT(), 100);
+    const programId = createProgram('B', 'BLOCK');
+    const t = createTemplate('D', programId);
+    for (const lift of [SQUAT(), BENCH(), CURL(), FRONT()]) addExercise(t, lift);
+    setPercent(t, SQUAT(), 80);
+    setPercent(t, BENCH(), 70);
+    addSlot(programId, t, 1);
+    expect(maxes(programId)).toEqual([['Bench press', null], ['Squat', 140]]);
+    expect(getProgramDetail(programId)!.maxes.map((m) => m.exerciseName)).not.toContain('Front squat');
+  });
+
+  it('gives a lift its row from the 1RM when its first percentage is set, and never moves it afterwards', () => {
     const { programId, templates } = block();
     setOneRm(FRONT(), 100);
     addExercise(templates[0], FRONT());
+    expect(maxes(programId)).toEqual([['Bench press', null], ['Squat', null]]);
+    setPercent(templates[0], FRONT(), 75);
     expect(maxes(programId)).toEqual([['Bench press', null], ['Front squat', 100], ['Squat', null]]);
     setOneRm(FRONT(), 110);
     expect(maxes(programId)).toEqual([['Bench press', null], ['Front squat', 100], ['Squat', null]]);
+  });
+
+  it('keeps listing a lift without a percentage set once it has a max', () => {
+    const { programId, templates } = block();
+    addExercise(templates[0], FRONT());
+    setProgramMax(programId, FRONT(), 90);
+    expect(maxes(programId)).toEqual([['Bench press', null], ['Front squat', 90], ['Squat', null]]);
   });
 
   it('is edited per program and can be emptied', () => {
@@ -293,6 +403,27 @@ describe('program maxes', () => {
     addExercise(shared, SQUAT());
     expect(getTemplateDetail(shared)!.exercises[0].plannedMaxKg).toBe(999);
     expect(getTemplateDetail(shared)!.trainingMaxPercent).toBeNull();
+  });
+
+  it('takes the planned max of a shared template from the active block when it is that block\'s next day', () => {
+    createProgram('R');
+    const programId = createProgram('B', 'BLOCK');
+    const shared = createTemplate('Shared');
+    addExercise(shared, SQUAT());
+    const later = ownedDay(programId, 'Later', BENCH(), [[5, 80]]);
+    addSlot(programId, shared, 1);
+    addSlot(programId, later, 1);
+    setOneRm(SQUAT(), 300);
+    setProgramMax(programId, SQUAT(), 200);
+    setTrainingMaxPercent(programId, 90);
+    expect(getTemplateDetail(shared)!.exercises[0].plannedMaxKg).toBe(300);
+
+    setActive(programId);
+    expect(getTemplateDetail(shared)!.exercises[0].plannedMaxKg).toBe(180);
+    expect(getTemplateDetail(shared)!.trainingMaxPercent).toBe(90);
+
+    advance();
+    expect(getTemplateDetail(shared)!.exercises[0].plannedMaxKg).toBe(300);
   });
 });
 
@@ -320,6 +451,26 @@ describe('weights of a started block day', () => {
     setProgramMax(programId, SQUAT(), 100);
     expect(firstWeight(templates[0])).toBe(80);
     expect(getTemplatePreview(templates[0])[0].oneRmKg).toBe(100);
+  });
+
+  it('start a percentage set without a weight when the program max is empty, even with history', () => {
+    const { programId, templates } = block();
+    setActive(programId);
+    const sessionId = db.run(
+      'INSERT INTO workout_session (template_id, started_at, finished_at, local_date, notes) VALUES (NULL, 1, 2, ?, ?)',
+      ['2026-01-05', ''],
+    ).lastInsertRowid;
+    const exerciseRow = db.run('INSERT INTO session_exercise (session_id, exercise_id, position) VALUES (?, ?, 0)', [
+      sessionId,
+      SQUAT(),
+    ]).lastInsertRowid;
+    db.run('INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, is_warmup, is_completed) VALUES (?, 0, 120, 5, 0, 1)', [
+      exerciseRow,
+    ]);
+    expect(firstWeight(templates[0])).toBeNull();
+    discard(getInProgressId()!);
+    setProgramMax(programId, SQUAT(), 100);
+    expect(firstWeight(templates[0])).toBe(80);
   });
 
   it('count the offset in plate steps of the unit', () => {

@@ -1,9 +1,10 @@
 import { getDb } from '../db/connection';
 import type { ExerciseType, ProgramKind, SetEntry, TemplateSet, WeightUnit, WorkoutSession } from '../db/types';
 import { startOfWeek, addDays, todayLocal } from '../domain/dates';
-import { fromDisplay, roundToStep, stepKg } from '../domain/units';
+import { plannedWeightKg } from '../domain/plannedWeight';
 import {
-  activeBlockFor, advance as advanceRotation, dayName, nextTemplateId as nextRotationTemplateId, programMaxBases,
+  activeBlockFor, advance as advanceRotation, dayName, nextTemplateId as nextRotationTemplateId, programMaxBases, programMaxes,
+  type ProgramMaxes,
 } from './programs';
 import { getSettings } from './settings';
 
@@ -254,7 +255,7 @@ function copyTemplateExercise(
   position: number,
   te: TemplateExerciseRow,
   unit: WeightUnit,
-  blockBases: Map<number, number | null> | null,
+  block: ProgramMaxes | null,
 ): void {
   const db = getDb();
   const compound = te.type === 'COMPOUND';
@@ -264,17 +265,20 @@ function copyTemplateExercise(
   ).lastInsertRowid;
   const last = lastCompletedSets(te.exercise_id);
   // A block's weights come from its own maxes, never from the exercise's 1RM.
-  const base = blockBases ? (blockBases.get(te.exercise_id) ?? null) : te.one_rm_kg;
+  const base = block ? (block.maxes.get(te.exercise_id) ?? null) : te.one_rm_kg;
+  const tm = block?.trainingMaxPercent ?? 100;
   const templateSets = db.all<TemplateSetRow>(
     'SELECT reps, percent_of_1rm, is_warmup, reps_max, amrap, rpe_target, optional, step_offset ' +
       'FROM template_set WHERE template_exercise_id = ? ORDER BY position',
     [te.id],
   );
   templateSets.forEach((ts, i) => {
-    const weight =
-      compound && base !== null && ts.percent_of_1rm !== null
-        ? roundToStep((base * ts.percent_of_1rm) / 100, unit) + fromDisplay(ts.step_offset * stepKg(unit), unit)
-        : ((last[i] ?? last[last.length - 1])?.weightKg ?? null);
+    const percent = compound ? ts.percent_of_1rm : null;
+    let weight: number | null;
+    if (percent !== null && base !== null) weight = plannedWeightKg(base, tm, percent, ts.step_offset, unit);
+    // A block set with a percentage and an empty max starts without a weight; history is no stand-in for it.
+    else if (percent !== null && block) weight = null;
+    else weight = (last[i] ?? last[last.length - 1])?.weightKg ?? null;
     db.run(
       'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed, ' +
         'reps_max, amrap, rpe_target, optional, reps_min) VALUES (?, ?, ?, ?, NULL, ?, 0, ?, ?, ?, ?, ?)',
@@ -306,8 +310,8 @@ export function startFromTemplate(templateId: number): number {
       [templateId],
     );
     const blockId = activeBlockFor(templateId);
-    const blockBases = blockId === null ? null : programMaxBases(blockId);
-    exercises.forEach((te, position) => copyTemplateExercise(sessionId, position, te, unit, blockBases));
+    const block = blockId === null ? null : programMaxes(blockId);
+    exercises.forEach((te, position) => copyTemplateExercise(sessionId, position, te, unit, block));
     return sessionId;
   });
 }

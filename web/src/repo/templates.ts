@@ -2,7 +2,7 @@ import { getDb } from '../db/connection';
 import type { Db } from '../db/sqlite';
 import type { Exercise, ExerciseType, TemplateExercise, TemplateSet, WorkoutTemplate } from '../db/types';
 import type { RemoveResult } from './library';
-import { programMaxBases, removeTemplateFromPrograms, snapshotMaxesForTemplate } from './programs';
+import { activeBlockFor, programMaxBases, removeTemplateFromPrograms, snapshotMaxesForTemplate } from './programs';
 
 export const MAX_ISOLATION_SETS = 20;
 const DEFAULT_REPS = 5;
@@ -64,14 +64,14 @@ export interface TemplateExerciseDetail {
   templateExercise: TemplateExercise;
   exercise: Exercise;
   sets: TemplateSet[];
-  /** What the set percentages apply to: the exercise's 1RM, or for a program-owned template its training max. */
+  /** What the set percentages apply to: the exercise's 1RM, or for a block's day its training max. */
   plannedMaxKg: number | null;
 }
 
 export interface TemplateDetail {
   template: WorkoutTemplate;
   exercises: TemplateExerciseDetail[];
-  /** The owning program's training-max percentage; null when planned weights come from the 1RM. */
+  /** The training-max percentage of the block the planned weights come from; null when they come from the 1RM. */
   trainingMaxPercent: number | null;
 }
 
@@ -148,11 +148,14 @@ export function getTemplateDetail(id: number): TemplateDetail | null {
     setsByExercise.set(r.template_exercise_id, list);
   }
 
-  const owner = row.program_id === null ? null : programMaxBases(row.program_id);
+  // Weights come from the owning program, or for a shared template that is the next day of the active block from
+  // that block (the same rule as starting it); otherwise from the 1RM.
+  const blockId = row.program_id ?? activeBlockFor(id);
+  const owner = blockId === null ? null : programMaxBases(blockId);
   const trainingMaxPercent =
-    row.program_id === null
+    blockId === null
       ? null
-      : (db.get<{ tm: number }>('SELECT training_max_percent AS tm FROM program WHERE id = ?', [row.program_id])?.tm ?? null);
+      : (db.get<{ tm: number }>('SELECT training_max_percent AS tm FROM program WHERE id = ?', [blockId])?.tm ?? null);
   const exercises = db
     .all<TemplateExerciseDbRow & { ex_name: string; ex_notes: string; ex_one_rm: number | null; ex_archived: number; ex_type: ExerciseType }>(
       'SELECT te.*, e.name AS ex_name, e.notes AS ex_notes, e.one_rm_kg AS ex_one_rm, e.archived AS ex_archived, e.type AS ex_type ' +
@@ -371,7 +374,7 @@ export function addSet(templateExerciseId: number, reps: number, percentOf1rm: n
     const existing = setsOf(db, templateExerciseId);
     const previous = existing.at(-1);
     const percent = isolation ? null : percentOf1rm;
-    return db.run(
+    const setId = db.run(
       'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup, ' +
         'reps_max, amrap, rpe_target, optional, step_offset) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
@@ -381,6 +384,8 @@ export function addSet(templateExerciseId: number, reps: number, percentOf1rm: n
         percent === null ? 0 : (previous?.step_offset ?? 0),
       ],
     ).lastInsertRowid;
+    if (percent !== null && te) snapshotMaxesForTemplate(te.template_id);
+    return setId;
   });
 }
 
@@ -421,6 +426,7 @@ export function updateSet(setId: number, patch: SetPatch): void {
         setId,
       ],
     );
+    if (percent !== null && te) snapshotMaxesForTemplate(te.template_id);
   });
 }
 

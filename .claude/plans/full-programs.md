@@ -239,8 +239,8 @@ Objective is now `npm run typecheck` and `npm run lint`.
 | P4 | Program library + importer | developer | sonnet | — | 4 | P3 | `seed/programs/*.json`, `src/repo/programLibrary.ts`, `src/db/client.ts`, `src/db/dispatch.ts`, `src/db/repos.ts`, `src/ui/program/ProgramsHome*`, `src/ui/program/LibrarySheet*`, tests | importer over P3 repo functions | done |
 | P5 | Bulk editing + per-week planned sets | developer | sonnet | — | 5 | P3 | `src/repo/programs.ts`, `src/repo/stats.ts` if needed, `src/db/client.ts`, `src/ui/program/ProgramDetail*` and new week components, tests | additive operations on settled model | done |
 | P6 | End of block | developer | sonnet | — | 6 | P3, P5 | `src/repo/programs.ts`, `src/db/client.ts`, `src/ui/workout/*`, tests | small state machine on settled model | done |
-| P7 | Docs | junior-developer | haiku | — | 7 | P1–P6 | `ARCHITECTURE.md`, `README.md` web sections | prose from this spec; README already done by the README session (6a7c815) | pending |
-| R2 | Review | code-reviewer | sonnet | — | 7 | P1–P6 | — | lean: once at the end | pending |
+| P7 | Docs | junior-developer | haiku | — | 7 | P1–P6 | `ARCHITECTURE.md`, `README.md` web sections | prose from this spec; README already done by the README session (6a7c815) | done |
+| R2 | Review | code-reviewer | sonnet | — | 7 | P1–P6 | — | lean: once at the end | done, findings fixed |
 
 Phases run one per wave because P2, P3, P5 and P6 all write `repo/programs.ts`, `repo/sessions.ts` or
 `db/client.ts`. After each wave the architect runs the four checks and commits.

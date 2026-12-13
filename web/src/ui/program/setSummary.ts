@@ -1,5 +1,6 @@
 import type { TemplateSet, WeightUnit } from '../../db/types';
-import { formatNumber, formatWeightWithUnit, fromDisplay, roundToStep, stepKg } from '../../domain/units';
+import { plannedWeightKg as plannedWeight } from '../../domain/plannedWeight';
+import { formatNumber, formatWeightWithUnit } from '../../domain/units';
 
 /** "4–6", "MR" (max reps, minimum 1) or "5+ MR"; the plain rep count otherwise. */
 export function repsLabel(set: Pick<TemplateSet, 'reps' | 'repsMax' | 'amrap'>): string {
@@ -27,9 +28,9 @@ export function summarizeSets(sets: TemplateSet[]): string {
   return `${sets.length === 1 ? '1 set' : `${sets.length} sets`} · ${labels.join(', ')}`;
 }
 
-/** Percentage of a 1RM turned into a weight: rounded to the plate step, then moved by whole steps. */
-export function plannedWeightKg(oneRmKg: number, percent: number, stepOffset: number, unit: WeightUnit): number {
-  return roundToStep((oneRmKg * percent) / 100, unit) + fromDisplay(stepOffset * stepKg(unit), unit);
+/** The planned weight from a base that already has the training-max percentage applied (or a 1RM). */
+export function plannedWeightKg(baseKg: number, percent: number, stepOffset: number, unit: WeightUnit): number {
+  return plannedWeight(baseKg, 100, percent, stepOffset, unit);
 }
 
 /** The working weight when every set has the same percentage and offset and a 1RM is set. */

@@ -2,6 +2,7 @@ import { getDb } from '../db/connection';
 import type { Db } from '../db/sqlite';
 import type { Program, ProgramKind } from '../db/types';
 import { e1rmFormulaOf, e1rmPoints, type E1rmPoint } from '../domain/e1rm';
+import { trainingMaxKg } from '../domain/plannedWeight';
 import { plannedSets, type MuscleTarget, type PlannedExercise } from '../domain/weeklyLoad';
 import { listAllMappings, setOneRm, type RemoveResult } from './library';
 import { getSettings } from './settings';
@@ -68,7 +69,7 @@ export interface ProgramDetail {
   planned: PlannedMuscle[];
   /** Blocks only: every week in order, including weeks without days. */
   weeks: ProgramWeekDetail[];
-  /** Blocks only: the compound exercises of the program's templates with their program max. */
+  /** Blocks only: the compound lifts of the program's templates that have a percentage set or a max, with their max. */
   maxes: ProgramMaxDetail[];
 }
 
@@ -202,7 +203,9 @@ function maxDetails(db: Db, id: number): ProgramMaxDetail[] {
       'SELECT e.id, e.name, m.max_kg FROM exercise e ' +
         'LEFT JOIN program_max m ON m.exercise_id = e.id AND m.program_id = ?1 ' +
         "WHERE e.type = 'COMPOUND' AND e.id IN (SELECT te.exercise_id FROM program_slot s " +
-        'JOIN template_exercise te ON te.template_id = s.template_id WHERE s.program_id = ?1) ' +
+        'JOIN template_exercise te ON te.template_id = s.template_id WHERE s.program_id = ?1 ' +
+        'AND (m.max_kg IS NOT NULL OR EXISTS (SELECT 1 FROM template_set ts WHERE ts.template_exercise_id = te.id ' +
+        'AND ts.percent_of_1rm IS NOT NULL))) ' +
         'ORDER BY e.name COLLATE NOCASE',
       [id],
     )
@@ -278,19 +281,26 @@ export function deleteProgram(id: number): RemoveResult {
 
 // Program maxes
 
-/** A program max with the program's training-max percentage applied: the base the set percentages work on. */
-export function trainingMaxKg(maxKg: number, trainingMaxPercent: number): number {
-  return trainingMaxPercent === 100 ? maxKg : (maxKg * trainingMaxPercent) / 100;
+export interface ProgramMaxes {
+  trainingMaxPercent: number;
+  /** Exercise id to program max (null = empty); an exercise without a row is absent. */
+  maxes: Map<number, number | null>;
 }
 
-/** Exercise id to training max for a block (null = the max is empty); an exercise without a row is absent. */
-export function programMaxBases(programId: number): Map<number, number | null> {
-  const rows = getDb().all<{ exercise_id: number; max_kg: number | null; tm: number }>(
-    'SELECT m.exercise_id, m.max_kg, p.training_max_percent AS tm FROM program_max m ' +
-      'JOIN program p ON p.id = m.program_id WHERE m.program_id = ?',
+export function programMaxes(programId: number): ProgramMaxes {
+  const db = getDb();
+  const rows = db.all<{ exercise_id: number; max_kg: number | null }>(
+    'SELECT exercise_id, max_kg FROM program_max WHERE program_id = ?',
     [programId],
   );
-  return new Map(rows.map((r) => [r.exercise_id, r.max_kg === null ? null : trainingMaxKg(r.max_kg, r.tm)]));
+  const tm = db.get<{ tm: number }>('SELECT training_max_percent AS tm FROM program WHERE id = ?', [programId])?.tm ?? 100;
+  return { trainingMaxPercent: tm, maxes: new Map(rows.map((r) => [r.exercise_id, r.max_kg])) };
+}
+
+/** Exercise id to training max (the max with the training-max percentage applied) for a block; null = empty max. */
+export function programMaxBases(programId: number): Map<number, number | null> {
+  const { trainingMaxPercent, maxes } = programMaxes(programId);
+  return new Map([...maxes].map(([id, kg]) => [id, kg === null ? null : trainingMaxKg(kg, trainingMaxPercent)]));
 }
 
 /** Edits one program max; null empties it. Affects workouts started afterwards, never history. */
@@ -304,15 +314,17 @@ export function setProgramMax(programId: number, exerciseId: number, maxKg: numb
 }
 
 /**
- * Gives a block a max row, copied from the exercise's current 1RM, for every compound exercise of its templates
- * that has none. Existing rows are never touched, so later 1RM edits do not move a running block.
+ * Gives a block a max row, copied from the exercise's current 1RM, for every compound exercise that has a
+ * percentage set in its templates and no row yet. Existing rows are never touched, so later 1RM edits do not move
+ * a running block.
  */
 export function snapshotMaxes(programId: number): void {
   getDb().run(
     'INSERT OR IGNORE INTO program_max (program_id, exercise_id, max_kg) ' +
       "SELECT DISTINCT p.id, e.id, e.one_rm_kg FROM program p JOIN program_slot s ON s.program_id = p.id " +
       'JOIN template_exercise te ON te.template_id = s.template_id JOIN exercise e ON e.id = te.exercise_id ' +
-      "WHERE p.id = ? AND p.kind = 'BLOCK' AND e.type = 'COMPOUND'",
+      "WHERE p.id = ? AND p.kind = 'BLOCK' AND e.type = 'COMPOUND' AND EXISTS " +
+      '(SELECT 1 FROM template_set ts WHERE ts.template_exercise_id = te.id AND ts.percent_of_1rm IS NOT NULL)',
     [programId],
   );
 }
@@ -355,7 +367,8 @@ export function setNextPosition(programId: number, position: number): void {
   const db = getDb();
   db.tx(() => {
     const count = slotsOf(db, programId).length;
-    const next = count === 0 ? 0 : Math.min(Math.max(position, 0), count - 1);
+    const last = programRow(db, programId).kind === 'BLOCK' ? count : count - 1;
+    const next = count === 0 ? 0 : Math.min(Math.max(position, 0), last);
     db.run('UPDATE program SET next_position = ? WHERE id = ?', [next, programId]);
   });
 }
@@ -370,21 +383,27 @@ function blockRow(db: Db, programId: number): ProgramDbRow {
 
 /**
  * Starts a block over: the marker goes back to the first day. With `resnapshot` every program max is replaced
- * by the exercise's current 1RM (empty when it has none) and lifts added since get a row; otherwise the maxes stay.
+ * by the exercise's current 1RM and lifts added since get a row; a lift without a 1RM keeps its max. Otherwise the
+ * maxes stay.
  */
 export function restartBlock(programId: number, resnapshot: boolean): void {
   const db = getDb();
   db.tx(() => {
     blockRow(db, programId);
     db.run('UPDATE program SET next_position = 0 WHERE id = ?', [programId]);
-    if (!resnapshot) return;
-    db.run(
-      'UPDATE program_max SET max_kg = (SELECT one_rm_kg FROM exercise WHERE exercise.id = program_max.exercise_id) ' +
-        'WHERE program_id = ?',
-      [programId],
-    );
-    snapshotMaxes(programId);
+    if (resnapshot) resnapshotMaxes(db, programId);
   });
+}
+
+// Takes the exercise's current 1RM into the block's max rows (all, or only the given lifts), then adds missing rows.
+function resnapshotMaxes(db: Db, programId: number, exerciseIds?: number[]): void {
+  const from = '(SELECT one_rm_kg FROM exercise WHERE exercise.id = program_max.exercise_id)';
+  const lifts = exerciseIds ? ` AND exercise_id IN (${exerciseIds.map(() => '?').join(',')})` : '';
+  db.run(`UPDATE program_max SET max_kg = ${from} WHERE program_id = ? AND ${from} IS NOT NULL${lifts}`, [
+    programId,
+    ...(exerciseIds ?? []),
+  ]);
+  snapshotMaxes(programId);
 }
 
 export interface OneRmProposal {
@@ -403,8 +422,9 @@ const bestPoint = (points: E1rmPoint[]): E1rmPoint | null =>
 
 /**
  * One proposal per lift in the block's maxes: the best completed working set (by e1RM) of that lift in sessions
- * started from the block's own days. The app's e1RM formula is used, not a program sheet's projected-max table
- * (Candito's 1.03/1.06/1.09 multipliers), which it matches closely for the week-5 heavy singles to fours.
+ * started from the days of the block's last week, the test week. Earlier weeks do not count: a high-rep set at a
+ * light weight would beat the heavy single. The app's e1RM formula is used, not a program sheet's projected-max
+ * table (Candito's 1.03/1.06/1.09 multipliers), which it matches closely for the week-5 heavy singles to fours.
  * Sessions are not limited to the current run: a restarted block also counts its earlier runs.
  */
 export function proposeOneRmUpdates(programId: number): OneRmProposal[] {
@@ -420,9 +440,10 @@ export function proposeOneRmUpdates(programId: number): OneRmProposal[] {
       'SELECT s.id AS session_id, s.local_date, e.weight_kg, e.reps, e.is_warmup ' +
         'FROM set_entry e JOIN session_exercise se ON se.id = e.session_exercise_id ' +
         'JOIN workout_session s ON s.id = se.session_id ' +
-        'WHERE e.is_completed = 1 AND s.finished_at IS NOT NULL AND se.exercise_id = ? ' +
-        'AND s.template_id IN (SELECT template_id FROM program_slot WHERE program_id = ?)',
-      [lift.exercise_id, programId],
+        'WHERE e.is_completed = 1 AND s.finished_at IS NOT NULL ' +
+        'AND s.template_id IN (SELECT template_id FROM program_slot WHERE program_id = ?1 AND week = ' +
+        '(SELECT MAX(week) FROM program_slot WHERE program_id = ?1)) AND se.exercise_id = ?2',
+      [programId, lift.exercise_id],
     );
     const best = bestPoint(
       e1rmPoints(
@@ -442,7 +463,7 @@ export function proposeOneRmUpdates(programId: number): OneRmProposal[] {
   });
 }
 
-/** Writes the given 1RMs, nothing else, then optionally restarts the block with a fresh snapshot of them. */
+/** Writes the given 1RMs, then optionally restarts the block, taking a fresh snapshot of just those lifts. */
 export function applyOneRmUpdates(
   programId: number,
   updates: { exerciseId: number; oneRmKg: number }[],
@@ -455,7 +476,9 @@ export function applyOneRmUpdates(
       if (!Number.isFinite(u.oneRmKg) || u.oneRmKg <= 0) throw new Error('The 1RM must be above 0');
       setOneRm(u.exerciseId, u.oneRmKg);
     }
-    if (restart) restartBlock(programId, true);
+    if (!restart) return;
+    db.run('UPDATE program SET next_position = 0 WHERE id = ?', [programId]);
+    resnapshotMaxes(db, programId, updates.map((u) => u.exerciseId));
   });
 }
 
@@ -471,7 +494,10 @@ export function addSlot(programId: number, templateId: number, week: number | nu
     const program = programRow(db, programId);
     const block = program.kind === 'BLOCK';
     if (block) validWeek(week ?? 0);
+    const owner = db.get<{ program_id: number | null }>('SELECT program_id FROM workout_template WHERE id = ?', [templateId])?.program_id;
+    if (owner != null && owner !== programId) throw new Error('The template belongs to another program');
     const slots = slotsOf(db, programId);
+    const finished = isFinished(program, slots.length);
     const slotId = db.run('INSERT INTO program_slot (program_id, position, template_id, week, label) VALUES (?, ?, ?, ?, ?)', [
       programId,
       slots.length,
@@ -482,9 +508,15 @@ export function addSlot(programId: number, templateId: number, week: number | nu
     if (block) {
       placeInWeekOrder(db, programId, slotId);
       snapshotMaxes(programId);
+      if (finished) db.run('UPDATE program SET next_position = ? WHERE id = ?', [slots.length + 1, programId]);
     }
     return slotId;
   });
+}
+
+// A block whose marker is past its last slot is complete; adding days keeps it complete.
+function isFinished(program: ProgramDbRow, slotCount: number): boolean {
+  return program.kind === 'BLOCK' && slotCount > 0 && program.next_position >= slotCount;
 }
 
 function placeInWeekOrder(db: Db, programId: number, slotId: number): void {
@@ -519,7 +551,7 @@ export function removeSlot(slotId: number): void {
   });
 }
 
-/** Removes every slot holding the template, keeping each program's marker per the rotation rules. */
+/** Removes every slot holding the template; each program's marker follows the rules of `rewrite`. */
 export function removeTemplateFromPrograms(templateId: number): void {
   const db = getDb();
   db.tx(() => {
@@ -546,8 +578,8 @@ function dropOrphanedTemplate(db: Db, templateId: number): void {
 }
 
 // A rotation's marker follows the same slot if it survives, else another slot with the same template, else
-// whatever slot now sits at the old index. A block's marker has no same-template step (a template can recur
-// in many weeks) and may sit one past the last slot, which is the finished state.
+// whatever slot now sits at the old index. A block's marker has no same-template step (a template can recur in
+// many weeks): when its slot is removed it lands on the next surviving slot, and a finished block stays finished.
 function markerAfterRewrite(program: ProgramDbRow, old: SlotDbRow[], newOrder: SlotDbRow[]): number {
   if (newOrder.length === 0) return 0;
   const block = program.kind === 'BLOCK';
@@ -557,7 +589,10 @@ function markerAfterRewrite(program: ProgramDbRow, old: SlotDbRow[], newOrder: S
   }
   const sameSlot = newOrder.findIndex((s) => s.id === marked.id);
   if (sameSlot >= 0) return sameSlot;
-  if (block) return Math.min(program.next_position, newOrder.length);
+  if (block) {
+    const kept = new Set(newOrder.map((s) => s.id));
+    return old.slice(0, program.next_position).filter((s) => kept.has(s.id)).length;
+  }
   const sameTemplate = newOrder.findIndex((s) => s.template_id === marked.template_id);
   return sameTemplate >= 0 ? sameTemplate : program.next_position % newOrder.length;
 }
@@ -612,11 +647,14 @@ export function addDay(programId: number, week: number): number {
   const db = getDb();
   return db.tx(() => {
     validWeek(week);
-    const days = slotsOf(db, programId).filter((s) => s.week === week).length;
-    const name = freeOwnedName(db, programId, `Week ${week} Day ${days + 1}`);
+    const slots = slotsOf(db, programId);
+    const used = new Set(slots.flatMap((s, i) => (s.week === week ? [dayName(slots, i)] : [])));
+    let day = 1;
+    while (used.has(`Day ${day}`)) day++;
+    const name = freeOwnedName(db, programId, `Week ${week} Day ${day}`);
     const templateId = db.run('INSERT INTO workout_template (name, archived, program_id) VALUES (?, 0, ?)', [name, programId])
       .lastInsertRowid;
-    addSlot(programId, templateId, week, `Day ${days + 1}`);
+    addSlot(programId, templateId, week, `Day ${day}`);
     return templateId;
   });
 }
@@ -658,9 +696,12 @@ export function copyWeek(programId: number, week: number): number {
   const db = getDb();
   return db.tx(() => {
     validWeek(week);
-    if (programRow(db, programId).kind !== 'BLOCK') throw new Error('Only a block has weeks');
+    const program = programRow(db, programId);
+    if (program.kind !== 'BLOCK') throw new Error('Only a block has weeks');
     const copyNumber = week + 1;
-    const source = slotsOf(db, programId).filter((s) => s.week === week);
+    const before = slotsOf(db, programId);
+    const finished = isFinished(program, before.length);
+    const source = before.filter((s) => s.week === week);
     const title = db.get<{ name: string }>('SELECT name FROM program_week WHERE program_id = ? AND week = ?', [programId, week])?.name;
     if (source.length === 0 && title === undefined) throw new Error(`Week ${week} not found`);
 
@@ -692,6 +733,7 @@ export function copyWeek(programId: number, week: number): number {
     const slots = slotsOf(db, programId);
     const byWeek = slots.map((s, i) => ({ s, i })).sort((a, b) => (a.s.week ?? 0) - (b.s.week ?? 0) || a.i - b.i);
     rewrite(db, programId, slots, byWeek.map((x) => x.s));
+    if (finished) db.run('UPDATE program SET next_position = ? WHERE id = ?', [slots.length, programId]);
     return copyNumber;
   });
 }

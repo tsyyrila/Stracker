@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { api } from '../../db/client';
 import type { WeightUnit } from '../../db/types';
-import { formatWeight, formatWeightWithUnit, parseWeight, unitLabel } from '../../domain/units';
-import { LogRow } from '../common/LogRow';
-import { NumberField } from '../common/NumberField';
 import { PrimaryButton } from '../common/PrimaryButton';
 import { QuietButton } from '../common/QuietButton';
 import { Sheet } from '../common/Sheet';
 import { attempt, showToast } from '../common/toast';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import styles from './BlockEnd.module.css';
+import { type OneRmEdit, OneRmUpdateRow } from './OneRmUpdateRow';
 
 interface UpdateOneRmsSheetProps {
   open: boolean;
@@ -27,8 +25,6 @@ export function UpdateOneRmsSheet({ open, onClose, programId, unit }: UpdateOneR
   );
 }
 
-interface Edit { checked?: boolean; kg?: number | null }
-
 interface UpdateFormProps {
   programId: number;
   unit: WeightUnit;
@@ -41,7 +37,7 @@ function UpdateForm({ programId, unit, onClose }: UpdateFormProps) {
     () => api.programs.proposeOneRmUpdates(programId),
     [programId],
   );
-  const [edits, setEdits] = useState<Record<number, Edit>>({});
+  const [edits, setEdits] = useState<Record<number, OneRmEdit>>({});
 
   const rows = (proposals ?? []).map((p) => {
     const edit = edits[p.exerciseId];
@@ -50,7 +46,7 @@ function UpdateForm({ programId, unit, onClose }: UpdateFormProps) {
   });
   const updates = rows.flatMap((r) => (r.checked && r.kg !== null ? [{ exerciseId: r.proposal.exerciseId, oneRmKg: r.kg }] : []));
 
-  function edit(exerciseId: number, patch: Edit) {
+  function edit(exerciseId: number, patch: OneRmEdit) {
     setEdits((all) => ({ ...all, [exerciseId]: { ...all[exerciseId], ...patch } }));
   }
 
@@ -67,41 +63,8 @@ function UpdateForm({ programId, unit, onClose }: UpdateFormProps) {
   return (
     <div className={styles.form}>
       {proposals?.length === 0 && <p className={styles.text}>This block has no lifts with a max.</p>}
-      {rows.map(({ proposal: p, kg, checked }) => (
-        <LogRow key={p.exerciseId}>
-          <input
-            type="checkbox"
-            className={styles.check}
-            checked={checked}
-            disabled={kg === null}
-            aria-label={`Update ${p.exerciseName}`}
-            onChange={(e) => edit(p.exerciseId, { checked: e.target.checked })}
-          />
-          <span className={styles.lift}>
-            <span>{p.exerciseName}</span>
-            <span className={styles.hint}>
-              {p.source
-                ? `From ${p.source.reps} × ${formatWeightWithUnit(p.source.weightKg, unit)}, ${p.source.date}`
-                : 'No completed set in this block'}
-            </span>
-            <span className={styles.hint}>Now {p.currentKg === null ? '–' : formatWeightWithUnit(p.currentKg, unit)}</span>
-          </span>
-          <NumberField
-            className={styles.field}
-            value={formatWeight(kg, unit)}
-            placeholder={unitLabel(unit)}
-            label={`New 1RM of ${p.exerciseName}`}
-            onChange={(text) => {
-              if (text.trim() === '') {
-                edit(p.exerciseId, { kg: null, checked: false });
-                return true;
-              }
-              const parsed = parseWeight(text, unit);
-              if (parsed === null || parsed <= 0) return false;
-              edit(p.exerciseId, { kg: parsed, checked: true });
-            }}
-          />
-        </LogRow>
+      {rows.map(({ proposal, kg, checked }) => (
+        <OneRmUpdateRow key={proposal.exerciseId} proposal={proposal} kg={kg} checked={checked} unit={unit} onEdit={edit} />
       ))}
       <PrimaryButton text="Apply and restart with new maxes" disabled={updates.length === 0} onClick={() => void apply(true)} />
       <QuietButton text="Apply only" disabled={updates.length === 0} onClick={() => void apply(false)} />
