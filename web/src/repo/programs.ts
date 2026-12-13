@@ -152,10 +152,6 @@ export function setActive(id: number): void {
   });
 }
 
-export function setProgramArchived(id: number, archived: boolean): void {
-  getDb().run('UPDATE program SET archived = ?, active = (active AND NOT ?) WHERE id = ?', [archived, archived, id]);
-}
-
 /** History never refers to a program, so it is always deleted outright. */
 export function deleteProgram(id: number): RemoveResult {
   getDb().run('DELETE FROM program WHERE id = ?', [id]);

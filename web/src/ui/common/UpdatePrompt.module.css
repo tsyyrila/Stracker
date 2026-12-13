@@ -1,0 +1,30 @@
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 var(--inset-right) 0 calc(var(--inset-left) + 16px);
+  border-top: var(--hairline) solid var(--outline-variant);
+  background: var(--accent-container);
+  color: var(--on-accent-container);
+}
+
+.text {
+  flex: 1;
+}
+
+.bar button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 12px;
+}
+
+.bar .reload {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.bar .dismiss {
+  font-size: 22px;
+  color: var(--on-surface-variant);
+}

@@ -1,5 +1,7 @@
 import type { TableName } from './types';
 
+export const UNSUPPORTED_BROWSER_MESSAGE = 'This browser cannot store data offline. Use Safari 16.4+ or Chrome.';
+
 export interface RpcRequest {
   id: number;
   module: string;

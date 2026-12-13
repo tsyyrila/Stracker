@@ -50,7 +50,7 @@ function withUniqueName<T>(subject: string, name: string, write: () => T): T {
     return write();
   } catch (e) {
     if (e instanceof Error && /UNIQUE constraint failed/.test(e.message)) {
-      throw new Error(`${subject} named "${name}" already exists`);
+      throw new Error(`${subject} named "${name}" already exists`, { cause: e });
     }
     throw e;
   }
@@ -129,7 +129,7 @@ export function removeMuscle(id: number): RemoveResult {
   const db = getDb();
   return db.tx(() => {
     if (!getMuscle(id)) return 'deleted';
-    const refs = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM exercise_muscle WHERE muscle_group_id = ?', [id])!.n;
+    const refs = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM exercise_muscle WHERE muscle_group_id = ?', [id])?.n ?? 0;
     if (refs > 0) {
       db.run('UPDATE muscle_group SET archived = 1 WHERE id = ?', [id]);
       return 'archived';
@@ -175,16 +175,6 @@ export function createExercise(
   );
 }
 
-export function updateExercise(exercise: Exercise): void {
-  const clean = cleanName(exercise.name);
-  withUniqueName('An exercise', clean, () =>
-    getDb().run(
-      'UPDATE exercise SET name = ?, notes = ?, one_rm_kg = ?, archived = ?, type = ? WHERE id = ?',
-      [clean, exercise.notes, exercise.oneRmKg, exercise.archived, exercise.type, exercise.id],
-    ),
-  );
-}
-
 export function renameExercise(id: number, name: string): void {
   const clean = cleanName(name);
   withUniqueName('An exercise', clean, () => getDb().run('UPDATE exercise SET name = ? WHERE id = ?', [clean, id]));
@@ -219,7 +209,7 @@ export function removeExercise(id: number): RemoveResult {
       'SELECT (SELECT COUNT(*) FROM session_exercise WHERE exercise_id = ?1) + ' +
         '(SELECT COUNT(*) FROM template_exercise WHERE exercise_id = ?1) AS n',
       [id],
-    )!.n;
+    )?.n ?? 0;
     if (refs > 0) {
       db.run('UPDATE exercise SET archived = 1 WHERE id = ?', [id]);
       return 'archived';

@@ -1,82 +1,169 @@
-import { createLiveQueryHub } from './live';
-import type { RepoApi } from './repos';
-import type { RpcRequest, WorkerMessage } from './rpc';
+import type { FunctionNames, RemoteModule, Repos } from './repos';
+import { UNSUPPORTED_BROWSER_MESSAGE, type RpcRequest, type WorkerMessage } from './rpc';
+import { createTableEvents } from './tableEvents';
 
-interface Pending {
+interface PendingCall {
   resolve(value: unknown): void;
   reject(reason: Error): void;
 }
 
-const hub = createLiveQueryHub();
-export const liveQuery = hub.liveQuery;
+const pendingCalls = new Map<number, PendingCall>();
+let nextCallId = 1;
+let failure: Error | undefined;
 
-const pending = new Map<number, Pending>();
-let nextId = 1;
 let settleReady: { resolve(): void; reject(reason: Error): void };
-
+/** Settles once the worker has opened the database; rejects if it cannot. */
 export const ready: Promise<void> = new Promise((resolve, reject) => {
   settleReady = { resolve, reject };
 });
 ready.catch(() => {});
 
-let worker: Worker | undefined;
-let failure: Error | undefined;
+const tableEvents = createTableEvents();
+/** Runs the listener after every call that wrote tables. Returns a function that stops listening. */
+export const onTablesWritten = tableEvents.subscribe;
 
+/** Marks the database as unusable and fails everything waiting on it; the first failure is kept. */
 function fail(error: Error): void {
   failure ??= error;
   settleReady.reject(error);
-  for (const p of pending.values()) p.reject(error);
-  pending.clear();
+  for (const call of pendingCalls.values()) call.reject(error);
+  pendingCalls.clear();
 }
 
-if (typeof Worker === 'undefined') {
-  fail(new Error('This browser cannot store data offline. Use Safari 16.4+ or Chrome.'));
-} else {
-  worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
-    const m = event.data;
-    if ('type' in m) {
-      if (m.type === 'ready') settleReady.resolve();
-      else fail(new Error(m.error));
-      return;
-    }
-    const p = pending.get(m.id);
-    pending.delete(m.id);
-    hub.notify(m.tables);
-    if (!p) return;
-    if (m.ok) p.resolve(m.result);
-    else p.reject(new Error(m.error));
-  };
-  worker.onerror = (event) => fail(new Error(`The database worker failed: ${event.message || 'unknown error'}`));
+function handleWorkerMessage(message: WorkerMessage): void {
+  if ('type' in message) {
+    if (message.type === 'ready') settleReady.resolve();
+    else fail(new Error(message.error));
+    return;
+  }
+  const call = pendingCalls.get(message.id);
+  pendingCalls.delete(message.id);
+  tableEvents.notify(message.tables);
+  if (!call) return;
+  if (message.ok) call.resolve(message.result);
+  else call.reject(new Error(message.error));
+}
+
+function startWorker(): Worker | undefined {
+  if (typeof Worker === 'undefined') {
+    fail(new Error(UNSUPPORTED_BROWSER_MESSAGE));
+    return undefined;
+  }
+  const started = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  started.onmessage = (event: MessageEvent<WorkerMessage>) => handleWorkerMessage(event.data);
+  started.onerror = (event) => fail(new Error(`The database worker failed: ${event.message || 'unknown error'}`));
   navigator.storage?.persist?.().catch(() => {});
+  return started;
 }
 
-function call(module: string, fn: string, args: unknown[]): Promise<unknown> {
-  if (failure) return Promise.reject(failure);
+const worker = startWorker();
+
+function callRepo(module: string, fn: string, args: unknown[]): Promise<unknown> {
+  if (failure || !worker) return Promise.reject(failure ?? new Error(UNSUPPORTED_BROWSER_MESSAGE));
   return new Promise((resolve, reject) => {
-    const id = nextId++;
-    pending.set(id, { resolve, reject });
+    const id = nextCallId++;
+    pendingCalls.set(id, { resolve, reject });
     const request: RpcRequest = { id, module, fn, args };
     try {
-      worker!.postMessage(request);
+      worker.postMessage(request);
     } catch (e) {
-      pending.delete(id);
+      pendingCalls.delete(id);
       reject(e instanceof Error ? e : new Error(String(e)));
     }
   });
 }
 
-export const api = new Proxy({} as RepoApi, {
-  get(_, module) {
-    if (typeof module !== 'string') return undefined;
-    return new Proxy(
-      {},
-      {
-        get(_, fn) {
-          if (typeof fn !== 'string' || fn === 'then') return undefined;
-          return (...args: unknown[]) => call(module, fn, args);
-        },
-      },
-    );
-  },
-});
+/**
+ * Builds the main-thread side of one repository module from its list of function names.
+ * A misspelt name is a compile error here; a name missing from the list is one at the call site.
+ */
+function bindModule<K extends keyof Repos>(module: K) {
+  return <N extends FunctionNames<Repos[K]>>(names: readonly N[]): RemoteModule<Repos[K], N> => {
+    const remote: Record<string, (...args: unknown[]) => Promise<unknown>> = {};
+    for (const name of names) remote[name] = (...args) => callRepo(module, name, args);
+    return remote as RemoteModule<Repos[K], N>;
+  };
+}
+
+/** Every repository function the UI calls: `api.sessions.finish(id)` runs in the worker and returns a Promise. */
+export const api = {
+  settings: bindModule('settings')(['getSettings', 'updateSettings']),
+  library: bindModule('library')([
+    'createExercise',
+    'createMuscle',
+    'getLibrarySnapshot',
+    'listExercises',
+    'removeExercise',
+    'removeMuscle',
+    'renameExercise',
+    'renameMuscle',
+    'setExerciseArchived',
+    'setExerciseMuscleRole',
+    'setExerciseNotes',
+    'setExerciseType',
+    'setMuscleArchived',
+    'setOneRm',
+  ]),
+  templates: bindModule('templates')([
+    'addExercise',
+    'addSet',
+    'createTemplate',
+    'duplicateTemplate',
+    'getTemplateDetail',
+    'listTemplateSummaries',
+    'normalizeIsolation',
+    'removeExercise',
+    'removeSet',
+    'removeTemplate',
+    'renameTemplate',
+    'reorderExercises',
+    'reorderSets',
+    'replaceExercise',
+    'setIsolationSets',
+    'setTemplateArchived',
+    'updateSet',
+  ]),
+  programs: bindModule('programs')([
+    'addSlot',
+    'createProgram',
+    'deleteProgram',
+    'getProgramDetail',
+    'listPrograms',
+    'removeSlot',
+    'renameProgram',
+    'reorderSlots',
+    'setActive',
+    'setNextPosition',
+  ]),
+  sessions: bindModule('sessions')([
+    'addExercise',
+    'addSet',
+    'deleteSession',
+    'discard',
+    'finish',
+    'getHome',
+    'getInProgressId',
+    'getLastFromTemplate',
+    'getPreviousSets',
+    'getSession',
+    'getTemplatePreview',
+    'getWeek',
+    'listHistory',
+    'moveExercise',
+    'moveSet',
+    'removeExercise',
+    'removeSet',
+    'replaceExercise',
+    'setNotes',
+    'skip',
+    'startFreestyle',
+    'startFromTemplate',
+    'updateSet',
+  ]),
+  bodyweight: bindModule('bodyweight')(['deleteBodyweight', 'editBodyweight', 'listBodyweight', 'logBodyweight']),
+  stats: bindModule('stats')(['exerciseE1rm', 'exerciseLoad', 'muscleLoad', 'oneRmRows', 'setOneRms']),
+  backup: bindModule('backup')(['exportBackup', 'importBackup', 'inspectBackup']),
+  csvImport: bindModule('csvImport')(['importCsv', 'previewCsv', 'readCsv']),
+};
+
+export type RepoApi = typeof api;

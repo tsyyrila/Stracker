@@ -1,7 +1,8 @@
 import { getDb } from '../db/connection';
-import type { ExerciseType, SetEntry, WorkoutSession } from '../db/types';
+import type { ExerciseType, SetEntry, WeightUnit, WorkoutSession } from '../db/types';
 import { startOfWeek, addDays, todayLocal } from '../domain/dates';
 import { roundToStep } from '../domain/units';
+import { advance as advanceRotation, nextTemplateId as nextRotationTemplateId } from './programs';
 import { getSettings } from './settings';
 
 export interface SessionExerciseView {
@@ -129,6 +130,8 @@ function loadDetail(row: SessionDbRow): SessionDetail {
   return { session: toSession(row), templateName, exercises };
 }
 
+// Queries
+
 export function getSession(id: number): SessionDetail | null {
   const row = getDb().get<SessionDbRow>('SELECT * FROM workout_session WHERE id = ?', [id]);
   return row ? loadDetail(row) : null;
@@ -182,6 +185,8 @@ export function getPreviousSets(sessionId: number): Record<number, SetEntry[]> {
   return result;
 }
 
+// Lifecycle
+
 function newSession(templateId: number | null): number {
   return getDb().run(
     "INSERT INTO workout_session (template_id, started_at, finished_at, local_date, notes) VALUES (?, ?, NULL, ?, '')",
@@ -195,6 +200,40 @@ export function startFreestyle(): number {
   return db.tx(() => inProgressRow()?.id ?? newSession(null));
 }
 
+interface TemplateExerciseRow {
+  id: number;
+  exercise_id: number;
+  rest_seconds: number | null;
+  type: ExerciseType;
+  one_rm_kg: number | null;
+}
+
+// Isolation exercises take no rest and no 1RM percentage, even from an old template row that has one.
+function copyTemplateExercise(sessionId: number, position: number, te: TemplateExerciseRow, unit: WeightUnit): void {
+  const db = getDb();
+  const compound = te.type === 'COMPOUND';
+  const sessionExerciseId = db.run(
+    'INSERT INTO session_exercise (session_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?)',
+    [sessionId, te.exercise_id, position, compound ? te.rest_seconds : null],
+  ).lastInsertRowid;
+  const last = lastCompletedSets(te.exercise_id);
+  const templateSets = db.all<{ reps: number; percent_of_1rm: number | null; is_warmup: number }>(
+    'SELECT reps, percent_of_1rm, is_warmup FROM template_set WHERE template_exercise_id = ? ORDER BY position',
+    [te.id],
+  );
+  templateSets.forEach((ts, i) => {
+    const weight =
+      compound && te.one_rm_kg !== null && ts.percent_of_1rm !== null
+        ? roundToStep((te.one_rm_kg * ts.percent_of_1rm) / 100, unit)
+        : ((last[i] ?? last[last.length - 1])?.weightKg ?? null);
+    db.run(
+      'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed) ' +
+        'VALUES (?, ?, ?, ?, NULL, ?, 0)',
+      [sessionExerciseId, i, weight, ts.reps, ts.is_warmup],
+    );
+  });
+}
+
 /** Instantiates a template as a new session, or returns the one already in progress. */
 export function startFromTemplate(templateId: number): number {
   const db = getDb();
@@ -206,67 +245,33 @@ export function startFromTemplate(templateId: number): number {
     const sessionId = newSession(template?.id ?? null);
     if (!template) return sessionId;
 
-    const exercises = db.all<{
-      id: number;
-      exercise_id: number;
-      rest_seconds: number | null;
-      type: ExerciseType;
-      one_rm_kg: number | null;
-    }>(
+    const exercises = db.all<TemplateExerciseRow>(
       'SELECT te.id, te.exercise_id, te.rest_seconds, e.type, e.one_rm_kg FROM template_exercise te ' +
         'JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ? ORDER BY te.position',
       [templateId],
     );
-    exercises.forEach((te, exIndex) => {
-      // Isolation exercises take no rest and no 1RM percentage, even from an old template row that has one.
-      const compound = te.type === 'COMPOUND';
-      const seId = db.run(
-        'INSERT INTO session_exercise (session_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?)',
-        [sessionId, te.exercise_id, exIndex, compound ? te.rest_seconds : null],
-      ).lastInsertRowid;
-      const last = lastCompletedSets(te.exercise_id);
-      const sets = db.all<{ reps: number; percent_of_1rm: number | null; is_warmup: number }>(
-        'SELECT reps, percent_of_1rm, is_warmup FROM template_set WHERE template_exercise_id = ? ORDER BY position',
-        [te.id],
-      );
-      sets.forEach((ts, i) => {
-        const weight =
-          compound && te.one_rm_kg !== null && ts.percent_of_1rm !== null
-            ? roundToStep((te.one_rm_kg * ts.percent_of_1rm) / 100, unit)
-            : ((last[i] ?? last[last.length - 1])?.weightKg ?? null);
-        db.run(
-          'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed) ' +
-            'VALUES (?, ?, ?, ?, NULL, ?, 0)',
-          [seId, i, weight, ts.reps, ts.is_warmup],
-        );
-      });
-    });
+    exercises.forEach((te, position) => copyTemplateExercise(sessionId, position, te, unit));
     return sessionId;
   });
 }
 
-function nextSlotTemplateId(programId: number, nextPosition: number): number | null {
-  return (
-    getDb().get<{ template_id: number }>(
-      'SELECT template_id FROM program_slot WHERE program_id = ? ORDER BY position LIMIT 1 OFFSET ?',
-      [programId, nextPosition],
-    )?.template_id ?? null
-  );
-}
-
-// Same rule as the rotation in programs.ts: the marker wraps to the first slot after the last.
-function advanceRotation(): void {
-  const db = getDb();
-  const program = db.get<{ id: number; next_position: number }>('SELECT id, next_position FROM program WHERE active = 1 LIMIT 1');
-  if (!program) return;
-  const count = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM program_slot WHERE program_id = ?', [program.id])!.n;
-  if (count === 0) return;
-  db.run('UPDATE program SET next_position = ? WHERE id = ?', [(program.next_position + 1) % count, program.id]);
-}
-
+/** Moves the active program's marker to the next slot without doing a workout. */
 export function skip(): void {
+  advanceRotation();
+}
+
+/** Drops the sets that were never ticked, and the exercises left empty by that. */
+function discardUnfinishedWork(sessionId: number): void {
   const db = getDb();
-  db.tx(advanceRotation);
+  db.run(
+    'DELETE FROM set_entry WHERE is_completed = 0 AND session_exercise_id IN ' +
+      '(SELECT id FROM session_exercise WHERE session_id = ?)',
+    [sessionId],
+  );
+  db.run(
+    'DELETE FROM session_exercise WHERE session_id = ? AND id NOT IN (SELECT session_exercise_id FROM set_entry)',
+    [sessionId],
+  );
 }
 
 /** Deletes uncompleted sets, marks the session finished and advances the rotation if it was the next slot. */
@@ -275,21 +280,13 @@ export function finish(sessionId: number): void {
   db.tx(() => {
     const session = db.get<SessionDbRow>('SELECT * FROM workout_session WHERE id = ?', [sessionId]);
     if (!session || session.finished_at !== null) return;
-    db.run(
-      'DELETE FROM set_entry WHERE is_completed = 0 AND session_exercise_id IN ' +
-        '(SELECT id FROM session_exercise WHERE session_id = ?)',
-      [sessionId],
-    );
-    db.run(
-      'DELETE FROM session_exercise WHERE session_id = ? AND id NOT IN (SELECT session_exercise_id FROM set_entry)',
-      [sessionId],
-    );
+    discardUnfinishedWork(sessionId);
     db.run('UPDATE workout_session SET finished_at = ? WHERE id = ?', [Date.now(), sessionId]);
-    if (session.template_id === null) return;
-    const program = db.get<{ id: number; next_position: number }>('SELECT id, next_position FROM program WHERE active = 1 LIMIT 1');
-    if (program && nextSlotTemplateId(program.id, program.next_position) === session.template_id) advanceRotation();
+    if (session.template_id !== null && session.template_id === nextRotationTemplateId()) advanceRotation();
   });
 }
+
+// Editing
 
 export function deleteSession(id: number): void {
   getDb().run('DELETE FROM workout_session WHERE id = ?', [id]);
@@ -305,7 +302,7 @@ export function addExercise(sessionId: number, exerciseId: number): number {
   const db = getDb();
   return db.tx(() => {
     const session = db.get<{ finished_at: number | null }>('SELECT finished_at FROM workout_session WHERE id = ?', [sessionId]);
-    const position = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM session_exercise WHERE session_id = ?', [sessionId])!.n;
+    const position = countRows('SELECT COUNT(*) AS n FROM session_exercise WHERE session_id = ?', [sessionId]);
     const seId = db.run(
       'INSERT INTO session_exercise (session_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, NULL)',
       [sessionId, exerciseId, position],
@@ -332,6 +329,16 @@ export function replaceExercise(sessionExerciseId: number, exerciseId: number): 
   });
 }
 
+function countRows(sql: string, params: unknown[]): number {
+  return getDb().get<{ n: number }>(sql, params)?.n ?? 0;
+}
+
+function idsInOrder(table: 'session_exercise' | 'set_entry', parentColumn: string, parentId: number): number[] {
+  return getDb()
+    .all<{ id: number }>(`SELECT id FROM ${table} WHERE ${parentColumn} = ? ORDER BY position`, [parentId])
+    .map((r) => r.id);
+}
+
 function renumber(table: 'session_exercise' | 'set_entry', ids: number[]): void {
   const db = getDb();
   ids.forEach((id, position) => db.run(`UPDATE ${table} SET position = ? WHERE id = ?`, [position, id]));
@@ -343,10 +350,7 @@ export function removeExercise(sessionExerciseId: number): void {
     const se = db.get<{ session_id: number }>('SELECT session_id FROM session_exercise WHERE id = ?', [sessionExerciseId]);
     if (!se) return;
     db.run('DELETE FROM session_exercise WHERE id = ?', [sessionExerciseId]);
-    renumber(
-      'session_exercise',
-      db.all<{ id: number }>('SELECT id FROM session_exercise WHERE session_id = ? ORDER BY position', [se.session_id]).map((r) => r.id),
-    );
+    renumber('session_exercise', idsInOrder('session_exercise', 'session_id', se.session_id));
   });
 }
 
@@ -364,8 +368,7 @@ export function moveExercise(sessionExerciseId: number, delta: number): void {
   db.tx(() => {
     const se = db.get<{ session_id: number }>('SELECT session_id FROM session_exercise WHERE id = ?', [sessionExerciseId]);
     if (!se) return;
-    const ids = db.all<{ id: number }>('SELECT id FROM session_exercise WHERE session_id = ? ORDER BY position', [se.session_id]).map((r) => r.id);
-    const next = move(ids, sessionExerciseId, delta);
+    const next = move(idsInOrder('session_exercise', 'session_id', se.session_id), sessionExerciseId, delta);
     if (next) renumber('session_exercise', next);
   });
 }
@@ -395,10 +398,7 @@ export function removeSet(setId: number): void {
     const set = db.get<{ session_exercise_id: number }>('SELECT session_exercise_id FROM set_entry WHERE id = ?', [setId]);
     if (!set) return;
     db.run('DELETE FROM set_entry WHERE id = ?', [setId]);
-    renumber(
-      'set_entry',
-      db.all<{ id: number }>('SELECT id FROM set_entry WHERE session_exercise_id = ? ORDER BY position', [set.session_exercise_id]).map((r) => r.id),
-    );
+    renumber('set_entry', idsInOrder('set_entry', 'session_exercise_id', set.session_exercise_id));
   });
 }
 
@@ -407,8 +407,7 @@ export function moveSet(setId: number, delta: number): void {
   db.tx(() => {
     const set = db.get<{ session_exercise_id: number }>('SELECT session_exercise_id FROM set_entry WHERE id = ?', [setId]);
     if (!set) return;
-    const ids = db.all<{ id: number }>('SELECT id FROM set_entry WHERE session_exercise_id = ? ORDER BY position', [set.session_exercise_id]).map((r) => r.id);
-    const next = move(ids, setId, delta);
+    const next = move(idsInOrder('set_entry', 'session_exercise_id', set.session_exercise_id), setId, delta);
     if (next) renumber('set_entry', next);
   });
 }
@@ -435,6 +434,8 @@ export function updateSet(setId: number, patch: SetPatch): void {
   if (clauses.length === 0) return;
   getDb().run(`UPDATE set_entry SET ${clauses.join(', ')} WHERE id = ?`, [...params, setId]);
 }
+
+// Home and history queries
 
 export function listHistory(): HistoryRow[] {
   return getDb()

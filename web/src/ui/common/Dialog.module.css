@@ -1,0 +1,78 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--scrim);
+  animation: fade-in 120ms;
+}
+
+.scrim.leaving {
+  animation: fade-out 120ms forwards;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 360px;
+  padding: 20px 20px 8px;
+  background: #1c1c1c;
+  border: 1px solid var(--outline);
+  border-radius: 10px;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.buttons button {
+  min-height: var(--touch);
+  padding: 0 14px;
+  border-radius: var(--radius);
+  color: var(--on-surface-variant);
+  font-weight: 500;
+}
+
+.buttons .confirm {
+  color: var(--accent);
+}
+
+.buttons .confirm:disabled {
+  opacity: 0.38;
+}
+
+.buttons .danger {
+  color: var(--error);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.text {
+  margin: 0;
+  color: var(--on-surface-variant);
+}
+
+.fieldTitle {
+  margin-bottom: 12px;
+}

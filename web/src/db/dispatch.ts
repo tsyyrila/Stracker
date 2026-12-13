@@ -30,11 +30,20 @@ export interface DispatchResult {
   tables: TableName[];
 }
 
+type RepoFunction = (...args: unknown[]) => unknown;
+
+function findRepoFunction(module: string, fn: string): RepoFunction | undefined {
+  // Own-property check: a request for "toString" must not reach Object.prototype.
+  if (!Object.hasOwn(modules, module)) return undefined;
+  const target = (modules[module as keyof Repos] as Record<string, unknown>)[fn];
+  return typeof target === 'function' ? (target as RepoFunction) : undefined;
+}
+
+/** Calls one repository function; a thrown error becomes `ok: false`. Always reports the tables written so far. */
 export async function dispatch(db: TrackedDb, module: string, fn: string, args: unknown[]): Promise<DispatchResult> {
   try {
-    const ns = (modules as Record<string, Record<string, unknown> | undefined>)[module];
-    const target = ns && Object.hasOwn(modules, module) ? ns[fn] : undefined;
-    if (typeof target !== 'function') throw new Error(`Unknown repository function ${module}.${fn}`);
+    const target = findRepoFunction(module, fn);
+    if (!target) throw new Error(`Unknown repository function ${module}.${fn}`);
     const result = await target(...args);
     return { ok: true, result, tables: db.takeWrittenTables() };
   } catch (e) {

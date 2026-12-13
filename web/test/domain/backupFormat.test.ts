@@ -51,6 +51,7 @@ const rows: BackupRows = {
 const settings = { ...DEFAULT_SETTINGS, unit: 'LB' as const, defaultRestSeconds: 90 };
 
 // Edits a plain-object copy of a valid exported file and returns it as text.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests poke arbitrary fields of the JSON
 function broken(mutate: (f: any) => void): string {
   const f = JSON.parse(JSON.stringify(rowsToBackup(rows, settings)));
   mutate(f);
@@ -123,5 +124,54 @@ describe('backup format', () => {
     expect(() => parseBackup(broken((f) => f.bodyweightEntries.push({ ...f.bodyweightEntries[0], id: 2 })))).toThrow(
       /two bodyweight entries/,
     );
+  });
+
+  it('names the path of a bad field', () => {
+    expect(() => parseBackup(broken((f) => (f.sets[0].reps = 'five')))).toThrow('sets[0].reps must be an integer');
+    expect(() => parseBackup(broken((f) => (f.exercises[1].oneRmKg = 'heavy')))).toThrow(
+      'exercises[1].oneRmKg must be a number or null',
+    );
+    expect(() => parseBackup(broken((f) => delete f.exportedAt))).toThrow('exportedAt must be a timestamp');
+  });
+
+  it('rejects a list that is not a list and an item that is not an object', () => {
+    expect(() => parseBackup(broken((f) => (f.templates = {})))).toThrow('templates must be a list');
+    expect(() => parseBackup(broken((f) => (f.templates = [5])))).toThrow('templates[0] must be an object');
+  });
+
+  it('requires settings and normalizes the highlight color', () => {
+    expect(() => parseBackup(broken((f) => delete f.settings))).toThrow('settings is missing');
+    const text = broken((f) => (f.settings.highlightColor = ' 378add '));
+    expect(parseBackup(text).settings.highlightColor).toBe('#378ADD');
+  });
+
+  it('rejects empty names and ids that are not positive', () => {
+    expect(() => parseBackup(broken((f) => (f.templates[0].name = '  ')))).toThrow(/templates has an empty name/);
+    expect(() => parseBackup(broken((f) => (f.exercises[0].id = 0)))).toThrow(/exercises has an invalid id/);
+  });
+
+  it('rejects references that point nowhere and duplicate muscle mappings', () => {
+    expect(() => parseBackup(broken((f) => (f.exerciseMuscles[0].muscleGroupId = 99)))).toThrow(
+      /exercise muscle mapping points nowhere/,
+    );
+    expect(() => parseBackup(broken((f) => f.exerciseMuscles.push({ ...f.exerciseMuscles[0] })))).toThrow(
+      /duplicate exercise muscle mapping/,
+    );
+    expect(() => parseBackup(broken((f) => (f.templateExercises[0].exerciseId = 99)))).toThrow(
+      /template exercise points nowhere/,
+    );
+    expect(() => parseBackup(broken((f) => (f.templateSets[0].templateExerciseId = 99)))).toThrow(
+      /template set points nowhere/,
+    );
+    expect(() => parseBackup(broken((f) => (f.programSlots[0].templateId = 99)))).toThrow(/program slot points nowhere/);
+    expect(() => parseBackup(broken((f) => (f.sessions[0].templateId = 99)))).toThrow(/session template points nowhere/);
+    expect(() => parseBackup(broken((f) => (f.sessionExercises[0].sessionId = 99)))).toThrow(
+      /session exercise points nowhere/,
+    );
+  });
+
+  it('rejects more than one active program', () => {
+    const text = broken((f) => f.programs.push({ ...f.programs[0], id: 2, name: 'Other' }));
+    expect(() => parseBackup(text)).toThrow(/more than one active program/);
   });
 });

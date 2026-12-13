@@ -1,0 +1,88 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--scrim);
+  animation: fade-in 150ms;
+}
+
+.backdrop.leaving {
+  animation: fade-out 150ms forwards;
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  max-height: 85dvh;
+  background: #1c1c1c;
+  border-top: 1px solid var(--outline);
+  border-radius: 16px 16px 0 0;
+  padding-bottom: var(--inset-bottom);
+  animation: slide-in 200ms;
+}
+
+.sheet.leaving {
+  animation: slide-out 200ms forwards;
+}
+
+.sheet:not(.dragging) {
+  transition: transform 0.15s;
+}
+
+.grab {
+  flex: none;
+  padding: 10px 16px 6px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.handle {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 8px;
+  border-radius: 2px;
+  background: var(--outline);
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateY(400px);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-out {
+  to {
+    transform: translateY(400px);
+    opacity: 0;
+  }
+}

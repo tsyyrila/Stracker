@@ -59,7 +59,7 @@ function withUniqueName<T>(name: string, write: () => T): T {
     return write();
   } catch (e) {
     if (e instanceof Error && /UNIQUE constraint failed/.test(e.message)) {
-      throw new Error(`A template named "${name}" already exists`);
+      throw new Error(`A template named "${name}" already exists`, { cause: e });
     }
     throw e;
   }
@@ -89,14 +89,6 @@ function reordered(currentIds: number[], idsInOrder: number[]): number[] {
   const known = new Set(currentIds);
   const listed = idsInOrder.filter((id) => known.has(id));
   return [...listed, ...currentIds.filter((id) => !listed.includes(id))];
-}
-
-export function listTemplates(includeArchived = false): WorkoutTemplate[] {
-  return getDb()
-    .all<TemplateDbRow>('SELECT * FROM workout_template WHERE archived = 0 OR ? ORDER BY name COLLATE NOCASE', [
-      includeArchived,
-    ])
-    .map(toTemplate);
 }
 
 export function listTemplateSummaries(includeArchived = false): TemplateSummary[] {
@@ -166,38 +158,42 @@ export function setTemplateArchived(id: number, archived: boolean): void {
   getDb().run('UPDATE workout_template SET archived = ? WHERE id = ?', [archived, id]);
 }
 
+function freeCopyName(db: Db, sourceName: string): string {
+  const taken = new Set(db.all<{ name: string }>('SELECT name FROM workout_template').map((r) => r.name));
+  let n = 1;
+  const candidate = () => (n === 1 ? `${sourceName} (copy)` : `${sourceName} (copy ${n})`);
+  while (taken.has(candidate())) n++;
+  return candidate();
+}
+
+// Isolation exercises never carry rest or percentages, so the copy drops them.
+function copyExercises(db: Db, source: TemplateDetail, targetTemplateId: number): void {
+  for (const te of source.exercises) {
+    const isolation = te.exercise.type === 'ISOLATION';
+    const teId = db.run(
+      'INSERT INTO template_exercise (template_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?)',
+      [targetTemplateId, te.templateExercise.exerciseId, te.templateExercise.position, isolation ? null : te.templateExercise.restSeconds],
+    ).lastInsertRowid;
+    for (const s of te.sets) {
+      db.run(
+        'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, ?, ?, ?, ?)',
+        [teId, s.position, s.reps, isolation ? null : s.percentOf1rm, s.isWarmup],
+      );
+    }
+  }
+}
+
 /** Copies the template with its exercises and sets under a free name ("Name (copy)", "Name (copy 2)", ...). */
 export function duplicateTemplate(id: number, newName?: string): number {
   const db = getDb();
   return db.tx(() => {
     const source = getTemplateDetail(id);
     if (!source) throw new Error(`Template ${id} not found`);
-    let name: string;
-    if (newName !== undefined) {
-      name = cleanName(newName);
-    } else {
-      const names = new Set(db.all<{ name: string }>('SELECT name FROM workout_template').map((r) => r.name));
-      let n = 1;
-      const candidate = () => (n === 1 ? `${source.template.name} (copy)` : `${source.template.name} (copy ${n})`);
-      while (names.has(candidate())) n++;
-      name = candidate();
-    }
+    const name = newName !== undefined ? cleanName(newName) : freeCopyName(db, source.template.name);
     const newId = withUniqueName(name, () =>
       db.run('INSERT INTO workout_template (name, archived) VALUES (?, 0)', [name]).lastInsertRowid,
     );
-    for (const te of source.exercises) {
-      const isolation = te.exercise.type === 'ISOLATION';
-      const teId = db.run(
-        'INSERT INTO template_exercise (template_id, exercise_id, position, rest_seconds) VALUES (?, ?, ?, ?)',
-        [newId, te.templateExercise.exerciseId, te.templateExercise.position, isolation ? null : te.templateExercise.restSeconds],
-      ).lastInsertRowid;
-      for (const s of te.sets) {
-        db.run(
-          'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, ?, ?, ?, ?)',
-          [teId, s.position, s.reps, isolation ? null : s.percentOf1rm, s.isWarmup],
-        );
-      }
-    }
+    copyExercises(db, source, newId);
     return newId;
   });
 }
@@ -208,7 +204,7 @@ export function removeTemplate(id: number): RemoveResult {
   return db.tx(() => {
     const row = db.get<TemplateDbRow>('SELECT * FROM workout_template WHERE id = ?', [id]);
     if (!row) return 'deleted';
-    const refs = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM workout_session WHERE template_id = ?', [id])!.n;
+    const refs = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM workout_session WHERE template_id = ?', [id])?.n ?? 0;
     if (refs > 0) {
       db.run('UPDATE workout_template SET archived = 1 WHERE id = ?', [id]);
       return 'archived';
@@ -260,7 +256,7 @@ export function normalizeIsolation(templateId: number): void {
         '(SELECT COUNT(*) FROM template_exercise te JOIN exercise e ON e.id = te.exercise_id ' +
         'WHERE te.template_id = ?1 AND e.type = \'ISOLATION\' AND te.rest_seconds IS NOT NULL) AS n',
       [templateId],
-    )!.n;
+    )?.n ?? 0;
     if (dirty === 0) return;
     db.run(
       'UPDATE template_set SET percent_of_1rm = NULL WHERE percent_of_1rm IS NOT NULL AND template_exercise_id IN (' +

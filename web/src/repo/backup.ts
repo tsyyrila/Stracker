@@ -14,64 +14,87 @@ type Row = Record<string, unknown>;
 
 const flag = (v: unknown) => v !== 0;
 
-function readRows(db: Db): BackupRows {
-  const all = <T = Row>(table: string, order = 'id') => db.all<T>(`SELECT * FROM ${table} ORDER BY ${order}`);
+function selectAll<T = Row>(db: Db, table: string, order = 'id'): T[] {
+  return db.all<T>(`SELECT * FROM ${table} ORDER BY ${order}`);
+}
+
+function readCatalog(db: Db): Pick<BackupRows, 'muscleGroups' | 'exercises' | 'exerciseMuscles'> {
   return {
-    muscleGroups: all<{ id: number; name: string; archived: number }>('muscle_group').map((r) => ({
+    muscleGroups: selectAll<{ id: number; name: string; archived: number }>(db, 'muscle_group').map((r) => ({
       id: r.id, name: r.name, archived: flag(r.archived),
     })),
-    exercises: all<{ id: number; name: string; notes: string; one_rm_kg: number | null; archived: number; type: ExerciseType }>(
-      'exercise',
-    ).map((r) => ({
+    exercises: selectAll<{
+      id: number; name: string; notes: string; one_rm_kg: number | null; archived: number; type: ExerciseType;
+    }>(db, 'exercise').map((r) => ({
       id: r.id, name: r.name, notes: r.notes, oneRmKg: r.one_rm_kg, archived: flag(r.archived), type: r.type,
     })),
-    exerciseMuscles: all<{ exercise_id: number; muscle_group_id: number; role: MuscleRole }>(
-      'exercise_muscle', 'exercise_id, muscle_group_id',
+    exerciseMuscles: selectAll<{ exercise_id: number; muscle_group_id: number; role: MuscleRole }>(
+      db, 'exercise_muscle', 'exercise_id, muscle_group_id',
     ).map((r) => ({ exerciseId: r.exercise_id, muscleGroupId: r.muscle_group_id, role: r.role })),
-    templates: all<{ id: number; name: string; archived: number }>('workout_template').map((r) => ({
+  };
+}
+
+function readPlans(
+  db: Db,
+): Pick<BackupRows, 'templates' | 'templateExercises' | 'templateSets' | 'programs' | 'programSlots'> {
+  return {
+    templates: selectAll<{ id: number; name: string; archived: number }>(db, 'workout_template').map((r) => ({
       id: r.id, name: r.name, archived: flag(r.archived),
     })),
-    templateExercises: all<{ id: number; template_id: number; exercise_id: number; position: number; rest_seconds: number | null }>(
-      'template_exercise',
-    ).map((r) => ({
+    templateExercises: selectAll<{
+      id: number; template_id: number; exercise_id: number; position: number; rest_seconds: number | null;
+    }>(db, 'template_exercise').map((r) => ({
       id: r.id, templateId: r.template_id, exerciseId: r.exercise_id, position: r.position, restSeconds: r.rest_seconds,
     })),
-    templateSets: all<{
+    templateSets: selectAll<{
       id: number; template_exercise_id: number; position: number; reps: number; percent_of_1rm: number | null; is_warmup: number;
-    }>('template_set').map((r) => ({
+    }>(db, 'template_set').map((r) => ({
       id: r.id, templateExerciseId: r.template_exercise_id, position: r.position, reps: r.reps,
       percentOf1rm: r.percent_of_1rm, isWarmup: flag(r.is_warmup),
     })),
-    programs: all<{ id: number; name: string; active: number; next_position: number; archived: number }>('program').map((r) => ({
+    programs: selectAll<{ id: number; name: string; active: number; next_position: number; archived: number }>(
+      db, 'program',
+    ).map((r) => ({
       id: r.id, name: r.name, active: flag(r.active), nextPosition: r.next_position, archived: flag(r.archived),
     })),
-    programSlots: all<{ id: number; program_id: number; position: number; template_id: number }>('program_slot').map((r) => ({
-      id: r.id, programId: r.program_id, position: r.position, templateId: r.template_id,
-    })),
-    sessions: all<{
+    programSlots: selectAll<{ id: number; program_id: number; position: number; template_id: number }>(
+      db, 'program_slot',
+    ).map((r) => ({ id: r.id, programId: r.program_id, position: r.position, templateId: r.template_id })),
+  };
+}
+
+function readHistory(
+  db: Db,
+): Pick<BackupRows, 'sessions' | 'sessionExercises' | 'sets' | 'bodyweightEntries'> {
+  return {
+    sessions: selectAll<{
       id: number; template_id: number | null; started_at: number; finished_at: number | null; local_date: string; notes: string;
-    }>('workout_session').map((r) => ({
+    }>(db, 'workout_session').map((r) => ({
       id: r.id, templateId: r.template_id, startedAt: r.started_at, finishedAt: r.finished_at,
       localDate: r.local_date, notes: r.notes,
     })),
-    sessionExercises: all<{ id: number; session_id: number; exercise_id: number; position: number; rest_seconds: number | null }>(
-      'session_exercise',
-    ).map((r) => ({
+    sessionExercises: selectAll<{
+      id: number; session_id: number; exercise_id: number; position: number; rest_seconds: number | null;
+    }>(db, 'session_exercise').map((r) => ({
       id: r.id, sessionId: r.session_id, exerciseId: r.exercise_id, position: r.position, restSeconds: r.rest_seconds,
     })),
-    sets: all<{
+    sets: selectAll<{
       id: number; session_exercise_id: number; position: number; weight_kg: number | null; reps: number;
       rpe: number | null; is_warmup: number; is_completed: number;
-    }>('set_entry').map((r) => ({
+    }>(db, 'set_entry').map((r) => ({
       id: r.id, sessionExerciseId: r.session_exercise_id, position: r.position, weightKg: r.weight_kg, reps: r.reps,
       rpe: r.rpe, isWarmup: flag(r.is_warmup), isCompleted: flag(r.is_completed),
     })),
-    bodyweightEntries: all<{ id: number; local_date: string; measured_at: number; weight_kg: number; note: string | null }>(
-      'bodyweight_entry',
-    ).map((r) => ({
+    bodyweightEntries: selectAll<{
+      id: number; local_date: string; measured_at: number; weight_kg: number; note: string | null;
+    }>(db, 'bodyweight_entry').map((r) => ({
       id: r.id, localDate: r.local_date, measuredAt: r.measured_at, weightKg: r.weight_kg, note: r.note,
     })),
   };
+}
+
+function readRows(db: Db): BackupRows {
+  return { ...readCatalog(db), ...readPlans(db), ...readHistory(db) };
 }
 
 // Children before parents so restrict foreign keys never fire.

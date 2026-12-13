@@ -1,0 +1,11 @@
+.track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-variant);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: var(--accent);
+}

@@ -118,96 +118,125 @@ function decodeSettings(v: unknown): BackupSettings {
   };
 }
 
-function decode(file: Obj): BackupFile {
-  const f = file;
+const INT = 'must be an integer';
+const TEXT = 'must be text';
+const BOOL = 'must be true or false';
+const TIMESTAMP = 'must be a timestamp';
+const DATE_TEXT = 'must be a date (YYYY-MM-DD)';
+
+const decodeMuscleGroup = (o: Obj, p: string): MuscleGroup => ({
+  id: id(o, p),
+  name: req(o, 'name', p, asStr, TEXT),
+  archived: opt(o, 'archived', p, asBool, BOOL, false),
+});
+
+const decodeExercise = (o: Obj, p: string): Exercise => ({
+  id: id(o, p),
+  name: req(o, 'name', p, asStr, TEXT),
+  notes: opt(o, 'notes', p, asStr, TEXT, ''),
+  oneRmKg: opt(o, 'oneRmKg', p, orNull(asNum), 'must be a number or null', null),
+  archived: opt(o, 'archived', p, asBool, BOOL, false),
+  type: opt(o, 'type', p, oneOf(TYPES), 'is not a known exercise type', 'COMPOUND'),
+});
+
+const decodeExerciseMuscle = (o: Obj, p: string): ExerciseMuscle => ({
+  exerciseId: req(o, 'exerciseId', p, asInt, INT),
+  muscleGroupId: req(o, 'muscleGroupId', p, asInt, INT),
+  role: req(o, 'role', p, oneOf(ROLES), 'is not a known role'),
+});
+
+const decodeTemplate = (o: Obj, p: string): WorkoutTemplate => ({
+  id: id(o, p),
+  name: req(o, 'name', p, asStr, TEXT),
+  archived: opt(o, 'archived', p, asBool, BOOL, false),
+});
+
+const decodeTemplateExercise = (o: Obj, p: string): TemplateExercise => ({
+  id: id(o, p),
+  templateId: req(o, 'templateId', p, asInt, INT),
+  exerciseId: req(o, 'exerciseId', p, asInt, INT),
+  position: req(o, 'position', p, asInt, INT),
+  restSeconds: opt(o, 'restSeconds', p, orNull(asInt), 'must be an integer or null', null),
+});
+
+const decodeTemplateSet = (o: Obj, p: string): TemplateSet => ({
+  id: id(o, p),
+  templateExerciseId: req(o, 'templateExerciseId', p, asInt, INT),
+  position: req(o, 'position', p, asInt, INT),
+  reps: req(o, 'reps', p, asInt, INT),
+  percentOf1rm: opt(o, 'percentOf1rm', p, orNull(asNum), 'must be a number or null', null),
+  isWarmup: opt(o, 'isWarmup', p, asBool, BOOL, false),
+});
+
+const decodeProgram = (o: Obj, p: string): Program => ({
+  id: id(o, p),
+  name: req(o, 'name', p, asStr, TEXT),
+  active: opt(o, 'active', p, asBool, BOOL, false),
+  nextPosition: opt(o, 'nextPosition', p, asInt, INT, 0),
+  archived: opt(o, 'archived', p, asBool, BOOL, false),
+});
+
+const decodeProgramSlot = (o: Obj, p: string): ProgramSlot => ({
+  id: id(o, p),
+  programId: req(o, 'programId', p, asInt, INT),
+  position: req(o, 'position', p, asInt, INT),
+  templateId: req(o, 'templateId', p, asInt, INT),
+});
+
+const decodeSession = (o: Obj, p: string): BackupSession => ({
+  id: id(o, p),
+  templateId: opt(o, 'templateId', p, orNull(asInt), 'must be an integer or null', null),
+  startedAt: req(o, 'startedAt', p, asInstant, TIMESTAMP),
+  finishedAt: opt(o, 'finishedAt', p, orNull(asInstant), 'must be a timestamp or null', null),
+  localDate: req(o, 'localDate', p, asDate, DATE_TEXT),
+  notes: opt(o, 'notes', p, asStr, TEXT, ''),
+});
+
+const decodeSessionExercise = (o: Obj, p: string): SessionExercise => ({
+  id: id(o, p),
+  sessionId: req(o, 'sessionId', p, asInt, INT),
+  exerciseId: req(o, 'exerciseId', p, asInt, INT),
+  position: req(o, 'position', p, asInt, INT),
+  restSeconds: opt(o, 'restSeconds', p, orNull(asInt), 'must be an integer or null', null),
+});
+
+const decodeSet = (o: Obj, p: string): SetEntry => ({
+  id: id(o, p),
+  sessionExerciseId: req(o, 'sessionExerciseId', p, asInt, INT),
+  position: req(o, 'position', p, asInt, INT),
+  weightKg: opt(o, 'weightKg', p, orNull(asNum), 'must be a number or null', null),
+  reps: req(o, 'reps', p, asInt, INT),
+  rpe: opt(o, 'rpe', p, orNull(asNum), 'must be a number or null', null),
+  isWarmup: opt(o, 'isWarmup', p, asBool, BOOL, false),
+  isCompleted: opt(o, 'isCompleted', p, asBool, BOOL, false),
+});
+
+const decodeBodyweight = (o: Obj, p: string): BackupBodyweight => ({
+  id: id(o, p),
+  localDate: req(o, 'localDate', p, asDate, DATE_TEXT),
+  measuredAt: req(o, 'measuredAt', p, asInstant, TIMESTAMP),
+  weightKg: req(o, 'weightKg', p, asNum, 'must be a number'),
+  note: opt(o, 'note', p, orNull(asStr), 'must be text or null', null),
+});
+
+function decode(f: Obj): BackupFile {
   return {
     format: BACKUP_FORMAT,
-    schemaVersion: req(f, 'schemaVersion', '', asInt, 'must be an integer'),
-    exportedAt: req(f, 'exportedAt', '', asInstant, 'must be a timestamp'),
+    schemaVersion: req(f, 'schemaVersion', '', asInt, INT),
+    exportedAt: req(f, 'exportedAt', '', asInstant, TIMESTAMP),
     settings: decodeSettings(f.settings),
-    muscleGroups: list(f, 'muscleGroups', (o, p) => ({
-      id: id(o, p),
-      name: req(o, 'name', p, asStr, 'must be text'),
-      archived: opt(o, 'archived', p, asBool, 'must be true or false', false),
-    })),
-    exercises: list(f, 'exercises', (o, p) => ({
-      id: id(o, p),
-      name: req(o, 'name', p, asStr, 'must be text'),
-      notes: opt(o, 'notes', p, asStr, 'must be text', ''),
-      oneRmKg: opt(o, 'oneRmKg', p, orNull(asNum), 'must be a number or null', null),
-      archived: opt(o, 'archived', p, asBool, 'must be true or false', false),
-      type: opt(o, 'type', p, oneOf(TYPES), 'is not a known exercise type', 'COMPOUND'),
-    })),
-    exerciseMuscles: list(f, 'exerciseMuscles', (o, p) => ({
-      exerciseId: req(o, 'exerciseId', p, asInt, 'must be an integer'),
-      muscleGroupId: req(o, 'muscleGroupId', p, asInt, 'must be an integer'),
-      role: req(o, 'role', p, oneOf(ROLES), 'is not a known role'),
-    })),
-    templates: list(f, 'templates', (o, p) => ({
-      id: id(o, p),
-      name: req(o, 'name', p, asStr, 'must be text'),
-      archived: opt(o, 'archived', p, asBool, 'must be true or false', false),
-    })),
-    templateExercises: list(f, 'templateExercises', (o, p) => ({
-      id: id(o, p),
-      templateId: req(o, 'templateId', p, asInt, 'must be an integer'),
-      exerciseId: req(o, 'exerciseId', p, asInt, 'must be an integer'),
-      position: req(o, 'position', p, asInt, 'must be an integer'),
-      restSeconds: opt(o, 'restSeconds', p, orNull(asInt), 'must be an integer or null', null),
-    })),
-    templateSets: list(f, 'templateSets', (o, p) => ({
-      id: id(o, p),
-      templateExerciseId: req(o, 'templateExerciseId', p, asInt, 'must be an integer'),
-      position: req(o, 'position', p, asInt, 'must be an integer'),
-      reps: req(o, 'reps', p, asInt, 'must be an integer'),
-      percentOf1rm: opt(o, 'percentOf1rm', p, orNull(asNum), 'must be a number or null', null),
-      isWarmup: opt(o, 'isWarmup', p, asBool, 'must be true or false', false),
-    })),
-    programs: list(f, 'programs', (o, p) => ({
-      id: id(o, p),
-      name: req(o, 'name', p, asStr, 'must be text'),
-      active: opt(o, 'active', p, asBool, 'must be true or false', false),
-      nextPosition: opt(o, 'nextPosition', p, asInt, 'must be an integer', 0),
-      archived: opt(o, 'archived', p, asBool, 'must be true or false', false),
-    })),
-    programSlots: list(f, 'programSlots', (o, p) => ({
-      id: id(o, p),
-      programId: req(o, 'programId', p, asInt, 'must be an integer'),
-      position: req(o, 'position', p, asInt, 'must be an integer'),
-      templateId: req(o, 'templateId', p, asInt, 'must be an integer'),
-    })),
-    sessions: list(f, 'sessions', (o, p) => ({
-      id: id(o, p),
-      templateId: opt(o, 'templateId', p, orNull(asInt), 'must be an integer or null', null),
-      startedAt: req(o, 'startedAt', p, asInstant, 'must be a timestamp'),
-      finishedAt: opt(o, 'finishedAt', p, orNull(asInstant), 'must be a timestamp or null', null),
-      localDate: req(o, 'localDate', p, asDate, 'must be a date (YYYY-MM-DD)'),
-      notes: opt(o, 'notes', p, asStr, 'must be text', ''),
-    })),
-    sessionExercises: list(f, 'sessionExercises', (o, p) => ({
-      id: id(o, p),
-      sessionId: req(o, 'sessionId', p, asInt, 'must be an integer'),
-      exerciseId: req(o, 'exerciseId', p, asInt, 'must be an integer'),
-      position: req(o, 'position', p, asInt, 'must be an integer'),
-      restSeconds: opt(o, 'restSeconds', p, orNull(asInt), 'must be an integer or null', null),
-    })),
-    sets: list(f, 'sets', (o, p) => ({
-      id: id(o, p),
-      sessionExerciseId: req(o, 'sessionExerciseId', p, asInt, 'must be an integer'),
-      position: req(o, 'position', p, asInt, 'must be an integer'),
-      weightKg: opt(o, 'weightKg', p, orNull(asNum), 'must be a number or null', null),
-      reps: req(o, 'reps', p, asInt, 'must be an integer'),
-      rpe: opt(o, 'rpe', p, orNull(asNum), 'must be a number or null', null),
-      isWarmup: opt(o, 'isWarmup', p, asBool, 'must be true or false', false),
-      isCompleted: opt(o, 'isCompleted', p, asBool, 'must be true or false', false),
-    })),
-    bodyweightEntries: list(f, 'bodyweightEntries', (o, p) => ({
-      id: id(o, p),
-      localDate: req(o, 'localDate', p, asDate, 'must be a date (YYYY-MM-DD)'),
-      measuredAt: req(o, 'measuredAt', p, asInstant, 'must be a timestamp'),
-      weightKg: req(o, 'weightKg', p, asNum, 'must be a number'),
-      note: opt(o, 'note', p, orNull(asStr), 'must be text or null', null),
-    })),
+    muscleGroups: list(f, 'muscleGroups', decodeMuscleGroup),
+    exercises: list(f, 'exercises', decodeExercise),
+    exerciseMuscles: list(f, 'exerciseMuscles', decodeExerciseMuscle),
+    templates: list(f, 'templates', decodeTemplate),
+    templateExercises: list(f, 'templateExercises', decodeTemplateExercise),
+    templateSets: list(f, 'templateSets', decodeTemplateSet),
+    programs: list(f, 'programs', decodeProgram),
+    programSlots: list(f, 'programSlots', decodeProgramSlot),
+    sessions: list(f, 'sessions', decodeSession),
+    sessionExercises: list(f, 'sessionExercises', decodeSessionExercise),
+    sets: list(f, 'sets', decodeSet),
+    bodyweightEntries: list(f, 'bodyweightEntries', decodeBodyweight),
   };
 }
 
@@ -229,72 +258,101 @@ function upgrade(file: BackupFile): BackupFile {
   return f;
 }
 
-function validate(f: BackupFile): void {
-  const fail = (msg: string): never => {
-    throw new Error(`Invalid backup: ${msg}`);
-  };
-  const uniqueIds = <T>(name: string, rows: T[], idOf: (r: T) => number): Set<number> => {
-    const ids = rows.map(idOf);
-    if (ids.some((i) => i <= 0)) fail(`${name} has an invalid id`);
-    const set = new Set(ids);
-    if (set.size !== ids.length) fail(`duplicate id in ${name}`);
-    return set;
-  };
-  const uniqueNames = (name: string, names: string[]) => {
-    if (names.some((n) => n.trim() === '')) fail(`${name} has an empty name`);
-    if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) fail(`duplicate name in ${name}`);
-  };
+function fail(message: string): never {
+  throw new Error(`Invalid backup: ${message}`);
+}
 
-  const muscles = uniqueIds('muscleGroups', f.muscleGroups, (r) => r.id);
-  const exercises = uniqueIds('exercises', f.exercises, (r) => r.id);
-  const templates = uniqueIds('templates', f.templates, (r) => r.id);
-  const templateExercises = uniqueIds('templateExercises', f.templateExercises, (r) => r.id);
+function uniqueIds<T>(name: string, rows: T[], idOf: (r: T) => number): Set<number> {
+  const ids = rows.map(idOf);
+  if (ids.some((i) => i <= 0)) fail(`${name} has an invalid id`);
+  const set = new Set(ids);
+  if (set.size !== ids.length) fail(`duplicate id in ${name}`);
+  return set;
+}
+
+function uniqueNames(name: string, names: string[]): void {
+  if (names.some((n) => n.trim() === '')) fail(`${name} has an empty name`);
+  if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) fail(`duplicate name in ${name}`);
+}
+
+interface IdSets {
+  muscles: Set<number>;
+  exercises: Set<number>;
+  templates: Set<number>;
+  templateExercises: Set<number>;
+  programs: Set<number>;
+  sessions: Set<number>;
+  sessionExercises: Set<number>;
+}
+
+function validateIds(f: BackupFile): IdSets {
+  const ids: IdSets = {
+    muscles: uniqueIds('muscleGroups', f.muscleGroups, (r) => r.id),
+    exercises: uniqueIds('exercises', f.exercises, (r) => r.id),
+    templates: uniqueIds('templates', f.templates, (r) => r.id),
+    templateExercises: uniqueIds('templateExercises', f.templateExercises, (r) => r.id),
+    programs: uniqueIds('programs', f.programs, (r) => r.id),
+    sessions: uniqueIds('sessions', f.sessions, (r) => r.id),
+    sessionExercises: uniqueIds('sessionExercises', f.sessionExercises, (r) => r.id),
+  };
   uniqueIds('templateSets', f.templateSets, (r) => r.id);
-  const programs = uniqueIds('programs', f.programs, (r) => r.id);
   uniqueIds('programSlots', f.programSlots, (r) => r.id);
-  const sessions = uniqueIds('sessions', f.sessions, (r) => r.id);
-  const sessionExercises = uniqueIds('sessionExercises', f.sessionExercises, (r) => r.id);
   uniqueIds('sets', f.sets, (r) => r.id);
   uniqueIds('bodyweightEntries', f.bodyweightEntries, (r) => r.id);
+  return ids;
+}
 
+function validateNames(f: BackupFile): void {
   uniqueNames('muscleGroups', f.muscleGroups.map((r) => r.name));
   uniqueNames('exercises', f.exercises.map((r) => r.name));
   uniqueNames('templates', f.templates.map((r) => r.name));
+}
 
+function validateReferences(f: BackupFile, ids: IdSets): void {
   const pairs = f.exerciseMuscles.map((r) => `${r.exerciseId}:${r.muscleGroupId}`);
   if (new Set(pairs).size !== pairs.length) fail('duplicate exercise muscle mapping');
   for (const r of f.exerciseMuscles) {
-    if (!exercises.has(r.exerciseId) || !muscles.has(r.muscleGroupId)) fail('exercise muscle mapping points nowhere');
+    if (!ids.exercises.has(r.exerciseId) || !ids.muscles.has(r.muscleGroupId)) fail('exercise muscle mapping points nowhere');
   }
   for (const r of f.templateExercises) {
-    if (!templates.has(r.templateId) || !exercises.has(r.exerciseId)) fail('template exercise points nowhere');
+    if (!ids.templates.has(r.templateId) || !ids.exercises.has(r.exerciseId)) fail('template exercise points nowhere');
   }
   for (const r of f.templateSets) {
-    if (!templateExercises.has(r.templateExerciseId)) fail('template set points nowhere');
+    if (!ids.templateExercises.has(r.templateExerciseId)) fail('template set points nowhere');
   }
   for (const r of f.programSlots) {
-    if (!programs.has(r.programId) || !templates.has(r.templateId)) fail('program slot points nowhere');
+    if (!ids.programs.has(r.programId) || !ids.templates.has(r.templateId)) fail('program slot points nowhere');
   }
   for (const r of f.sessions) {
-    if (r.templateId !== null && !templates.has(r.templateId)) fail('session template points nowhere');
+    if (r.templateId !== null && !ids.templates.has(r.templateId)) fail('session template points nowhere');
   }
   for (const r of f.sessionExercises) {
-    if (!sessions.has(r.sessionId) || !exercises.has(r.exerciseId)) fail('session exercise points nowhere');
+    if (!ids.sessions.has(r.sessionId) || !ids.exercises.has(r.exerciseId)) fail('session exercise points nowhere');
   }
   for (const r of f.sets) {
-    if (!sessionExercises.has(r.sessionExerciseId)) fail('set points nowhere');
+    if (!ids.sessionExercises.has(r.sessionExerciseId)) fail('set points nowhere');
   }
+}
+
+function validateSingletons(f: BackupFile): void {
   if (f.sessions.filter((s) => s.finishedAt === null).length > 1) fail('more than one session in progress');
   if (f.programs.filter((p) => p.active).length > 1) fail('more than one active program');
   const dates = f.bodyweightEntries.map((e) => e.localDate);
   if (new Set(dates).size !== dates.length) fail('two bodyweight entries on one day');
 }
 
+function validate(f: BackupFile): void {
+  const ids = validateIds(f);
+  validateNames(f);
+  validateReferences(f, ids);
+  validateSingletons(f);
+}
+
 // Reads and validates the whole file, upgrading older schemas; nothing is written.
 export function parseBackup(text: string): BackupFile {
   let raw: unknown;
   try {
-    raw = JSON.parse(text.replace(/^﻿/, ''));
+    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     throw new Error('Not a valid Stracker backup');
   }
@@ -310,7 +368,7 @@ export function parseBackup(text: string): BackupFile {
   try {
     file = decode(raw);
   } catch (e) {
-    if (e instanceof DecodeError) throw new Error(`Not a valid Stracker backup (${e.message})`);
+    if (e instanceof DecodeError) throw new Error(`Not a valid Stracker backup (${e.message})`, { cause: e });
     throw e;
   }
   const upgraded = upgrade(file);

@@ -1,0 +1,29 @@
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: calc(56px + var(--inset-top));
+  padding: var(--inset-top) calc(4px + var(--inset-right)) 0 calc(4px + var(--inset-left));
+  border-bottom: var(--hairline) solid var(--outline-variant);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.padded {
+  padding-left: 12px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+}

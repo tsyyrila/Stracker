@@ -1,0 +1,39 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.view {
+  flex: 1;
+  min-height: 0;
+}
+
+.withInset {
+  padding-bottom: var(--inset-bottom);
+}
+
+.tabs {
+  flex: none;
+  display: flex;
+  padding: 0 var(--inset-right) var(--inset-bottom) var(--inset-left);
+  border-top: var(--hairline) solid var(--outline-variant);
+  background: var(--bg);
+}
+
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+
+.current {
+  color: var(--accent);
+}

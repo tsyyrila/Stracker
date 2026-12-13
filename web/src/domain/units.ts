@@ -11,8 +11,6 @@ export function stepKg(unit: WeightUnit): number {
   return unit === 'KG' ? KG_STEP : LB_STEP;
 }
 
-export const stepOf = stepKg;
-
 export function unitLabel(unit: WeightUnit): string {
   return unit === 'KG' ? 'kg' : 'lb';
 }
