@@ -13,6 +13,7 @@ import { TopAction } from '../common/TopAction';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
+import { BlockPlannedMuscles } from './BlockPlannedMuscles';
 import { BlockWeeks } from './BlockWeeks';
 import { MaxesPanel } from './MaxesPanel';
 import { PlannedMuscles } from './PlannedMuscles';
@@ -95,7 +96,7 @@ export function ProgramDetail({ id }: ProgramDetailProps) {
             ) : (
               <RotationSection detail={detail} />
             )}
-            <PlannedMuscles planned={detail.planned} />
+            {isBlock ? <BlockPlannedMuscles detail={detail} /> : <PlannedMuscles planned={detail.planned} />}
           </>
         )}
       </div>

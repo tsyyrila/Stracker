@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { formatNumber } from '../../domain/units';
 import type { PlannedMuscle } from '../../repo/programs';
 import { EmptyState } from '../common/EmptyState';
@@ -9,17 +10,21 @@ import styles from './PlannedMuscles.module.css';
 
 interface PlannedMusclesProps {
   planned: PlannedMuscle[];
+  title?: string;
+  /** Shown under the title, e.g. a week selector. */
+  selector?: ReactNode;
 }
 
-/** Working sets per muscle over one full pass through the rotation, as bars scaled to the largest. */
-export function PlannedMuscles({ planned }: PlannedMusclesProps) {
+/** Working sets per muscle, as bars scaled to the largest. */
+export function PlannedMuscles({ planned, title = 'Planned sets per muscle, one full cycle', selector }: PlannedMusclesProps) {
   const maxSets = Math.max(0, ...planned.map((p) => p.sets));
 
   return (
     <>
       <div className={styles.label}>
-        <LogLabel text="Planned sets per muscle, one full cycle" />
+        <LogLabel text={title} />
       </div>
+      {selector}
       {planned.length === 0 && <EmptyState text="No planned working sets." />}
       {planned.map((m) => (
         <LogRow key={m.name}>

@@ -6,6 +6,9 @@ import { Icon } from '../common/Icon';
 import { MonoText } from '../common/MonoText';
 import { TextPrompt } from '../common/TextPrompt';
 import { attempt } from '../common/toast';
+import { LogRow } from '../common/LogRow';
+import { Sheet } from '../common/Sheet';
+import { AdjustPercentSheet } from './AdjustPercentSheet';
 import { DayRow } from './DayRow';
 import { RowIconButton } from './RowIconButton';
 import { SortableList } from './SortableList';
@@ -31,12 +34,19 @@ function orderWithinWeek(slots: ProgramSlotDetail[], week: number, weekIds: numb
 export function WeekSection({ programId, week, slots, nextPosition, open, onToggle }: WeekSectionProps) {
   const [renaming, setRenaming] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
   const days = slots.filter((s) => s.week === week.week);
   const containsNext = days.some((s) => s.position === nextPosition);
 
   async function addDay() {
     if (!open) onToggle();
     await attempt(() => api.programs.addDay(programId, week.week));
+  }
+
+  async function copy() {
+    setMenuOpen(false);
+    await attempt(() => api.programs.copyWeek(programId, week.week));
   }
 
   return (
@@ -54,6 +64,9 @@ export function WeekSection({ programId, week, slots, nextPosition, open, onTogg
         <RowIconButton label={`Add day to ${week.title}`} onClick={() => void addDay()}>
           <Icon name="plus" size={20} />
         </RowIconButton>
+        <RowIconButton label={`More for ${week.title}`} onClick={() => setMenuOpen(true)}>
+          <Icon name="more" size={20} />
+        </RowIconButton>
         <RowIconButton label={`Remove ${week.title}`} onClick={() => setRemoving(true)}>
           <Icon name="trash" size={18} />
         </RowIconButton>
@@ -69,6 +82,18 @@ export function WeekSection({ programId, week, slots, nextPosition, open, onTogg
           )}
         />
       )}
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={week.title}>
+        <LogRow onClick={() => void copy()}>Copy week</LogRow>
+        <LogRow
+          onClick={() => {
+            setMenuOpen(false);
+            setAdjusting(true);
+          }}
+        >
+          Adjust %…
+        </LogRow>
+      </Sheet>
+      <AdjustPercentSheet open={adjusting} onClose={() => setAdjusting(false)} programId={programId} week={week} />
       <TextPrompt
         open={renaming}
         title="Week title"

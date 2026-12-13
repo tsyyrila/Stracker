@@ -207,6 +207,12 @@ function maxDetails(db: Db, id: number): ProgramMaxDetail[] {
     .map((r) => ({ exerciseId: r.id, exerciseName: r.name, maxKg: r.max_kg }));
 }
 
+/** Planned working sets per muscle for one week of a block. */
+export function getPlannedSetsForWeek(programId: number, week: number): PlannedMuscle[] {
+  const db = getDb();
+  return plannedPerMuscle(db, slotsOf(db, programId).filter((s) => s.week === week));
+}
+
 export function getProgramDetail(id: number): ProgramDetail | null {
   const db = getDb();
   const row = db.get<ProgramDbRow>('SELECT * FROM program WHERE id = ?', [id]);
@@ -541,6 +547,97 @@ export function removeWeek(programId: number, week: number): void {
   });
 }
 
+// Bulk editing
+
+/**
+ * Inserts a deep copy of a week directly after it and renumbers the later weeks. Templates the program owns are
+ * copied; shared ones are referenced. A titled week's copy is titled "<title> (copy)". Returns the new week number.
+ */
+export function copyWeek(programId: number, week: number): number {
+  const db = getDb();
+  return db.tx(() => {
+    validWeek(week);
+    if (programRow(db, programId).kind !== 'BLOCK') throw new Error('Only a block has weeks');
+    const copyNumber = week + 1;
+    const source = slotsOf(db, programId).filter((s) => s.week === week);
+    const title = db.get<{ name: string }>('SELECT name FROM program_week WHERE program_id = ? AND week = ?', [programId, week])?.name;
+    if (source.length === 0 && title === undefined) throw new Error(`Week ${week} not found`);
+
+    const later = db.all<{ week: number }>('SELECT week FROM program_week WHERE program_id = ? AND week > ? ORDER BY week DESC', [
+      programId,
+      week,
+    ]);
+    for (const w of later) db.run('UPDATE program_week SET week = ? WHERE program_id = ? AND week = ?', [w.week + 1, programId, w.week]);
+    db.run('UPDATE program_slot SET week = week + 1 WHERE program_id = ? AND week > ?', [programId, week]);
+    db.run('INSERT INTO program_week (program_id, week, name) VALUES (?, ?, ?)', [programId, copyNumber, title ? `${title} (copy)` : '']);
+
+    for (const slot of source) {
+      const template = db.get<{ program_id: number | null; name: string }>(
+        'SELECT program_id, name FROM workout_template WHERE id = ?',
+        [slot.template_id],
+      );
+      const templateId =
+        template?.program_id === programId
+          ? cloneTemplate(db, slot.template_id, programId, freeOwnedName(db, programId, template.name))
+          : slot.template_id;
+      db.run('INSERT INTO program_slot (program_id, position, template_id, week, label) VALUES (?, ?, ?, ?, ?)', [
+        programId,
+        slotsOf(db, programId).length,
+        templateId,
+        copyNumber,
+        slot.label,
+      ]);
+    }
+    const slots = slotsOf(db, programId);
+    const byWeek = slots.map((s, i) => ({ s, i })).sort((a, b) => (a.s.week ?? 0) - (b.s.week ?? 0) || a.i - b.i);
+    rewrite(db, programId, slots, byWeek.map((x) => x.s));
+    return copyNumber;
+  });
+}
+
+/** The lifts with percentage sets in a week's owned templates: what "adjust %" can act on. */
+export function listWeekPercentLifts(programId: number, week: number): { exerciseId: number; name: string }[] {
+  return getDb()
+    .all<{ id: number; name: string }>(
+      'SELECT DISTINCT e.id, e.name FROM program_slot s JOIN workout_template t ON t.id = s.template_id AND t.program_id = s.program_id ' +
+        'JOIN template_exercise te ON te.template_id = t.id JOIN template_set ts ON ts.template_exercise_id = te.id ' +
+        'JOIN exercise e ON e.id = te.exercise_id WHERE s.program_id = ? AND s.week = ? AND ts.percent_of_1rm IS NOT NULL ' +
+        'ORDER BY e.name COLLATE NOCASE',
+      [programId, week],
+    )
+    .map((r) => ({ exerciseId: r.id, name: r.name }));
+}
+
+const MIN_PERCENT = 0.1;
+const MAX_PERCENT = 1000;
+
+/**
+ * Adds `delta` percentage points to every percentage set of an exercise in a week's owned templates, kept within
+ * [0.1, 1000]. Sets without a percentage are untouched. Returns how many sets changed.
+ */
+export function adjustWeekPercent(programId: number, week: number, exerciseId: number, delta: number): number {
+  if (!Number.isFinite(delta)) throw new Error('The adjustment must be a number');
+  const db = getDb();
+  return db.tx(() => {
+    const sets = db.all<{ id: number; percent: number }>(
+      'SELECT ts.id, ts.percent_of_1rm AS percent FROM template_set ts ' +
+        'JOIN template_exercise te ON te.id = ts.template_exercise_id ' +
+        'JOIN workout_template t ON t.id = te.template_id AND t.program_id = ?1 ' +
+        'WHERE te.exercise_id = ?2 AND ts.percent_of_1rm IS NOT NULL ' +
+        'AND te.template_id IN (SELECT template_id FROM program_slot WHERE program_id = ?1 AND week = ?3)',
+      [programId, exerciseId, week],
+    );
+    let changed = 0;
+    for (const set of sets) {
+      const next = Math.min(MAX_PERCENT, Math.max(MIN_PERCENT, Math.round((set.percent + delta) * 100) / 100));
+      if (next === set.percent) continue;
+      db.run('UPDATE template_set SET percent_of_1rm = ? WHERE id = ?', [next, set.id]);
+      changed++;
+    }
+    return changed;
+  });
+}
+
 // Copying
 
 function freeProgramCopyName(db: Db, sourceName: string): string {
@@ -551,12 +648,13 @@ function freeProgramCopyName(db: Db, sourceName: string): string {
   return candidate();
 }
 
-// Copies a template with its exercises (notes, rest) and sets (every prescription column) under the same name.
-function cloneTemplate(db: Db, sourceId: number, ownerId: number): number {
-  const newId = db.run('INSERT INTO workout_template (name, archived, program_id) SELECT name, 0, ? FROM workout_template WHERE id = ?', [
-    ownerId,
-    sourceId,
-  ]).lastInsertRowid;
+// Copies a template with its exercises (notes, rest) and sets (every prescription column), under the same name
+// unless `name` is given.
+function cloneTemplate(db: Db, sourceId: number, ownerId: number, name?: string): number {
+  const newId = db.run(
+    'INSERT INTO workout_template (name, archived, program_id) SELECT COALESCE(?, name), 0, ? FROM workout_template WHERE id = ?',
+    [name ?? null, ownerId, sourceId],
+  ).lastInsertRowid;
   const exercises = db.all<{ id: number }>('SELECT id FROM template_exercise WHERE template_id = ? ORDER BY position', [sourceId]);
   for (const te of exercises) {
     const teId = db.run(

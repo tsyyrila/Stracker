@@ -3,7 +3,7 @@ import { openMemoryDb } from '../../src/db/connection';
 import type { TrackedDb } from '../../src/db/sqlite';
 import { listExercises, setOneRm } from '../../src/repo/library';
 import {
-  addDay, addSlot, addWeek, advance, createProgram, deleteProgram, duplicateProgram, getProgram, getProgramDetail,
+  addDay, addSlot, addWeek, adjustWeekPercent, advance, copyWeek, getPlannedSetsForWeek, listWeekPercentLifts, createProgram, deleteProgram, duplicateProgram, getProgram, getProgramDetail,
   listPrograms, nextTemplateId, removeSlot, removeWeek, reorderSlots, setActive, setNextPosition, setProgramMax,
   setProgramNotes, setTrainingMaxPercent, setWeekName,
 } from '../../src/repo/programs';
@@ -400,5 +400,106 @@ describe('duplicating a program', () => {
     expect(copy.slots.map((s) => [s.templateId, s.owned])).toEqual([[shared, false]]);
     expect(duplicateProgram(programId)).toBeGreaterThan(0);
     expect(listPrograms().map((p) => p.name)).toEqual(['R', 'R (copy)', 'R2']);
+  });
+});
+
+describe('copyWeek', () => {
+  it('inserts a deep copy after the week and renumbers later weeks', () => {
+    const { programId, templates } = block();
+    setWeekName(programId, 1, 'Volume');
+    setWeekName(programId, 2, 'Peak');
+    db.run(
+      'UPDATE template_set SET reps_max = 6, amrap = 1, rpe_target = 8.5, optional = 1, step_offset = -1 WHERE template_exercise_id IN (SELECT id FROM template_exercise WHERE template_id = ?)',
+      [templates[0]],
+    );
+    setExerciseNotes(db.get<{ id: number }>('SELECT id FROM template_exercise WHERE template_id = ?', [templates[0]])!.id, 'Back off');
+    expect(copyWeek(programId, 1)).toBe(2);
+
+    const detail = getProgramDetail(programId)!;
+    expect(detail.weeks.map((w) => w.title)).toEqual(['Volume', 'Volume (copy)', 'Peak']);
+    expect(detail.slots.map((s) => [s.week, s.dayName])).toEqual([[1, 'Day 1'], [1, 'Day 2'], [2, 'Day 1'], [2, 'Day 2'], [3, 'Day 1']]);
+    const copy = detail.slots[2];
+    expect(copy.owned).toBe(true);
+    expect(copy.templateId).not.toBe(templates[0]);
+    const original = getTemplateDetail(templates[0])!.exercises[0];
+    const copied = getTemplateDetail(copy.templateId)!.exercises[0];
+    expect(copied.templateExercise.notes).toBe('Back off');
+    expect(copied.sets.map((x) => ({ ...x, id: 0, templateExerciseId: 0 }))).toEqual(
+      original.sets.map((x) => ({ ...x, id: 0, templateExerciseId: 0 })),
+    );
+    expect(copied.sets[0]).toMatchObject({ repsMax: 6, amrap: true, rpeTarget: 8.5, optional: true, stepOffset: -1 });
+  });
+
+  it('leaves an untitled week untitled and keeps the marker on its slot', () => {
+    const { programId, templates } = block();
+    setNextPosition(programId, 2);
+    copyWeek(programId, 1);
+    expect(getProgramDetail(programId)!.weeks.map((w) => w.name)).toEqual(['', '', '']);
+    expect(marker(programId)).toBe(4);
+    expect(getProgramDetail(programId)!.slots[4].templateId).toBe(templates[2]);
+  });
+
+  it('references shared templates and rejects rotations and unknown weeks', () => {
+    const programId = createProgram('B', 'BLOCK');
+    const shared = createTemplate('Shared');
+    addSlot(programId, shared, 1);
+    copyWeek(programId, 1);
+    expect(getProgramDetail(programId)!.slots.map((s) => [s.templateId, s.owned])).toEqual([[shared, false], [shared, false]]);
+    expect(() => copyWeek(programId, 9)).toThrow();
+    expect(() => copyWeek(createProgram('R'), 1)).toThrow();
+  });
+});
+
+describe('adjustWeekPercent', () => {
+  it('shifts only that lift in that week and skips sets without a percentage', () => {
+    const programId = createProgram('B', 'BLOCK');
+    const w1 = ownedDay(programId, 'W1', SQUAT(), [[5, 80], [5, null], [5, 85]]);
+    const w1bench = ownedDay(programId, 'W1b', BENCH(), [[5, 70]]);
+    const w2 = ownedDay(programId, 'W2', SQUAT(), [[5, 80]]);
+    addSlot(programId, w1, 1);
+    addSlot(programId, w1bench, 1);
+    addSlot(programId, w2, 2);
+    const percents = (t: number) => getTemplateDetail(t)!.exercises[0].sets.map((x) => x.percentOf1rm);
+
+    expect(adjustWeekPercent(programId, 1, SQUAT(), 2.5)).toBe(2);
+    expect(percents(w1)).toEqual([82.5, null, 87.5]);
+    expect(percents(w1bench)).toEqual([70]);
+    expect(percents(w2)).toEqual([80]);
+    expect(adjustWeekPercent(programId, 1, SQUAT(), -5)).toBe(2);
+    expect(percents(w1)).toEqual([77.5, null, 82.5]);
+  });
+
+  it('clamps to 0.1 to 1000 and counts only sets that changed', () => {
+    const programId = createProgram('B', 'BLOCK');
+    const t = ownedDay(programId, 'W1', SQUAT(), [[5, 5], [5, 990], [5, 1000]]);
+    addSlot(programId, t, 1);
+    const percents = () => getTemplateDetail(t)!.exercises[0].sets.map((x) => x.percentOf1rm);
+    expect(adjustWeekPercent(programId, 1, SQUAT(), 50)).toBe(2);
+    expect(percents()).toEqual([55, 1000, 1000]);
+    expect(adjustWeekPercent(programId, 1, SQUAT(), -5000)).toBe(3);
+    expect(percents()).toEqual([0.1, 0.1, 0.1]);
+  });
+
+  it('ignores shared templates and lists only lifts with percentages', () => {
+    const programId = createProgram('B', 'BLOCK');
+    const shared = createTemplate('Shared');
+    addSlot(programId, shared, 1);
+    const owned = ownedDay(programId, 'W1', SQUAT(), [[5, 80]]);
+    const curls = ownedDay(programId, 'W1c', CURL(), [[10, null]]);
+    addSlot(programId, owned, 1);
+    addSlot(programId, curls, 1);
+    expect(listWeekPercentLifts(programId, 1).map((l) => l.name)).toEqual(['Squat']);
+    expect(listWeekPercentLifts(programId, 2)).toEqual([]);
+  });
+});
+
+describe('getPlannedSetsForWeek', () => {
+  it('counts only the sets of the chosen week', () => {
+    const { programId } = block();
+    const sets = (week: number) => getPlannedSetsForWeek(programId, week).reduce((sum, m) => sum + m.sets, 0);
+    expect(sets(1)).toBeGreaterThan(sets(2));
+    expect(sets(3)).toBe(0);
+    const all = getProgramDetail(programId)!.planned.reduce((sum, m) => sum + m.sets, 0);
+    expect(sets(1) + sets(2)).toBe(all);
   });
 });
