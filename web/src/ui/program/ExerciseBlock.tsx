@@ -1,4 +1,3 @@
-import { ArrowLeftRight } from 'lucide-react';
 import type { WeightUnit } from '../../db/types';
 import type { TemplateExerciseDetail } from '../../repo/templates';
 import { Icon } from '../common/Icon';
@@ -30,7 +29,7 @@ export function ExerciseBlock({ te, unit, expanded, onToggle, onReplace, onRemov
           <DragGrip />
           <span className={styles.name}>{te.exercise.name}</span>
           <RowIconButton label="Replace exercise" onClick={onReplace}>
-            <ArrowLeftRight size={20} aria-hidden="true" />
+            <Icon name="arrow-left-right" size={20} />
           </RowIconButton>
           <RowIconButton label="Remove exercise" onClick={onRemove}>
             <Icon name="x" size={20} />

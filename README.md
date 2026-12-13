@@ -11,7 +11,7 @@ Stracker has two clients. Both use the same data model and backup format:
 | Folder | Client | Stack |
 |---|---|---|
 | `android/` | Android app | Kotlin, Jetpack Compose, Material 3, Room, Hilt, Vico |
-| `web/` | Installable offline web app (PWA) for iPhone and Android | Svelte 5, Vite, TypeScript, SQLite WASM in a Web Worker |
+| `web/` | Installable offline web app (PWA) for iPhone and Android | React 19, Vite, TypeScript, CSS Modules, SQLite WASM in a Web Worker |
 
 The web app has every feature of the Android app except the rest timer. A backup exported from one client imports
 into the other.
@@ -144,7 +144,8 @@ Run the following from `web/`:
 ```powershell
 npm install
 npm run dev       # dev server on http://localhost:5173
-npm run check     # svelte-check
+npm run typecheck # tsc
+npm run lint      # eslint
 npm test          # vitest
 npm run build     # production build to dist/
 npm run preview   # serve the build

@@ -1,5 +1,5 @@
 import {
-  Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowUp, BookOpen, Calendar, ChartLine, Check, ChevronDown,
+  Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, BookOpen, Calendar, ChartLine, Check, ChevronDown,
   ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, Copy, Download, Dumbbell, Ellipsis, GripVertical,
   History, Info, ListChecks, Minus, Pencil, Play, Plus, Search, Settings, Trash2, Upload, X,
   type LucideIcon,
@@ -7,6 +7,7 @@ import {
 
 const icons = {
   archive: Archive, 'archive-restore': ArchiveRestore, 'arrow-down': ArrowDown, 'arrow-left': ArrowLeft,
+  'arrow-left-right': ArrowLeftRight,
   'arrow-up': ArrowUp, library: BookOpen, calendar: Calendar, 'chart-line': ChartLine, check: Check,
   'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight,
   'chevron-up': ChevronUp, circle: Circle, 'circle-check': CircleCheck, copy: Copy, download: Download,

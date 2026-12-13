@@ -54,11 +54,15 @@ async function handleRequest({ id, module, fn, args }: RpcRequest): Promise<void
     return;
   }
   const reply = await dispatch(db, module, fn, args);
-  post(
-    reply.ok
-      ? { id, ok: true, result: reply.result, tables: reply.tables }
-      : { id, ok: false, error: reply.error ?? 'Unknown error', tables: reply.tables },
-  );
+  const message: RpcReply = reply.ok
+    ? { id, ok: true, result: reply.result, tables: reply.tables }
+    : { id, ok: false, error: reply.error ?? 'Unknown error', tables: reply.tables };
+  try {
+    post(message);
+  } catch (e) {
+    // A result that cannot be cloned (DataCloneError) must still be answered, or the caller waits forever.
+    post({ id, ok: false, error: errorMessage(e), tables: reply.tables });
+  }
 }
 
 // One call at a time, in arrival order, so written-table tracking never mixes two calls.

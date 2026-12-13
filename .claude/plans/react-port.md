@@ -91,7 +91,7 @@ One deliberate exception to "same as before": the Settings screen is ported stra
 | T7 | Stats screens incl. uPlot Chart | senior-developer | sonnet | high | 2 | T2, T3, T4 | `src/ui/stats/*` | uPlot lifecycle, resize, effect deps | done |
 | T8 | History and library screens | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/history/*`, `src/ui/library/*` | port along settled patterns | done |
 | T10 | Settings screens, ported into the new settings layout | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/settings/*`, `test/ui/ColorEditor.test.tsx` | layout fully specified; ColorEditor sync is the one subtle part, covered by a test | done |
-| T9 | Integration, UI tests, docs | developer | sonnet | — | 3 | T5–T8, T10 | anything needed to build; `test/ui/*`; `ARCHITECTURE.md`, `README.md` web sections | fixing seams between parallel tasks | pending |
+| T9 | Integration, UI tests, docs | developer | sonnet | — | 3 | T5–T8, T10 | anything needed to build; `test/ui/*`; `ARCHITECTURE.md`, `README.md` web sections | fixing seams between parallel tasks | done |
 | R | Review of the whole port | code-reviewer | sonnet | — | 3 | T9 | — | lean profile: one review at the end | pending |
 
 After R the architect runs the app in the browser pane and walks every screen before reporting.

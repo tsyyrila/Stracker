@@ -1,19 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
+import styles from './App.module.css';
 import { ready } from './db/client';
 import { AppShell } from './ui/common/AppShell';
 import './ui/common/theme.css';
 
 type DbState = { status: 'loading' } | { status: 'ready' } | { status: 'failed'; error: unknown };
-
-const statusStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minHeight: '100dvh',
-  padding: 24,
-  textAlign: 'center',
-  color: 'var(--on-surface-variant)',
-};
 
 function describe(error: unknown): string {
   const detail = error instanceof Error ? error.message : String(error);
@@ -32,14 +23,14 @@ export function App() {
 
   if (db.status === 'loading') {
     return (
-      <div role="status" style={statusStyle}>
+      <div role="status" className={styles.status}>
         Loading…
       </div>
     );
   }
   if (db.status === 'failed') {
     return (
-      <div role="alert" style={{ ...statusStyle, color: 'var(--error)' }}>
+      <div role="alert" className={`${styles.status} ${styles.error}`}>
         {describe(db.error)}
       </div>
     );

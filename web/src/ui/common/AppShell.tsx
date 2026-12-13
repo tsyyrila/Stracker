@@ -69,6 +69,7 @@ export function AppShell() {
               key={tab.key}
               type="button"
               className={classNames(styles.tab, first === tab.key && styles.current)}
+              aria-label={tab.label}
               aria-current={first === tab.key ? 'page' : undefined}
               onClick={() => first !== tab.key && navigate('/' + tab.key, { replace: true })}
             >
