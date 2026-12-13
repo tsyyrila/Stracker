@@ -44,9 +44,9 @@ export function NextTemplate({ template, programName, blockLabel, position, slot
       {preview && preview.length > 0 && (
         <div className={styles.details} role="group" aria-label="Exercises in this workout">
           {preview.map((ex, i) => (
-            <LogRow key={ex.id} divider={i < preview.length - 1}>
+            <LogRow key={ex.id} divider={i < preview.length - 1} className={styles.row}>
               <span className={styles.name}>{ex.name}</span>
-              <MonoText text={previewSummary(ex, unit)} color="var(--on-surface-variant)" />
+              <MonoText text={previewSummary(ex, unit)} color="var(--on-surface-variant)" className={styles.summary} />
             </LogRow>
           ))}
         </div>

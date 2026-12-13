@@ -6,14 +6,14 @@ Stracker is a personal web app for logging strength training: program design, wo
 ## Scope
 
 - A 1RM per exercise, set by the user
-- Workout templates: reusable workouts holding exercises whose sets each have reps and a percentage of 1RM; weights
-  are filled in when a workout is started, and the started workout is fully editable
-- Programs, in two kinds: a rotation, an ordered list of templates stepped through one workout at a time, and a
-  block, a fixed layout of weeks and days with its own maxes that is complete after its last day
-- A program library of bundled block programs that can be added as ordinary, editable blocks
-- Workout logging, from the next template of the active program, any other template, or freestyle
+- Workouts (the plans, stored as templates): reusable lists of exercises whose sets each have reps and a percentage
+  of 1RM; weights are filled in when a workout is started, and the started workout is fully editable
+- Programs, in two kinds: a train cycle (stored as a rotation), an ordered list of workouts stepped through one at a
+  time, and a block, a fixed layout of weeks and days with its own maxes that is complete after its last day
+- Default programs and default workouts: bundled files that can be added as ordinary, editable programs and workouts
+- Workout logging, from the next workout of the active program, any other workout, or freestyle
 - Workout history, editable
-- Estimated 1RM graph per exercise
+- Estimated 1RM graph per exercise, and the squat, bench press and deadlift estimates as a pie with their total
 - Weekly load per muscle group, and weekly figures per exercise
 - Bodyweight log with a graph and selectable time range and axis scale
 - User-editable exercise library and muscle library, with muscle targeting per exercise
@@ -202,6 +202,9 @@ Settings are key/value rows in a `setting` table, outside the diagram.
 
 ### Rules
 
+- **Names in the UI and in the code differ.** The screens say Train cycle and Workouts; the schema, the repositories
+  and the rules below say rotation and template (`ROTATION`, `workout_template`). A "workout" in the UI is a template
+  row; a started one is a session.
 - **References are by ID, never by name.** Renaming an exercise or muscle costs nothing and history follows.
 - **A session is a copy, not a link.** Its exercises and sets live in `SESSION_EXERCISE` and `SET_ENTRY`, including
   the set's prescription, and point at `EXERCISE`, never at the template or program tables. Editing or deleting a
@@ -290,6 +293,15 @@ Both are computed on read and never stored, so correcting an old set or a muscle
 - The estimate never overwrites the user-set 1RM. The 1RM list shows the estimate beside each value and
   offers to adopt it.
 - The formula sits behind an interface (`E1rmFormula`) so another one can be added as a setting.
+
+### Big three
+
+The e1RM tab shows this until an exercise is picked (`getBigThree` in `repo/stats.ts`, `ui/stats/BigThree.tsx`). It
+looks up Squat, Bench press and Deadlift by name, case-insensitively and archived ones included, and takes each lift's
+best estimated 1RM over all its sessions, or the stored 1RM when it has no estimate yet. A lift with neither is left
+out of the pie but still listed. A pie shows each lift's share of the total, the list under it gives each lift's
+value and percentage and the total, and a row opens that exercise's graph. With no value for any of the three the tab
+shows a hint instead.
 
 ### Weekly load per muscle group
 
@@ -395,7 +407,8 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
   database migration number. The app writes format 4 and reads formats 1 to 4. Format 2 added the rest fields,
   format 3 the exercise type (older files get it from the exercise name) and format 4 block programs and set
   prescriptions; fields a file lacks take their defaults. A newer file is refused.
-- Import replaces all data after a confirmation; it does not merge. The file is validated in full (shapes,
+- Import replaces all data after a confirmation; it does not merge. The default programs and workouts are not part
+  of the data, so an import neither removes nor duplicates them. The file is validated in full (shapes,
   unique names, references, at most one session in progress and one active program) before anything is written, and
   the replacement runs in one transaction.
 
@@ -415,27 +428,41 @@ existing data.
   transaction.
 - A session whose date and sets already exist is skipped, so importing a file twice adds nothing.
 
-### Program library
+### Default programs and workouts
 
-`seed/programs/*.json` holds complete block programs, listed in `repo/programLibrary.ts` (the first is Candito 6
-Week Strength). Adding one creates an ordinary block with its templates, weeks and sets, with exercises matched to
-the library by name, so every set stays editable.
+Both are JSON files bundled at build time (`import.meta.glob`) and never stored in the database until one is added,
+so they do not appear in backups and an import cannot remove them. Adding one creates ordinary, fully editable rows.
+Exercises are matched to the exercise library by name, case-insensitively; an archived match is restored and an
+unknown name creates a new exercise. A name already taken gets a number, as in "Push (2)".
+
+- `seed/programs/*.json`, listed by `repo/programLibrary.ts`: Candito 6 Week Strength and StrongLifts 5×5. A file
+  has a `name`, `kind` and optional `notes`. A `BLOCK` file has `weeks` (each with an optional name and its `days`),
+  optional `maxes` (exercise names) and `trainingMaxPercent`. A `ROTATION` file has `days` at the top level, each with
+  a `label` that names its workout. Either way each day lists `exercises`, whose sets can be written as `count`
+  identical sets with `reps`, `repsMax`, `percent`, `rpe`, `amrap`, `optional` and `stepOffset`. The program owns the
+  workouts it creates, so a second copy never collides on names.
+- `seed/workouts/*.json`, listed by `repo/workoutLibrary.ts`: Full body A, Full body B, Lower body, Pull, Push and
+  Upper body. A file has a `name` and `exercises` written the same way. Adding one creates a shared workout.
+
+On the Programs screen each list is a collapsed section ("Default programs (2)" on the Train cycle tab, "Default
+workouts (6)" on the Workouts tab), collapsed on every visit. Tapping an item opens a sheet with its summary and an
+add button, and adding opens the new program or workout for editing.
 
 ## Screens
 
 | Screen | Purpose |
 |---|---|
-| Workout | A strip of the current week with trained days filled, a tap opens that day's workout; offers the next template of the active program (for a block, "Week 3 · Day 2") with a short list of its exercises and sets, and Skip, a line summarising the last session of that template, a button that opens the list of the other templates, and freestyle; the started workout has every planned set filled in and is fully editable, with an elapsed-time clock in the top bar; a completed block offers the 1RM update and restart |
+| Workout | A strip of the current week with trained days filled, a tap opens that day's workout; offers the next workout of the active program (for a block, "Week 3 · Day 2") with its exercises and sets in a rounded panel, and Skip, a line summarising the last session of that workout, Choose a workout, which lists the others, and freestyle; the started workout has every planned set filled in and is fully editable, with an elapsed-time clock in the top bar; a completed block offers Update 1RMs and Restart |
 | History | Sessions grouped by year, years collapsed until tapped, each row with date, set count and volume; session detail, read-only with minutes, sets and volume tiles, and an edit mode for changing or deleting past sessions |
-| Programs | Rotations and blocks, with the active one marked; add from the library |
-| Programs – rotation | Ordered list of templates with the next one marked; add, remove, reorder; planned sets per muscle for one full cycle |
-| Programs – block | Weeks and days; maxes and training-max percentage; copy a week, raise or lower one lift's percentages for a week; planned sets per muscle for any week; notes |
-| Programs – templates | Template list; template editor with exercises and, per set, reps, rep range, percentage of 1RM with the resulting weight shown, max-reps, RPE target and optional flags, the sets folded to a one-line summary until tapped; isolation exercises take only sets and reps; reorder, duplicate |
-| Stats – e1RM | Pick an exercise (from the compound or the isolation list) and a range; line graph of best e1RM per session over time |
+| Programs | Two tabs. Train cycle lists the programs (train cycles and blocks) with the active one marked, a + that asks for the kind, and a collapsed Default programs section. Workouts lists the saved workouts with a Show archived chip and a collapsed Default workouts section |
+| Programs – train cycle | Ordered list of workouts with the next one marked; add, remove, reorder; notes; planned sets per muscle for one full cycle |
+| Programs – block | Weeks and days; maxes and training-max percentage; copy a week, raise or lower one lift's percentages for a week; planned sets per muscle for any week; notes; Update 1RMs and Restart once complete |
+| Programs – workouts | Workout editor with exercises and, per set, reps, rep range, percentage of 1RM with the resulting weight shown, max-reps, RPE target and optional flags, the sets folded to a one-line summary until tapped; isolation exercises take only sets and reps; reorder, duplicate |
+| Stats – e1RM | Until an exercise is picked, a pie of the squat, bench press and deadlift estimates with their total; pick an exercise (from the compound or the isolation list, or a pie row) and a range for a line graph of best e1RM per session over time |
 | Stats – weekly load | Bars per muscle group for a selected week, with trend over weeks; pressing the week title opens a calendar to jump to any past week; an Exercise mode graphs weekly sets or volume for one exercise and lists the recent weeks with their sets and volume |
 | Stats – bodyweight | Log the weight for today or a picked day; graph with time range and axis scale options; list of entries, tap one to change its weight or day |
 | Library | Exercises, split into compound and isolation, and muscles: create, rename, archive, with archived rows hidden unless Show archived is on; set primary and secondary muscles, notes and the compound or isolation type per exercise |
-| Settings | Unit, highlight color, week start day, backup export and import, CSV import, 1RM per exercise |
+| Settings | Unit, week start day, 1RM per exercise, highlight color, backup export and import, CSV import |
 | Settings – 1RM per exercise | Compound / Isolation switch over a searchable exercise list with the 1RM for each, the current estimate beside it, and a button to adopt the estimate; Adopt all and Clear all act on the rows shown |
 
 Bottom navigation: Workout, History, Programs, Stats. Library and Settings open from the top bar.

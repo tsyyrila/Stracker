@@ -11,7 +11,7 @@ function toHex([r, g, b]: Rgb): string {
   return '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 }
 
-// Same relative luminance as Compose's Color.luminance().
+// Relative luminance of an sRGB color, as WCAG defines it.
 function luminance([r, g, b]: Rgb): number {
   const lin = (v: number) => {
     const c = v / 255;

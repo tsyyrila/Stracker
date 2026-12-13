@@ -18,9 +18,19 @@
   overflow: hidden;
 }
 
+/* A long set list drops under the name instead of running over it. */
+.row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
 .name {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
+}
+
+.summary {
+  margin-left: auto;
+  text-align: right;
 }
 
 .actions {

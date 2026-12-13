@@ -1,6 +1,4 @@
-<img src="docs/logo/logo.svg" alt="Stracker logo: a pixel-art flying squirrel benching three plates" width="128">
-
-# Stracker
+<img src="docs/logo/banner.svg" alt="Stracker banner: a pixel-art flying squirrel benching three plates beside the Stracker wordmark" width="100%">
 
 A personal strength training log covering program design, workout logging, history, estimated 1RM trends, weekly
 load per muscle group and a bodyweight log. It is built for a single user, runs fully offline, and needs no server
@@ -20,15 +18,17 @@ The screenshots are from a phone-sized screen, with fictional demo data.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/screenshots/workout.png" alt="Workout screen with the week strip and the next template in the rotation"></td>
+    <td width="33%"><img src="docs/screenshots/workout.png" alt="Workout screen with the week strip and the next workout in the train cycle, its exercises in a rounded panel"></td>
     <td width="33%"><img src="docs/screenshots/active-workout.png" alt="Active workout with planned sets, warmups, RPE and the previous session's sets"></td>
     <td width="33%"><img src="docs/screenshots/history.png" alt="History list grouped by year"></td>
   </tr>
 </table>
 
 - **Next workout at a glance.** The Workout screen shows the current week with trained days filled in, and the
-  next template in the program rotation with its exercises and sets. Start it, skip it, pick another template or
-  train freestyle. Tap a trained day in the week strip to open that day's workout.
+  next workout of the active program with its exercises and sets in a rounded panel. Start it, skip it, choose
+  another workout or train freestyle. Tap a trained day in the week strip to open that day's workout. When a
+  block program ends, the screen offers Update 1RMs, which adopts the estimates from the block's results, and
+  Restart, with new maxes from the current 1RMs or with the old ones.
 - **Weights filled in for you.** A started workout has every planned set ready, with weights taken from each
   exercise's 1RM and the set's percentage, rounded to 2.5 kg or 5 lb. Under each set, `Last:` shows what you
   lifted in the same set last time. The set's prescription (rep range, max reps, target RPE, optional) and the
@@ -44,43 +44,56 @@ The screenshots are from a phone-sized screen, with fictional demo data.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/screenshots/program.png" alt="Program rotation with the next workout marked and planned sets per muscle"></td>
-    <td width="33%"><img src="docs/screenshots/template.png" alt="Template editor with sets and percentages of 1RM"></td>
+    <td width="33%"><img src="docs/screenshots/program.png" alt="Train cycle with the next workout marked and planned sets per muscle"></td>
+    <td width="33%"><img src="docs/screenshots/template.png" alt="Workout editor with sets and percentages of 1RM"></td>
     <td width="33%"><img src="docs/screenshots/one-rm.png" alt="1RM per exercise with the current estimate and an Adopt button"></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/default-programs.png" alt="Programs screen with the Default programs section expanded"></td>
+    <td width="33%"><img src="docs/screenshots/block-program.png" alt="Candito 6 Week Strength block program with maxes, training max and weeks"></td>
+    <td width="33%"></td>
   </tr>
 </table>
 
-- **Programs are rotations.** A program is an ordered list of workouts stepped through one session at a time,
-  with no tie to weekdays. Reorder, add or remove workouts, tap one to make it next, and see the planned sets per
-  muscle for one full cycle.
-- **Templates with percentage-based sets.** Each set of a compound exercise has its own reps and percentage of
+- **Train cycles.** A train cycle is an ordered list of workouts stepped through one session at a time, with no
+  tie to weekdays. Reorder, add or remove workouts, tap one to make it next, and see the planned sets per muscle
+  for one full cycle. The Programs screen has two tabs, Train cycle and Workouts; a saved workout plan is called a
+  workout.
+- **Workouts with percentage-based sets.** Each set of a compound exercise has its own reps and percentage of
   1RM, so ramping schemes such as 70, 77.5, 80% work, and the resulting weight is shown. Isolation exercises take
-  just sets and reps. Templates can be duplicated to make variants.
-- **Set prescriptions.** A template set can also carry a rep range (4–6), a max-reps flag, a target RPE,
-  an optional flag and a plate-step offset (the percentage's weight, then one plate step up or down). An exercise
-  in a template can carry notes. Starting a workout copies all of it, so editing the template later never changes
-  history.
+  just sets and reps. Workouts can be duplicated to make variants.
+- **Set prescriptions.** A set can also carry a rep range (4–6), a max-reps flag, a target RPE, an optional flag
+  and a plate-step offset (the percentage's weight, then one plate step up or down). An exercise in a workout can
+  carry notes. Starting a workout copies all of it, so editing the workout later never changes history.
 - **Block programs.** A block is laid out in weeks and days, shows "Week 3 · Day 2" on the Workout screen,
-  and is complete after its last day. It owns its day templates, which stay out of the shared template list. Its
+  and is complete after its last day. It owns its day workouts, which stay out of the shared workout list. Its
   weights come from its own maxes, taken from the 1RMs when the block starts and editable at any time, a
   training-max percentage and each set's percentage. Copy a week, raise or lower one lift's percentages for a
   week in one step, and see the planned sets per muscle for any week.
-- **Program library.** Add a complete program from the bundled library; the first one is Candito 6 Week
-  Strength. The result is an ordinary block, so every set stays editable.
-- **1RM per exercise.** Set the 1RM that template percentages use. Each exercise shows the current estimate from
+- **Default programs and workouts.** Two collapsed sections list what ships with the app: the programs Candito 6
+  Week Strength (a block) and StrongLifts 5×5 (a train cycle), and six workouts (Full body A and B, Lower body,
+  Pull, Push, Upper body). Tap one to add an editable copy. They are not stored in your data, so a backup import
+  cannot remove them.
+- **1RM per exercise.** Set the 1RM that workout percentages use. Each exercise shows the current estimate from
   your training beside it, ready to adopt one at a time or all at once.
 
 ### Track progress
 
 <table>
   <tr>
+    <td width="33%"><img src="docs/screenshots/big-three.png" alt="Pie of the squat, bench press and deadlift estimated 1RMs with their total"></td>
     <td width="33%"><img src="docs/screenshots/e1rm.png" alt="Estimated 1RM graph for the squat over a year"></td>
     <td width="33%"><img src="docs/screenshots/weekly-load.png" alt="Weekly load as weighted sets and volume per muscle group"></td>
+  </tr>
+  <tr>
     <td width="33%"><img src="docs/screenshots/bodyweight.png" alt="Bodyweight log with a 7-day moving average"></td>
+    <td width="33%"></td>
+    <td width="33%"></td>
   </tr>
 </table>
 
-- **Estimated 1RM.** A graph of the best estimated 1RM per session for any exercise (Epley formula), with the
+- **Estimated 1RM.** Until an exercise is picked, the e1RM tab shows squat, bench press and deadlift as a pie
+  with their total. Pick an exercise for a graph of its best estimated 1RM per session (Epley formula), with the
   sessions behind it listed below. Warmups and sets above 12 reps are left out.
 - **Weekly load.** Weighted sets and volume per muscle group for any week: a set counts fully for its primary
   muscles and half for secondary ones. Step through weeks or jump to one from a calendar. Exercise mode graphs
@@ -112,7 +125,8 @@ The screenshots are from a phone-sized screen, with fictional demo data.
 ```
 web/                    The web app (src/, test/)
 seed/library.json       Starter muscles and exercises
-seed/programs/          Program library files
+seed/programs/          Default program files
+seed/workouts/          Default workout files
 .github/workflows/      GitHub Pages deployment
 docs/logo/              Logo
 docs/mocks.html         Mock screens
