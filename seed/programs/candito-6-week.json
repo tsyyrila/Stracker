@@ -1,0 +1,244 @@
+{
+  "name": "Candito 6 Week Strength",
+  "kind": "BLOCK",
+  "trainingMaxPercent": 100,
+  "notes": "Jonnie Candito's 6 Week Strength Program, transcribed from the LiftVault.com spreadsheet. MR = max reps; MR10 = max reps but no more than 10. If you ever fail a required rep, reduce that max by 2.5%. Week 6 has no fixed workouts; choose one: (1) skip it and use the projected max from week 5's 1-4 rep set, then start the next cycle; (2) use the projected max but deload first by repeating week 1 without its last upper workout; (3) test your 1RM this week, then deload or start a new cycle. Projected max = the week 5 weight x 1.03 for 2 reps, x 1.06 for 3 reps, x 1.09 for 4 reps.",
+  "maxes": ["Squat", "Bench press", "Deadlift"],
+  "weeks": [
+    {
+      "name": "Week 1 – Muscular conditioning (moderate difficulty)",
+      "days": [
+        {
+          "label": "Day 1",
+          "exercises": [
+            { "exercise": "Squat", "sets": [{ "count": 4, "reps": 6, "percent": 80 }] },
+            { "exercise": "Deadlift", "notes": "Optional: up to 2 lower-body accessories of your choice.",
+              "sets": [{ "count": 2, "reps": 6, "percent": 80 }] }
+          ]
+        },
+        {
+          "label": "Day 2",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [
+              { "count": 1, "reps": 10, "percent": 50 }, { "count": 1, "reps": 10, "percent": 67.5 },
+              { "count": 1, "reps": 8, "percent": 75 }, { "count": 1, "reps": 6, "percent": 77.5 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 2, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] },
+            { "exercise": "Weighted pull-up", "notes": "Optional: up to 2 accessories of your choice, 4 x 8-12.",
+              "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] }
+          ]
+        },
+        {
+          "label": "Day 3",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [
+              { "count": 1, "reps": 10, "percent": 50 }, { "count": 1, "reps": 10, "percent": 67.5 },
+              { "count": 1, "reps": 8, "percent": 75 }, { "count": 1, "reps": 6, "percent": 77.5 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 2, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] },
+            { "exercise": "Weighted pull-up", "notes": "Optional: up to 2 accessories of your choice, 4 x 8-12.",
+              "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] }
+          ]
+        },
+        {
+          "label": "Day 4",
+          "exercises": [
+            { "exercise": "Squat", "sets": [{ "count": 4, "reps": 8, "percent": 70 }] },
+            { "exercise": "Deadlift", "notes": "Optional: up to 2 lower-body accessories of your choice.",
+              "sets": [{ "count": 2, "reps": 8, "percent": 70 }] }
+          ]
+        },
+        {
+          "label": "Day 5",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [{ "count": 1, "reps": 1, "amrap": true, "percent": 80 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 2, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] },
+            { "exercise": "Weighted pull-up", "notes": "Optional: up to 2 accessories of your choice, 4 x 8-12.",
+              "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Week 2 – Muscular conditioning and hypertrophy (higher difficulty)",
+      "days": [
+        {
+          "label": "Day 1",
+          "exercises": [
+            { "exercise": "Squat", "notes": "MR10: as many reps as possible, at most 10. If you get fewer than 8, reduce your squat max by 2.5% from now on, but still do the extra volume sets.",
+              "sets": [{ "count": 1, "reps": 8, "repsMax": 10, "amrap": true, "percent": 80 }] },
+            { "exercise": "Squat", "rest": 60, "notes": "Extra volume: one plate step heavier than the MR10 set, 60 s rest between sets.",
+              "sets": [{ "count": 5, "reps": 3, "percent": 80, "stepOffset": 1 }] },
+            { "exercise": "Romanian deadlift", "notes": "Deadlift variation: stiff-legged, snatch-grip, deficit or paused deadlift. Optional: up to 2 lower-body accessories of your choice.",
+              "sets": [{ "count": 3, "reps": 8 }] }
+          ]
+        },
+        {
+          "label": "Day 2",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [
+              { "count": 1, "reps": 10, "percent": 72.5 }, { "count": 1, "reps": 8, "percent": 77.5 },
+              { "count": 1, "reps": 6, "repsMax": 8, "percent": 80, "stepOffset": 1 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 1, "reps": 10 }, { "count": 2, "reps": 8 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] },
+            { "exercise": "Weighted pull-up", "notes": "Optional: up to 2 accessories of your choice, 4 x 8-12.",
+              "sets": [{ "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] }
+          ]
+        },
+        {
+          "label": "Day 3",
+          "exercises": [
+            { "exercise": "Squat", "notes": "MR10: as many reps as possible, at most 10.",
+              "sets": [{ "count": 1, "reps": 8, "repsMax": 10, "amrap": true, "percent": 80, "stepOffset": 1 }] },
+            { "exercise": "Squat", "rest": 60, "notes": "Back-off sets, two plate steps lighter than the MR10 set, 60 s rest. 10 reps on MR10: all 10 sets. 8-9 reps: 8 sets. 7 reps: 5 sets. Fewer than 7: skip these sets and reduce your squat max by at least 2.5%.",
+              "sets": [{ "count": 5, "reps": 3, "percent": 80, "stepOffset": -1 }, { "count": 5, "reps": 3, "percent": 80, "stepOffset": -1, "optional": true }] },
+            { "exercise": "Romanian deadlift", "notes": "Deadlift variation: stiff-legged, snatch-grip, deficit or paused deadlift. Optional: up to 2 lower-body accessories of your choice.",
+              "sets": [{ "count": 3, "reps": 8 }] }
+          ]
+        },
+        {
+          "label": "Day 4",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [
+              { "count": 1, "reps": 10, "percent": 72.5 }, { "count": 1, "reps": 8, "percent": 77.5 },
+              { "count": 1, "reps": 6, "repsMax": 8, "percent": 80, "stepOffset": 1 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 1, "reps": 10 }, { "count": 2, "reps": 8 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] },
+            { "exercise": "Weighted pull-up", "notes": "Optional: up to 2 accessories of your choice, 4 x 8-12.",
+              "sets": [{ "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] }
+          ]
+        },
+        {
+          "label": "Day 5",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [{ "count": 1, "reps": 1, "amrap": true, "percent": 80, "stepOffset": -1 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 1, "reps": 10 }, { "count": 2, "reps": 8 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] },
+            { "exercise": "Weighted pull-up", "notes": "Optional: up to 2 accessories of your choice, 4 x 8-12.",
+              "sets": [{ "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Week 3 – Linear max OT phase",
+      "days": [
+        {
+          "label": "Day 1",
+          "exercises": [
+            { "exercise": "Squat", "sets": [{ "count": 3, "reps": 4, "repsMax": 6, "percent": 85, "stepOffset": 1 }] },
+            { "exercise": "Deadlift", "notes": "No accessories this week.", "sets": [{ "count": 2, "reps": 3, "repsMax": 6, "percent": 87.5 }] }
+          ]
+        },
+        {
+          "label": "Day 2",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [{ "count": 3, "reps": 4, "repsMax": 6, "percent": 85 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 3, "reps": 6 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 3, "reps": 6 }] },
+            { "exercise": "Weighted pull-up", "notes": "No optional exercises this week.", "sets": [{ "count": 3, "reps": 6 }] }
+          ]
+        },
+        {
+          "label": "Day 3",
+          "exercises": [
+            { "exercise": "Squat", "sets": [{ "count": 1, "reps": 4, "repsMax": 6, "percent": 85, "stepOffset": 2 }] },
+            { "exercise": "Romanian deadlift", "notes": "Deadlift variation: stiff-legged, snatch-grip, deficit or paused deadlift. No accessories this week.",
+              "sets": [{ "count": 1, "reps": 8 }] }
+          ]
+        },
+        {
+          "label": "Day 4",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [{ "count": 3, "reps": 4, "repsMax": 6, "percent": 85, "stepOffset": 1 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 3, "reps": 6 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 3, "reps": 6 }] },
+            { "exercise": "Weighted pull-up", "notes": "No optional exercises this week.", "sets": [{ "count": 3, "reps": 6 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Week 4 – Heavy weight acclimation",
+      "days": [
+        {
+          "label": "Day 1",
+          "exercises": [
+            { "exercise": "Squat", "sets": [
+              { "count": 1, "reps": 3, "percent": 90, "stepOffset": -1 }, { "count": 1, "reps": 3, "percent": 90 },
+              { "count": 1, "reps": 3, "percent": 90, "stepOffset": 1 }] },
+            { "exercise": "Romanian deadlift", "notes": "Deadlift variation: stiff-legged, snatch-grip, deficit or paused deadlift. Optional: up to 2 lower-body accessories of your choice.",
+              "sets": [{ "count": 2, "reps": 6 }] }
+          ]
+        },
+        {
+          "label": "Day 2",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [
+              { "count": 1, "reps": 3, "percent": 87.5, "stepOffset": -1 }, { "count": 1, "reps": 3, "percent": 90, "stepOffset": -1 },
+              { "count": 1, "reps": 3, "percent": 90 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 2, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] },
+            { "exercise": "Weighted pull-up", "notes": "Optional: up to 2 accessories of your choice, 4 x 8-12.",
+              "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] }
+          ]
+        },
+        {
+          "label": "Day 3",
+          "exercises": [
+            { "exercise": "Squat", "sets": [
+              { "count": 1, "reps": 3, "percent": 90, "stepOffset": 1 }, { "count": 1, "reps": 1, "repsMax": 2, "percent": 95 }] },
+            { "exercise": "Deadlift", "notes": "Optional: up to 2 lower-body accessories of your choice.", "sets": [
+              { "count": 1, "reps": 3, "percent": 90, "stepOffset": 1 }, { "count": 1, "reps": 1, "repsMax": 2, "percent": 95 }] }
+          ]
+        },
+        {
+          "label": "Day 4",
+          "exercises": [
+            { "exercise": "Bench press", "sets": [
+              { "count": 1, "reps": 3, "percent": 87.5 }, { "count": 1, "reps": 2, "repsMax": 4, "percent": 90 },
+              { "count": 1, "reps": 1, "repsMax": 2, "percent": 95 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 2, "reps": 10 }, { "count": 1, "reps": 8 }, { "count": 1, "reps": 6 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] },
+            { "exercise": "Weighted pull-up", "notes": "Optional: up to 2 accessories of your choice, 4 x 8-12.",
+              "sets": [{ "count": 2, "reps": 12 }, { "count": 1, "reps": 10 }, { "count": 1, "reps": 8 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Week 5 – High intensity strength",
+      "days": [
+        {
+          "label": "Day 1",
+          "exercises": [
+            { "exercise": "Squat", "notes": "Use the reps to project your new max (see program notes).",
+              "sets": [{ "count": 1, "reps": 1, "repsMax": 4, "percent": 97.5 }] },
+            { "exercise": "Deadlift", "notes": "Optional: up to 2 lower-body accessories of your choice.", "sets": [
+              { "count": 1, "reps": 4, "percent": 67.5 }, { "count": 1, "reps": 4, "percent": 70 },
+              { "count": 1, "reps": 2, "percent": 72.5 }] }
+          ]
+        },
+        {
+          "label": "Day 2",
+          "exercises": [
+            { "exercise": "Bench press", "notes": "Use the reps to project your new max (see program notes).",
+              "sets": [{ "count": 1, "reps": 1, "repsMax": 4, "percent": 97.5 }] },
+            { "exercise": "Barbell row", "sets": [{ "count": 1, "reps": 8 }, { "count": 2, "reps": 6 }] },
+            { "exercise": "Overhead press", "sets": [{ "count": 1, "reps": 8 }, { "count": 2, "reps": 6 }] },
+            { "exercise": "Weighted pull-up", "notes": "Optional: up to 2 accessories of your choice, 3 x 8-12.",
+              "sets": [{ "count": 1, "reps": 8 }, { "count": 2, "reps": 6 }] }
+          ]
+        },
+        {
+          "label": "Day 3",
+          "exercises": [
+            { "exercise": "Deadlift", "notes": "Use the reps to project your new max (see program notes). Optional: up to 2 lower-body accessories of your choice.",
+              "sets": [{ "count": 1, "reps": 1, "repsMax": 4, "percent": 97.5 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

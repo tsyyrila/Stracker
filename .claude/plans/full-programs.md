@@ -1,7 +1,7 @@
 # Plan: Full programs (block programs and a built-in program library)
 
-**Status:** draft. Implementation waits for the React port (`react-port.md`) to finish T9 and R: every file this
-plan writes is inside the port's write sets (T2, T3, T5, T6). All UI work is `.tsx` on the port's patterns.
+**Status:** planned, executed by the React port session after the port's review fixes land (see "Execution" at
+the end) · **Profile:** lean. All UI work is `.tsx` on the port's patterns.
 
 ## Objective
 
@@ -186,3 +186,118 @@ design against the code, not `react-port.md`.
 3. ~~Start-time maxes~~: decided, snapshot at start, every max editable at any point.
 
 None left open.
+
+## Additions from the Candito spreadsheet (decided 2026-12-13)
+
+The user supplied the author's spreadsheet; `seed/programs/candito-6-week.json` is transcribed from it and every
+weight was recomputed against the spreadsheet's own values (225/225/320 lb example). Two things it needs that the
+design above did not have:
+
+- **Plate-step offsets.** Many sets are "X% rounded, then one plate step up/down" (+5 lb or +2.5 kg). New column
+  `template_set.step_offset INTEGER NOT NULL DEFAULT 0`; JSON field `stepOffset`. Weight for a block slot becomes
+  `roundToStep(max × tm% / 100 × set% / 100, unit) + step_offset × stepKg(unit)`. A set with a percentage and an
+  offset shows as "80% +1" in summaries. P1 adds the column (and to backup v4), P2 edits and displays it, P3
+  applies it in weight resolution. The spreadsheet's week 4 day 2 bench applies "−5" in both units (−2 steps in
+  kg); the JSON uses −1 step, matching its lb numbers.
+- **Exercise notes.** The MR10, back-off and extra-volume rules are instructions, not sets. New columns
+  `template_exercise.notes TEXT NOT NULL DEFAULT ''` and `session_exercise.notes TEXT NOT NULL DEFAULT ''` (copied
+  at start, like the prescription); JSON field `notes` on an exercise. Shown under the exercise name in the
+  template editor (editable) and in the workout (read-only). P1 adds the columns and backup fields, P2 shows and
+  edits them.
+- JSON set fields are therefore `count`, `reps`, `repsMax`, `amrap`, `rpe`, `optional`, `percent`, `stepOffset`;
+  exercise fields `exercise`, `rest`, `notes`, `sets`. "MR" with no stated minimum is `reps: 1, amrap: true`.
+- Exercise names in the file use the app's seed names (`Bench press`, `Overhead press` for the sheet's Military
+  Press, `Romanian deadlift` for its "Deadlift variation"); `Weighted pull-up` is created on import. The sheet's
+  "Optional exercise 1/2" rows have no named lift, so they are notes on the day's last exercise. Week 6 (choose:
+  skip, deload or test) is in the program notes, with the projected-max multipliers.
+
+## Execution
+
+Run by the architect of the React port session on branch `react-port`, one wave at a time. The phases above are the
+spec; each task block below names its phase and adds only what a worker needs on top of it. `npm run check` in the
+Objective is now `npm run typecheck` and `npm run lint`.
+
+### Shared rules (append to every task prompt)
+
+- Read this whole file once (it is the spec), then do only your task. Read the "Shared rules" of
+  `.claude/plans/react-port.md` and follow them, except the rule that freezes repo APIs: this plan may add repo
+  functions and parameters, and may extend existing ones where a phase needs it (say which in your report).
+- Load the `concise-comments` skill first. Work in `C:\Work\Priv\Stracker\web`. Do not commit, do not switch branches,
+  do not touch `android/`. Never add AI attribution; authorship, if ever needed, is `T. Syyrilä`.
+- Every new repo function the UI calls goes into `api` in `src/db/client.ts` (the `bindModule(...)` lists). Every new
+  table or FK cascade goes into `CASCADES` in `src/db/sqlite.ts`.
+- Keep `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` passing. Add tests for every repo and
+  domain change. Report in 10 lines or fewer.
+
+### Task graph
+
+| ID | Task | Role | Model | Effort | Wave | Depends on | Writes | Why this tier | Status |
+|----|------|------|-------|--------|------|------------|--------|---------------|--------|
+| P1 | Schema, types, backup v4 | senior-developer | sonnet | high | 1 | port done | `src/db/schema.ts`, `migrations.ts`, `types.ts`, `sqlite.ts`, `src/backup/format.ts`, `src/repo/backup.ts`, `test/db/*`, `test/domain/backupFormat.test.ts`, `test/repo/backup.test.ts` | migration on user data; backup compatibility | pending |
+| P2 | Set prescription | developer | sonnet | — | 2 | P1 | `src/domain/numbers.ts`, `src/repo/templates.ts`, `src/repo/sessions.ts`, `src/db/client.ts`, `src/ui/program/*SetRow*`, `src/ui/program/setSummary.ts`, `src/ui/workout/SetRow*`, tests | columns exist; UI along existing rows | pending |
+| P3 | Block programs | senior-developer | sonnet | high | 3 | P2 | `src/repo/programs.ts`, `templates.ts`, `sessions.ts`, `src/db/client.ts`, `src/ui/program/*`, `src/ui/workout/NextTemplate*`, tests | finite marker, ownership, weight resolution; silent if wrong | pending |
+| P4 | Program library + importer | developer | sonnet | — | 4 | P3 | `seed/programs/*.json`, `src/repo/programLibrary.ts`, `src/db/client.ts`, `src/db/dispatch.ts`, `src/db/repos.ts`, `src/ui/program/ProgramsHome*`, `src/ui/program/LibrarySheet*`, tests | importer over P3's repo functions | pending |
+| P5 | Bulk editing + per-week planned sets | developer | sonnet | — | 5 | P3 | `src/repo/programs.ts`, `src/repo/stats.ts` if needed, `src/db/client.ts`, `src/ui/program/ProgramDetail*` and new week components, tests | additive operations on settled model | pending |
+| P6 | End of block | developer | sonnet | — | 6 | P3, P5 | `src/repo/programs.ts`, `src/db/client.ts`, `src/ui/workout/*`, tests | small state machine on settled model | pending |
+| P7 | Docs | junior-developer | haiku | — | 7 | P1–P6 | `ARCHITECTURE.md`, `README.md` web sections | prose from this spec | pending |
+| R2 | Review | code-reviewer | sonnet | — | 7 | P1–P6 | — | lean: once at the end | pending |
+
+Phases run one per wave because P2, P3, P5 and P6 all write `repo/programs.ts`, `repo/sessions.ts` or
+`db/client.ts`. After each wave the architect runs the four checks and commits.
+
+### P1 — Schema, types, backup v4
+
+Spec: "Program kinds", "Program-owned templates", "Set prescription", "Maxes and weight resolution", "Data,
+backup, Android". Migration 2 is appended to `MIGRATIONS` in `src/db/migrations.ts` (append only; `ALTER TABLE …
+ADD COLUMN` with defaults; `CREATE TABLE program_max`; replace `index_workout_template_name` with the scoped unique
+index). Update `schema.ts` so a fresh database and a migrated one end identical (add a test that compares
+`sqlite_master` and `PRAGMA table_info` of both), and change its comment so it no longer claims to mirror Room.
+Types in `src/db/types.ts` for every new column. `CASCADES`: `program` → `program_max`, `workout_template`;
+`exercise` → `program_max`. Backup schema 4 in `src/backup/format.ts`: new fields with decode defaults, a
+`programMaxes` decoder and validator as their own functions, upgrade from 3 is a no-op, validation per the spec;
+`repo/backup.ts` reads and writes the new table and columns. Old v1–v3 files must still import (existing tests).
+
+**Acceptance:** migration test from a v1 database with data keeps all rows; fresh == migrated schema; v3 backup
+imports; v4 round-trips including `programMaxes`; all four commands pass.
+
+### P2 — Set prescription
+
+Spec: "Set prescription", the set-row bullet of "UI". Parsing for rep ranges ("4-6", "4–6"), AMRAP and RPE target
+extends `domain/numbers.ts` with tests. Template editor `program/SetRow` gets the upper bound and the MR / RPE /
+optional toggles, folded into `setSummary.ts` ("4×4–6 @ 80%", "1×MR @ 85%"). Starting a workout copies the four
+columns into `set_entry`; `workout/SetRow` shows the prescription chip and dims optional sets. Rotation templates
+use it too.
+
+### P3 — Block programs
+
+Spec: "Program kinds", "Program-owned templates", "Maxes and weight resolution", the block bullets of "UI".
+Owned templates are hidden from template lists and pickers; duplicate deep-copies them, delete removes them. The
+marker does not wrap for `BLOCK` (complete when `next_position = slot count`); `sessions.finish/skip` already call
+`programs.nextTemplateId()` / `programs.advance()`. Snapshot of maxes on create/start; Maxes panel at the top of
+`ProgramDetail`; weeks as collapsible sections; weight resolution for block slots per the spec formula. Next
+template card shows "Week N · Day M". Creating a block from scratch in the UI (kind choice on create, add week,
+add day) is included.
+
+### P4 — Program library + importer
+
+Spec: "Program library". New repository module `programLibrary` (register it in `db/dispatch.ts`, `db/repos.ts` and
+`api`). Bundled JSON loaded like `seed/library.json`. "Add from library" sheet in Programs home. The importer is
+tested with a small fixture program. **Candito data:** use the numbers the user supplied in
+`seed/programs/candito-6-week.json` if that file exists; otherwise create no Candito file, list the importer as
+ready, and say so in the report. Never invent program numbers.
+
+### P5 — Bulk editing + per-week planned sets
+
+Spec: "UI" bulk-editing and planned-sets bullets. Copy a week (deep copy of its owned templates and slots);
+adjust % for one lift in one week by ±n (all its percentage sets, clamped to (0, 1000]). Planned sets per muscle per
+selectable week for blocks.
+
+### P6 — End of block
+
+Spec: "Program kinds" (complete state), "Maxes" restart bullet, phase 6. Workout screen shows "Program complete"
+with Restart (marker to 0, optional new snapshot) and "Update 1RMs" (from the test week's best sets or the e1RM
+history, user confirms per lift before writing `exercise.one_rm_kg`).
+
+### P7 — Docs
+
+Spec: phase 7. Web-only divergence (schema, backup v4) noted where ARCHITECTURE/README describe shared data.
