@@ -35,6 +35,7 @@ export interface HistoryRow {
 export interface TemplateRef { id: number; name: string }
 
 export interface HomeState {
+  programId: number | null;
   programName: string | null;
   /** 1-based slot of `next` in the rotation, 0 without a program. */
   position: number;
@@ -543,6 +544,7 @@ export function getHome(): HomeState {
     .all<TemplateRef>('SELECT id, name FROM workout_template WHERE archived = 0 AND program_id IS NULL ORDER BY name COLLATE NOCASE')
     .filter((t) => t.id !== next?.id);
   return {
+    programId: program?.id ?? null,
     programName: program?.name ?? null,
     position: program ? index + 1 : 0,
     slotCount: slots.length,

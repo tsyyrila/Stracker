@@ -16,6 +16,8 @@ import { act } from './actions';
 import { ActionSheet } from './ActionSheet';
 import { clockTime, minutesBetween, narrowWeekday, shortDate } from './format';
 import { NextTemplate } from './NextTemplate';
+import { RestartSheet } from './RestartSheet';
+import { UpdateOneRmsSheet } from './UpdateOneRmsSheet';
 import styles from './WorkoutHome.module.css';
 
 /** Workout tab without a session in progress: the week strip, the template offered next, other templates, freestyle. */
@@ -24,6 +26,8 @@ export function WorkoutHome() {
   const week = useLiveQuery(['workout_session', 'workout_template', 'setting'], () => api.sessions.getWeek(), []);
   const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
   const [choosing, setChoosing] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const [updatingOneRms, setUpdatingOneRms] = useState(false);
   const [dayOpen, setDayOpen] = useState(false);
   // Kept after the sheet closes so its title and rows stay while it slides out.
   const [chosenDay, setChosenDay] = useState<WeekDay | null>(null);
@@ -90,6 +94,12 @@ export function WorkoutHome() {
                 <EmptyState
                   text={home.blockComplete ? 'Program complete' : home.programName ? 'The active program has no templates' : 'No active program'}
                 />
+                {home.blockComplete && home.programId !== null && (
+                  <div className={styles.others}>
+                    <QuietButton className={styles.grow} text="Update 1RMs" onClick={() => setUpdatingOneRms(true)} />
+                    <QuietButton className={styles.grow} text="Restart" onClick={() => setRestarting(true)} />
+                  </div>
+                )}
               </>
             )}
             <div className={styles.others}>
@@ -111,6 +121,17 @@ export function WorkoutHome() {
                 act(api.sessions.startFromTemplate(id));
               }}
             />
+            {home.programId !== null && (
+              <>
+                <RestartSheet open={restarting} onClose={() => setRestarting(false)} programId={home.programId} />
+                <UpdateOneRmsSheet
+                  open={updatingOneRms}
+                  onClose={() => setUpdatingOneRms(false)}
+                  programId={home.programId}
+                  unit={unit}
+                />
+              </>
+            )}
           </>
         )}
       </div>
