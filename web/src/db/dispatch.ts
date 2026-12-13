@@ -2,6 +2,7 @@ import * as settings from '../repo/settings';
 import * as library from '../repo/library';
 import * as templates from '../repo/templates';
 import * as programs from '../repo/programs';
+import * as programLibrary from '../repo/programLibrary';
 import * as sessions from '../repo/sessions';
 import * as bodyweight from '../repo/bodyweight';
 import * as stats from '../repo/stats';
@@ -16,6 +17,7 @@ const modules: Record<keyof Repos, object> = {
   library,
   templates,
   programs,
+  programLibrary,
   sessions,
   bodyweight,
   stats,

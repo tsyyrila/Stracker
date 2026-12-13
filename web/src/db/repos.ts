@@ -4,6 +4,7 @@ export type Repos = {
   library: typeof import('../repo/library');
   templates: typeof import('../repo/templates');
   programs: typeof import('../repo/programs');
+  programLibrary: typeof import('../repo/programLibrary');
   sessions: typeof import('../repo/sessions');
   bodyweight: typeof import('../repo/bodyweight');
   stats: typeof import('../repo/stats');

@@ -144,6 +144,7 @@ export const api = {
     'setTrainingMaxPercent',
     'setWeekName',
   ]),
+  programLibrary: bindModule('programLibrary')(['addFromLibrary', 'listLibraryPrograms']),
   sessions: bindModule('sessions')([
     'addExercise',
     'addSet',

@@ -18,6 +18,7 @@ import { TopAction } from '../common/TopAction';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { ActionSheet } from '../workout/ActionSheet';
+import { LibrarySheet } from './LibrarySheet';
 import styles from './ProgramsHome.module.css';
 import { TabRow } from './TabRow';
 
@@ -33,6 +34,7 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
   const [showArchived, setShowArchived] = useState(false);
   const [choosingKind, setChoosingKind] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [browsingLibrary, setBrowsingLibrary] = useState(false);
   const [newKind, setNewKind] = useState<ProgramKind>('ROTATION');
   const programs = useLiveQuery(['program', 'program_slot', 'program_week'], () => api.programs.listPrograms(), []);
   const templates = useLiveQuery(
@@ -66,6 +68,7 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
         title="Programs"
         actions={
           <>
+            {isRotation && <TopAction icon="library" label="Add from library" onClick={() => setBrowsingLibrary(true)} />}
             <TopAction icon="plus" label={isRotation ? 'New program' : 'New template'} onClick={() => (isRotation ? setChoosingKind(true) : setCreating(true))} />
             <MainActions />
           </>
@@ -93,6 +96,7 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
         ]}
         onClose={() => setChoosingKind(false)}
       />
+      <LibrarySheet open={browsingLibrary} onClose={() => setBrowsingLibrary(false)} />
       <TextPrompt
         open={creating}
         title={isRotation ? (newKind === 'BLOCK' ? 'New block program' : 'New program') : 'New template'}
