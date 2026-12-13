@@ -60,7 +60,7 @@ Data          Repositories -> Room DAOs, DataStore, backup import/export
 
 - The UI observes `Flow`s from repositories, so every screen updates when the data changes.
 - Domain code has no Android dependencies and is covered by plain unit tests.
-- One Gradle module (`app`). Packages:
+- One Gradle module (`app`) in the Gradle project under `android/`. Packages:
 
 ```
 app/

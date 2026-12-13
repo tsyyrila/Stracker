@@ -8,7 +8,7 @@ Stracker has two clients. Both use the same data model and backup format:
 
 | Folder | Client | Stack |
 |---|---|---|
-| `app/` | Android app | Kotlin, Jetpack Compose, Material 3, Room, Hilt, Vico |
+| `android/` | Android app | Kotlin, Jetpack Compose, Material 3, Room, Hilt, Vico |
 | `web/` | Installable offline web app (PWA) for iPhone and Android | Svelte 5, Vite, TypeScript, SQLite WASM in a Web Worker |
 
 The web app has every feature of the Android app except the rest timer. A backup exported from one client imports
@@ -20,20 +20,22 @@ backup format and screens.
 ## Repository layout
 
 ```
-app/              Android app (single Gradle module), Room schemas in app/schemas/
-web/              PWA
-seed/library.json Starter muscles and exercises, used by both clients
-docs/mocks.html   Mock screens
-tools/build.ps1   Gradle wrapper script with trimmed output
-.claude/plans/    Implementation plans
+android/                Android app: Gradle project with one module (app/)
+  app/schemas/          Room schemas
+  tools/build.ps1       Gradle wrapper script with trimmed output
+web/                    PWA
+seed/library.json       Starter muscles and exercises, used by both clients
+docs/mocks.html         Mock screens
+ARCHITECTURE.md         Specification for both clients
+.claude/plans/          Implementation plans
 ```
 
 ## Android app
 
 You need Android Studio (its bundled JBR is used as the JDK) and Android SDK 37. Android Studio writes the SDK path
-to `local.properties`.
+to `android/local.properties`.
 
-Run the following from the repository root:
+Open `android/` in Android Studio, or run the following from `android/`:
 
 ```powershell
 tools\build.ps1                               # compile check (:app:compileDebugKotlin)

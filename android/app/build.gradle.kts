@@ -27,7 +27,7 @@ android {
     // The starter library stays in /seed as the single copy and ships as an asset.
     sourceSets {
         getByName("main") {
-            assets.srcDir("../seed")
+            assets.srcDir("../../seed")
         }
     }
 

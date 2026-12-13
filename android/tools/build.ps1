@@ -1,5 +1,5 @@
 # Runs a Gradle task from the command line and prints only what matters.
-# Usage: tools\build.ps1 [gradle args]   (default: :app:compileDebugKotlin)
+# Usage: android\tools\build.ps1 [gradle args]   (default: :app:compileDebugKotlin)
 # The short TEMP path works around a JDK loopback failure when TEMP is long.
 $tmp = Join-Path $env:USERPROFILE '.gradle\tmp'
 New-Item -ItemType Directory -Force $tmp | Out-Null
