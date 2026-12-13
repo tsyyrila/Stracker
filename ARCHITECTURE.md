@@ -402,6 +402,18 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
 - Import replaces all data after a confirmation; it does not merge. The file is validated in full before
   anything is written, and the replacement runs in one transaction.
 
+### Web app divergence
+
+The web app (`web/`, React with SQLite in the browser) is not on the Android schema. On top of shared schema 3 it
+has its own migration 2 (`web/src/db/schema.ts`, `SCHEMA_V2`): block programs (`program.kind`,
+`training_max_percent`, `notes`, `program_slot.week` and `label`, `program_week`, `program_max`), program-owned
+templates (`workout_template.program_id`, with names unique per program), set prescriptions (`reps_max`, `amrap`,
+`rpe_target`, `optional`, `step_offset` on `template_set`, and the same on `set_entry` plus `reps_min`) and
+exercise notes. Web backups are format 4 (`CURRENT_BACKUP_SCHEMA` in `web/src/backup/format.ts`) and the web app
+imports formats 1 to 4. The Android app reads only up to schema 3, so a web backup does not import into Android.
+Bundled block programs live in `seed/programs/*.json` (Candito 6 Week Strength); their format is described in
+`.claude/plans/full-programs.md`.
+
 ### Workout import from CSV
 
 Workout history can be imported from a CSV file in Settings. Unlike a backup import it merges into the
