@@ -10,17 +10,32 @@ import { SearchPicker } from '../common/SearchPicker';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
+import type { WeekDay } from '../../repo/sessions';
+import { navigate } from '../../router';
 import { act } from './actions';
-import { narrowWeekday } from './format';
+import { ActionSheet } from './ActionSheet';
+import { clockTime, minutesBetween, narrowWeekday, shortDate } from './format';
 import { NextTemplate } from './NextTemplate';
 import styles from './WorkoutHome.module.css';
 
 /** Workout tab without a session in progress: the week strip, the template offered next, other templates, freestyle. */
 export function WorkoutHome() {
   const home = useLiveQuery(['program', 'program_slot', 'workout_template'], () => api.sessions.getHome(), []);
-  const week = useLiveQuery(['workout_session', 'setting'], () => api.sessions.getWeek(), []);
+  const week = useLiveQuery(['workout_session', 'workout_template', 'setting'], () => api.sessions.getWeek(), []);
   const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
   const [choosing, setChoosing] = useState(false);
+  const [dayOpen, setDayOpen] = useState(false);
+  // Kept after the sheet closes so its title and rows stay while it slides out.
+  const [chosenDay, setChosenDay] = useState<WeekDay | null>(null);
+
+  function openDay(day: WeekDay) {
+    if (day.sessions.length === 1) {
+      navigate(`/history/${day.sessions[0].id}`);
+      return;
+    }
+    setChosenDay(day);
+    setDayOpen(true);
+  }
 
   return (
     <div className="screen">
@@ -29,16 +44,34 @@ export function WorkoutHome() {
         {home && (
           <>
             <div className={styles.week}>
-              {(week ?? []).map((day) => (
-                <span
-                  key={day.date}
-                  className={classNames(styles.day, day.trained && styles.trained, day.today && styles.today)}
-                  aria-label={`${day.date}${day.trained ? ', trained' : ''}`}
-                >
-                  {narrowWeekday(day.date)}
-                </span>
-              ))}
+              {(week ?? []).map((day) => {
+                const className = classNames(styles.day, day.trained && styles.trained, day.today && styles.today);
+                return day.trained ? (
+                  <button
+                    key={day.date}
+                    type="button"
+                    className={className}
+                    aria-label={`${day.date}, show workout`}
+                    onClick={() => openDay(day)}
+                  >
+                    {narrowWeekday(day.date)}
+                  </button>
+                ) : (
+                  <span key={day.date} className={className} aria-label={day.date}>
+                    {narrowWeekday(day.date)}
+                  </span>
+                );
+              })}
             </div>
+            <ActionSheet
+              open={dayOpen}
+              title={chosenDay ? shortDate(chosenDay.date) : ''}
+              actions={(chosenDay?.sessions ?? []).map((s) => ({
+                label: minutesBetween(s.startedAt, s.finishedAt) === null ? s.title : `${s.title} · ${clockTime(s.startedAt)}`,
+                onClick: () => navigate(`/history/${s.id}`),
+              }))}
+              onClose={() => setDayOpen(false)}
+            />
             {home.next ? (
               <NextTemplate
                 key={home.next.id}

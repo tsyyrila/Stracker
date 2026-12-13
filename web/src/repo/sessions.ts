@@ -63,7 +63,15 @@ export interface LastSessionSummary {
   volumeKg: number;
 }
 
-export interface WeekDay { date: string; trained: boolean; today: boolean }
+export interface WeekSession { id: number; title: string; startedAt: number; finishedAt: number }
+
+export interface WeekDay {
+  date: string;
+  trained: boolean;
+  today: boolean;
+  /** Finished sessions of the day, oldest first. */
+  sessions: WeekSession[];
+}
 
 export type SetPatch = Partial<Pick<SetEntry, 'weightKg' | 'reps' | 'rpe' | 'isWarmup' | 'isCompleted'>>;
 
@@ -596,16 +604,22 @@ export function getLastFromTemplate(templateId: number): LastSessionSummary | nu
 export function getWeek(): WeekDay[] {
   const today = todayLocal();
   const start = startOfWeek(today, getSettings().weekStart);
-  const trained = new Set(
-    getDb()
-      .all<{ local_date: string }>(
-        'SELECT DISTINCT local_date FROM workout_session WHERE finished_at IS NOT NULL AND local_date BETWEEN ? AND ?',
-        [start, addDays(start, 6)],
-      )
-      .map((r) => r.local_date),
+  const byDate = new Map<string, WeekSession[]>();
+  const rows = getDb().all<{ id: number; local_date: string; started_at: number; finished_at: number; name: string | null }>(
+    `SELECT w.id, w.local_date, w.started_at, w.finished_at, t.name
+       FROM workout_session w LEFT JOIN workout_template t ON t.id = w.template_id
+      WHERE w.finished_at IS NOT NULL AND w.local_date BETWEEN ? AND ?
+      ORDER BY w.started_at, w.id`,
+    [start, addDays(start, 6)],
   );
+  for (const r of rows) {
+    const list = byDate.get(r.local_date) ?? [];
+    list.push({ id: r.id, title: r.name ?? 'Freestyle', startedAt: r.started_at, finishedAt: r.finished_at });
+    byDate.set(r.local_date, list);
+  }
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(start, i);
-    return { date, trained: trained.has(date), today: date === today };
+    const sessions = byDate.get(date) ?? [];
+    return { date, trained: sessions.length > 0, today: date === today, sessions };
   });
 }

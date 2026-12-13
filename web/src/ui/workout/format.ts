@@ -72,7 +72,8 @@ export function sessionStats(detail: SessionDetail) {
   };
 }
 
-export function formatPrevious(set: SetEntry, unit: WeightUnit): string {
+/** "100 kg × 5 · RPE 8" */
+export function formatSet(set: SetEntry, unit: WeightUnit): string {
   const load = set.weightKg !== null ? `${formatWeightWithUnit(set.weightKg, unit)} × ${set.reps}` : `${set.reps} reps`;
   return set.rpe !== null ? `${load} · RPE ${formatNumber(set.rpe)}` : load;
 }

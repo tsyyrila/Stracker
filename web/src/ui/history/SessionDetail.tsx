@@ -12,15 +12,17 @@ import { TopAction } from '../common/TopAction';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
+import { commitFocused } from '../workout/actions';
 import { SessionEditor } from '../workout/SessionEditor';
 import { clockTime, fullDate, sessionStats } from '../workout/format';
 import styles from './SessionDetail.module.css';
+import { SessionView } from './SessionView';
 
 interface SessionDetailProps {
   id: number;
 }
 
-/** A finished session: summary tiles and the session editor without "Last:" lines. */
+/** A finished session: summary tiles and a read-only view; the edit button swaps in the session editor without "Last:" lines. */
 export function SessionDetail({ id }: SessionDetailProps) {
   const detail = useLiveQuery(
     ['workout_session', 'session_exercise', 'set_entry', 'exercise', 'workout_template'],
@@ -29,6 +31,12 @@ export function SessionDetail({ id }: SessionDetailProps) {
   );
   const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
+
+  function stopEditing() {
+    commitFocused();
+    setEditing(false);
+  }
 
   async function remove() {
     setConfirmDelete(false);
@@ -55,7 +63,17 @@ export function SessionDetail({ id }: SessionDetailProps) {
         <TopBar
           title={detail ? (detail.templateName ?? 'Freestyle') : 'Workout'}
           onBack={() => back('/history')}
-          actions={detail && <TopAction icon="trash" label="Delete workout" onClick={() => setConfirmDelete(true)} />}
+          actions={
+            detail &&
+            (editing ? (
+              <>
+                <TopAction icon="trash" label="Delete workout" onClick={() => setConfirmDelete(true)} />
+                <TopAction icon="check" label="Done editing" onClick={stopEditing} />
+              </>
+            ) : (
+              <TopAction icon="edit" label="Edit workout" onClick={() => setEditing(true)} />
+            ))
+          }
         />
         <div className="screen-body">
           {detail === null && <EmptyState text="This workout no longer exists" />}
@@ -69,7 +87,7 @@ export function SessionDetail({ id }: SessionDetailProps) {
                   <StatTile value={formatVolume(stats.volumeKg, unit)} label="volume" />
                 </div>
               </RuleBlock>
-              <SessionEditor detail={detail} unit={unit} />
+              {editing ? <SessionEditor detail={detail} unit={unit} /> : <SessionView detail={detail} unit={unit} />}
             </>
           )}
         </div>

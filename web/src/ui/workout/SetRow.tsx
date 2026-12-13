@@ -7,7 +7,7 @@ import { Icon } from '../common/Icon';
 import { MonoText } from '../common/MonoText';
 import { NumberField } from '../common/NumberField';
 import { act, commitFocused } from './actions';
-import { formatPrevious, prescriptionLabel } from './format';
+import { formatSet, prescriptionLabel } from './format';
 import styles from './SetRow.module.css';
 
 interface SetRowProps {
@@ -113,7 +113,7 @@ export function SetRow({ set, index, unit, showRpe, previous, onMenu }: SetRowPr
               onChange={rpeChanged}
             />
           )}
-          {previous && <MonoText text={`Last: ${formatPrevious(previous, unit)}`} className={styles.last} />}
+          {previous && <MonoText text={`Last: ${formatSet(previous, unit)}`} className={styles.last} />}
         </div>
       )}
     </div>

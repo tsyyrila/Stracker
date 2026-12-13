@@ -17,6 +17,18 @@
   font-weight: 500;
 }
 
+/* The square stays 32 px; the pseudo-element widens the press target towards 44 px without overlapping neighbours. */
+button.day {
+  position: relative;
+  padding: 0;
+}
+
+button.day::after {
+  content: '';
+  position: absolute;
+  inset: -6px -3px;
+}
+
 .today {
   background: transparent;
   border: 1px solid var(--accent);

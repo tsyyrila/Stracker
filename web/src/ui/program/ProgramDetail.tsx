@@ -13,6 +13,8 @@ import { TopAction } from '../common/TopAction';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
+import { RestartSheet } from '../workout/RestartSheet';
+import { UpdateOneRmsSheet } from '../workout/UpdateOneRmsSheet';
 import { BlockPlannedMuscles } from './BlockPlannedMuscles';
 import { BlockWeeks } from './BlockWeeks';
 import { MaxesPanel } from './MaxesPanel';
@@ -29,6 +31,8 @@ interface ProgramDetailProps {
 export function ProgramDetail({ id }: ProgramDetailProps) {
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const [updatingOneRms, setUpdatingOneRms] = useState(false);
   const detail = useLiveQuery(
     [
       'program', 'program_slot', 'program_week', 'program_max', 'workout_template', 'template_exercise',
@@ -39,6 +43,7 @@ export function ProgramDetail({ id }: ProgramDetailProps) {
   );
   const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
   const isBlock = detail?.program.kind === 'BLOCK';
+  const isComplete = isBlock && detail.slots.length > 0 && detail.program.nextPosition >= detail.slots.length;
 
   async function remove() {
     setDeleting(false);
@@ -59,6 +64,12 @@ export function ProgramDetail({ id }: ProgramDetailProps) {
         actions={
           detail && (
             <>
+              {isComplete && (
+                <>
+                  <TopAction icon="trend-up" label="Update 1RMs" onClick={() => setUpdatingOneRms(true)} />
+                  <TopAction icon="restart" label="Restart" onClick={() => setRestarting(true)} />
+                </>
+              )}
               <TopAction icon="edit" label="Rename" onClick={() => setRenaming(true)} />
               <TopAction icon="copy" label="Duplicate" onClick={() => void duplicate()} />
               <TopAction icon="trash" label="Delete" onClick={() => setDeleting(true)} />
@@ -112,6 +123,8 @@ export function ProgramDetail({ id }: ProgramDetailProps) {
         }}
         onCancel={() => setRenaming(false)}
       />
+      <RestartSheet open={restarting} onClose={() => setRestarting(false)} programId={id} />
+      <UpdateOneRmsSheet open={updatingOneRms} onClose={() => setUpdatingOneRms(false)} programId={id} unit={unit} />
       <ConfirmDialog
         open={deleting}
         title="Delete program"

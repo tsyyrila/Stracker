@@ -1,8 +1,10 @@
 import { getDb } from '../db/connection';
 import type { Db } from '../db/sqlite';
 import type { Program, ProgramKind } from '../db/types';
+import { e1rmFormulaOf, e1rmPoints, type E1rmPoint } from '../domain/e1rm';
 import { plannedSets, type MuscleTarget, type PlannedExercise } from '../domain/weeklyLoad';
-import { listAllMappings, type RemoveResult } from './library';
+import { listAllMappings, setOneRm, type RemoveResult } from './library';
+import { getSettings } from './settings';
 
 interface ProgramDbRow {
   id: number;
@@ -355,6 +357,105 @@ export function setNextPosition(programId: number, position: number): void {
     const count = slotsOf(db, programId).length;
     const next = count === 0 ? 0 : Math.min(Math.max(position, 0), count - 1);
     db.run('UPDATE program SET next_position = ? WHERE id = ?', [next, programId]);
+  });
+}
+
+// End of block
+
+function blockRow(db: Db, programId: number): ProgramDbRow {
+  const program = programRow(db, programId);
+  if (program.kind !== 'BLOCK') throw new Error('Only a block program can be restarted');
+  return program;
+}
+
+/**
+ * Starts a block over: the marker goes back to the first day. With `resnapshot` every program max is replaced
+ * by the exercise's current 1RM (empty when it has none) and lifts added since get a row; otherwise the maxes stay.
+ */
+export function restartBlock(programId: number, resnapshot: boolean): void {
+  const db = getDb();
+  db.tx(() => {
+    blockRow(db, programId);
+    db.run('UPDATE program SET next_position = 0 WHERE id = ?', [programId]);
+    if (!resnapshot) return;
+    db.run(
+      'UPDATE program_max SET max_kg = (SELECT one_rm_kg FROM exercise WHERE exercise.id = program_max.exercise_id) ' +
+        'WHERE program_id = ?',
+      [programId],
+    );
+    snapshotMaxes(programId);
+  });
+}
+
+export interface OneRmProposal {
+  exerciseId: number;
+  exerciseName: string;
+  /** The exercise's 1RM now. */
+  currentKg: number | null;
+  /** Null when no completed set of the lift exists in the block's workouts. */
+  proposedKg: number | null;
+  /** The set the proposal comes from; null without a proposal. */
+  source: { weightKg: number; reps: number; date: string } | null;
+}
+
+const bestPoint = (points: E1rmPoint[]): E1rmPoint | null =>
+  points.reduce<E1rmPoint | null>((best, p) => (best === null || p.e1rmKg > best.e1rmKg ? p : best), null);
+
+/**
+ * One proposal per lift in the block's maxes: the best completed working set (by e1RM) of that lift in sessions
+ * started from the block's own days. The app's e1RM formula is used, not a program sheet's projected-max table
+ * (Candito's 1.03/1.06/1.09 multipliers), which it matches closely for the week-5 heavy singles to fours.
+ * Sessions are not limited to the current run: a restarted block also counts its earlier runs.
+ */
+export function proposeOneRmUpdates(programId: number): OneRmProposal[] {
+  const db = getDb();
+  const formula = e1rmFormulaOf(getSettings().e1rmFormula);
+  const lifts = db.all<{ exercise_id: number; name: string; one_rm_kg: number | null }>(
+    'SELECT m.exercise_id, e.name, e.one_rm_kg FROM program_max m JOIN exercise e ON e.id = m.exercise_id ' +
+      'WHERE m.program_id = ? ORDER BY e.name COLLATE NOCASE',
+    [programId],
+  );
+  return lifts.map((lift) => {
+    const sets = db.all<{ session_id: number; local_date: string; weight_kg: number | null; reps: number; is_warmup: number }>(
+      'SELECT s.id AS session_id, s.local_date, e.weight_kg, e.reps, e.is_warmup ' +
+        'FROM set_entry e JOIN session_exercise se ON se.id = e.session_exercise_id ' +
+        'JOIN workout_session s ON s.id = se.session_id ' +
+        'WHERE e.is_completed = 1 AND s.finished_at IS NOT NULL AND se.exercise_id = ? ' +
+        'AND s.template_id IN (SELECT template_id FROM program_slot WHERE program_id = ?)',
+      [lift.exercise_id, programId],
+    );
+    const best = bestPoint(
+      e1rmPoints(
+        sets.map((r) => ({
+          sessionId: r.session_id, date: r.local_date, weightKg: r.weight_kg, reps: r.reps, warmup: r.is_warmup !== 0,
+        })),
+        formula,
+      ),
+    );
+    return {
+      exerciseId: lift.exercise_id,
+      exerciseName: lift.name,
+      currentKg: lift.one_rm_kg,
+      proposedKg: best && Math.round(best.e1rmKg * 10) / 10,
+      source: best && { weightKg: best.weightKg, reps: best.reps, date: best.date },
+    };
+  });
+}
+
+/** Writes the given 1RMs, nothing else, then optionally restarts the block with a fresh snapshot of them. */
+export function applyOneRmUpdates(
+  programId: number,
+  updates: { exerciseId: number; oneRmKg: number }[],
+  restart: boolean,
+): void {
+  const db = getDb();
+  db.tx(() => {
+    blockRow(db, programId);
+    for (const u of updates) {
+      if (!Number.isFinite(u.oneRmKg) || u.oneRmKg <= 0) throw new Error('The 1RM must be above 0');
+      setOneRm(u.exerciseId, u.oneRmKg);
+    }
+    if (restart) restartBlock(programId, true);
   });
 }
 

@@ -283,6 +283,17 @@ describe('history', () => {
     expect(week.filter((d) => d.today)).toHaveLength(1);
     expect(week.find((d) => d.today)!.trained).toBe(true);
   });
+
+  it('lists the finished sessions of a day oldest first and leaves out the unfinished one', () => {
+    const first = startFreestyle();
+    finish(first);
+    const second = startFreestyle();
+    finish(second);
+    startFreestyle();
+    const today = getWeek().find((d) => d.today)!;
+    expect(today.sessions.map((s) => s.id)).toEqual([first, second]);
+    expect(today.sessions[0].title).toBe('Freestyle');
+  });
 });
 
 describe('set prescription at start', () => {

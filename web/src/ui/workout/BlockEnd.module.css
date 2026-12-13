@@ -1,0 +1,35 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 16px 16px;
+}
+
+.text {
+  margin: 0;
+  color: var(--on-surface-variant);
+}
+
+.check {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.lift {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hint {
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+
+.field {
+  width: 110px;
+  flex: none;
+}
