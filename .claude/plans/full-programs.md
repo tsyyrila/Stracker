@@ -1,7 +1,6 @@
 # Plan: Full programs (block programs and a built-in program library)
 
-**Status:** planned, executed by the React port session after the port's review fixes land (see "Execution" at
-the end) · **Profile:** lean. All UI work is `.tsx` on the port's patterns.
+**Status:** done (see "Execution" at the end) · **Profile:** lean. All UI work is `.tsx` on the port's patterns.
 
 ## Objective
 
