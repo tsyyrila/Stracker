@@ -1,3 +1,5 @@
+<img src="docs/logo/logo.svg" alt="Stracker logo: a pixel-art flying squirrel benching three plates" width="128">
+
 # Stracker
 
 A personal strength training log covering program design, workout logging, history, estimated 1RM trends, weekly
