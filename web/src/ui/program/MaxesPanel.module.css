@@ -1,0 +1,39 @@
+.label {
+  padding: 16px 16px 4px;
+}
+
+.empty {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.missing {
+  font-size: 12px;
+  color: var(--error);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.field {
+  width: 96px;
+}
+
+.flagged input {
+  border-color: var(--error);
+}
+
+.percent {
+  color: var(--on-surface-variant);
+}

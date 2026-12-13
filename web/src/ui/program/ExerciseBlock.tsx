@@ -12,6 +12,8 @@ import { RowIconButton } from './RowIconButton';
 interface ExerciseBlockProps {
   te: TemplateExerciseDetail;
   unit: WeightUnit;
+  /** The owning program's training-max percentage; null when the weights come from the 1RM. */
+  trainingMaxPercent: number | null;
   /** Whether the set list of a compound exercise is open. */
   expanded: boolean;
   onToggle: () => void;
@@ -20,7 +22,7 @@ interface ExerciseBlockProps {
 }
 
 /** One exercise of a template: header with drag handle, replace and remove, then its sets. */
-export function ExerciseBlock({ te, unit, expanded, onToggle, onReplace, onRemove }: ExerciseBlockProps) {
+export function ExerciseBlock({ te, unit, trainingMaxPercent, expanded, onToggle, onReplace, onRemove }: ExerciseBlockProps) {
   const isolation = te.exercise.type === 'ISOLATION';
 
   return (
@@ -40,7 +42,7 @@ export function ExerciseBlock({ te, unit, expanded, onToggle, onReplace, onRemov
         {isolation ? (
           <IsolationFields te={te} />
         ) : (
-          <CompoundBody te={te} unit={unit} expanded={expanded} onToggle={onToggle} />
+          <CompoundBody te={te} unit={unit} trainingMaxPercent={trainingMaxPercent} expanded={expanded} onToggle={onToggle} />
         )}
       </RuleBlock>
     </div>

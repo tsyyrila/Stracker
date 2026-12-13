@@ -2,7 +2,7 @@ import { getDb } from '../db/connection';
 import type { Db } from '../db/sqlite';
 import type { Exercise, ExerciseType, TemplateExercise, TemplateSet, WorkoutTemplate } from '../db/types';
 import type { RemoveResult } from './library';
-import { removeTemplateFromPrograms } from './programs';
+import { programMaxBases, removeTemplateFromPrograms, snapshotMaxesForTemplate } from './programs';
 
 export const MAX_ISOLATION_SETS = 20;
 const DEFAULT_REPS = 5;
@@ -64,11 +64,15 @@ export interface TemplateExerciseDetail {
   templateExercise: TemplateExercise;
   exercise: Exercise;
   sets: TemplateSet[];
+  /** What the set percentages apply to: the exercise's 1RM, or for a program-owned template its training max. */
+  plannedMaxKg: number | null;
 }
 
 export interface TemplateDetail {
   template: WorkoutTemplate;
   exercises: TemplateExerciseDetail[];
+  /** The owning program's training-max percentage; null when planned weights come from the 1RM. */
+  trainingMaxPercent: number | null;
 }
 
 function cleanName(name: string): string {
@@ -121,7 +125,7 @@ export function listTemplateSummaries(includeArchived = false): TemplateSummary[
         '(SELECT COUNT(*) FROM template_exercise te WHERE te.template_id = t.id) AS exercise_count, ' +
         '(SELECT COUNT(*) FROM template_set ts JOIN template_exercise te ON te.id = ts.template_exercise_id ' +
         'WHERE te.template_id = t.id) AS set_count ' +
-        'FROM workout_template t WHERE t.archived = 0 OR ? ORDER BY t.name COLLATE NOCASE',
+        'FROM workout_template t WHERE t.program_id IS NULL AND (t.archived = 0 OR ?) ORDER BY t.name COLLATE NOCASE',
       [includeArchived],
     )
     .map((r) => ({ ...toTemplate(r), exerciseCount: r.exercise_count, setCount: r.set_count }));
@@ -144,6 +148,11 @@ export function getTemplateDetail(id: number): TemplateDetail | null {
     setsByExercise.set(r.template_exercise_id, list);
   }
 
+  const owner = row.program_id === null ? null : programMaxBases(row.program_id);
+  const trainingMaxPercent =
+    row.program_id === null
+      ? null
+      : (db.get<{ tm: number }>('SELECT training_max_percent AS tm FROM program WHERE id = ?', [row.program_id])?.tm ?? null);
   const exercises = db
     .all<TemplateExerciseDbRow & { ex_name: string; ex_notes: string; ex_one_rm: number | null; ex_archived: number; ex_type: ExerciseType }>(
       'SELECT te.*, e.name AS ex_name, e.notes AS ex_notes, e.one_rm_kg AS ex_one_rm, e.archived AS ex_archived, e.type AS ex_type ' +
@@ -161,14 +170,17 @@ export function getTemplateDetail(id: number): TemplateDetail | null {
         type: r.ex_type,
       },
       sets: setsByExercise.get(r.id) ?? [],
+      plannedMaxKg: owner ? (owner.get(r.exercise_id) ?? null) : r.ex_one_rm,
     }));
-  return { template: toTemplate(row), exercises };
+  return { template: toTemplate(row), exercises, trainingMaxPercent };
 }
 
-export function createTemplate(name: string): number {
+/** A template owned by `programId` is hidden from the template list and pickers and deleted with the program. */
+export function createTemplate(name: string, programId: number | null = null): number {
   const clean = cleanName(name);
   return withUniqueName(clean, () =>
-    getDb().run('INSERT INTO workout_template (name, archived) VALUES (?, 0)', [clean]).lastInsertRowid,
+    getDb().run('INSERT INTO workout_template (name, archived, program_id) VALUES (?, 0, ?)', [clean, programId])
+      .lastInsertRowid,
   );
 }
 
@@ -182,7 +194,9 @@ export function setTemplateArchived(id: number, archived: boolean): void {
 }
 
 function freeCopyName(db: Db, sourceName: string): string {
-  const taken = new Set(db.all<{ name: string }>('SELECT name FROM workout_template').map((r) => r.name));
+  const taken = new Set(
+    db.all<{ name: string }>('SELECT name FROM workout_template WHERE program_id IS NULL').map((r) => r.name),
+  );
   let n = 1;
   const candidate = () => (n === 1 ? `${sourceName} (copy)` : `${sourceName} (copy ${n})`);
   while (taken.has(candidate())) n++;
@@ -216,7 +230,7 @@ function copyExercises(db: Db, source: TemplateDetail, targetTemplateId: number)
   }
 }
 
-/** Copies the template with its exercises and sets under a free name ("Name (copy)", "Name (copy 2)", ...). */
+/** Copies the template with its exercises and sets under a free name ("Name (copy)", "Name (copy 2)", ...). The copy is shared. */
 export function duplicateTemplate(id: number, newName?: string): number {
   const db = getDb();
   return db.tx(() => {
@@ -261,6 +275,7 @@ export function addExercise(templateId: number, exerciseId: number): number {
       'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, 0, ?, NULL, 0)',
       [teId, DEFAULT_REPS],
     );
+    snapshotMaxesForTemplate(templateId);
     return teId;
   });
 }
@@ -276,6 +291,7 @@ export function replaceExercise(templateExerciseId: number, exerciseId: number):
     } else {
       db.run('UPDATE template_exercise SET exercise_id = ? WHERE id = ?', [exerciseId, te.id]);
     }
+    snapshotMaxesForTemplate(te.template_id);
   });
 }
 

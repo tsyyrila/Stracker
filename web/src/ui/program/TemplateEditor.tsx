@@ -30,12 +30,13 @@ export function TemplateEditor({ id }: TemplateEditorProps) {
   const [renaming, setRenaming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const detail = useLiveQuery(
-    ['workout_template', 'template_exercise', 'template_set', 'exercise'],
+    ['workout_template', 'template_exercise', 'template_set', 'exercise', 'program', 'program_max'],
     () => api.templates.getTemplateDetail(id),
     [id],
   );
   const exercises = useLiveQuery(['exercise'], () => api.library.listExercises(), []);
   const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
+  const owned = detail?.template.programId != null;
 
   useEffect(() => {
     void attempt(() => api.templates.normalizeIsolation(id));
@@ -82,7 +83,7 @@ export function TemplateEditor({ id }: TemplateEditorProps) {
           detail && (
             <>
               <TopAction icon="edit" label="Rename" onClick={() => setRenaming(true)} />
-              <TopAction icon="copy" label="Duplicate" onClick={() => void duplicate()} />
+              {!owned && <TopAction icon="copy" label="Duplicate" onClick={() => void duplicate()} />}
               <TopAction icon="trash" label="Delete" onClick={() => setRemoving(true)} />
             </>
           )
@@ -111,6 +112,7 @@ export function TemplateEditor({ id }: TemplateEditorProps) {
                   <ExerciseBlock
                     te={te}
                     unit={unit}
+                    trainingMaxPercent={detail.trainingMaxPercent}
                     expanded={expanded.has(te.templateExercise.id)}
                     onToggle={() => toggle(te.templateExercise.id)}
                     onReplace={() => setPick({ kind: 'replace', templateExerciseId: te.templateExercise.id })}
@@ -148,7 +150,11 @@ export function TemplateEditor({ id }: TemplateEditorProps) {
       <ConfirmDialog
         open={removing}
         title="Delete template"
-        text="If a workout was started from this template it is archived instead. Otherwise it is deleted and removed from every program rotation."
+        text={
+          owned
+            ? 'The day is removed from its program. If a workout was started from it, it is archived instead.'
+            : 'If a workout was started from this template it is archived instead. Otherwise it is deleted and removed from every program rotation.'
+        }
         confirmLabel="Delete"
         danger
         onConfirm={() => void remove()}

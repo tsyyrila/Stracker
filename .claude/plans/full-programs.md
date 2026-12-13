@@ -235,7 +235,7 @@ Objective is now `npm run typecheck` and `npm run lint`.
 |----|------|------|-------|--------|------|------------|--------|---------------|--------|
 | P1 | Schema, types, backup v4 | senior-developer | sonnet | high | 1 | port done | `src/db/schema.ts`, `migrations.ts`, `types.ts`, `sqlite.ts`, `src/backup/format.ts`, `src/repo/backup.ts`, `test/db/*`, `test/domain/backupFormat.test.ts`, `test/repo/backup.test.ts` | migration on user data; backup compatibility | done |
 | P2 | Set prescription | developer | sonnet | — | 2 | P1 | `src/domain/numbers.ts`, `src/repo/templates.ts`, `src/repo/sessions.ts`, `src/db/client.ts`, `src/ui/program/*SetRow*`, `src/ui/program/setSummary.ts`, `src/ui/workout/SetRow*`, tests | columns exist; UI along existing rows | done |
-| P3 | Block programs | senior-developer | sonnet | high | 3 | P2 | `src/repo/programs.ts`, `templates.ts`, `sessions.ts`, `src/db/client.ts`, `src/ui/program/*`, `src/ui/workout/NextTemplate*`, tests | finite marker, ownership, weight resolution; silent if wrong | pending |
+| P3 | Block programs | senior-developer | sonnet | high | 3 | P2 | `src/repo/programs.ts`, `templates.ts`, `sessions.ts`, `src/db/client.ts`, `src/ui/program/*`, `src/ui/workout/NextTemplate*`, tests | finite marker, ownership, weight resolution; silent if wrong | done |
 | P4 | Program library + importer | developer | sonnet | — | 4 | P3 | `seed/programs/*.json`, `src/repo/programLibrary.ts`, `src/db/client.ts`, `src/db/dispatch.ts`, `src/db/repos.ts`, `src/ui/program/ProgramsHome*`, `src/ui/program/LibrarySheet*`, tests | importer over P3's repo functions | pending |
 | P5 | Bulk editing + per-week planned sets | developer | sonnet | — | 5 | P3 | `src/repo/programs.ts`, `src/repo/stats.ts` if needed, `src/db/client.ts`, `src/ui/program/ProgramDetail*` and new week components, tests | additive operations on settled model | pending |
 | P6 | End of block | developer | sonnet | — | 6 | P3, P5 | `src/repo/programs.ts`, `src/db/client.ts`, `src/ui/workout/*`, tests | small state machine on settled model | pending |
@@ -308,3 +308,12 @@ Spec: phase 7. Web-only divergence (schema, backup v4) noted where ARCHITECTURE/
   both in backup v4 (`programWeeks`). P3 edits week titles; P4 fills both from the JSON `notes` and week `name`.
 - Repo INSERTs rely on column defaults: duplicating a template or program does not copy the new columns yet. P2
   (prescription columns, exercise notes, step offset) and P3 (ownership, weeks, maxes) make the copies complete.
+
+### Notes from P3 (for later phases)
+
+To build a block, call in the worker: `programs.createProgram(name, 'BLOCK')`, `setProgramNotes`,
+`setTrainingMaxPercent`, per week `setWeekName`, per day `templates.createTemplate(name, programId)` then
+`addExercise` / `updateSet` / `addSet` / `setExerciseNotes`, then `programs.addSlot(programId, templateId, week,
+label)`, and `programs.setProgramMax` per listed lift (unset maxes snapshot from 1RMs). `programLibrary` must be
+registered in `db/dispatch.ts` and `db/repos.ts`. A finished block shows "Program complete" on the Workout screen;
+P6 adds Restart and "Update 1RMs" there.

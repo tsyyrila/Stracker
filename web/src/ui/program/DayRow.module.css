@@ -1,0 +1,39 @@
+.day {
+  display: flex;
+  align-items: center;
+  border-bottom: var(--hairline) solid var(--outline-variant);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  text-align: left;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.next {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.makeNext {
+  min-height: var(--touch);
+  padding: 0 6px;
+  font-size: 13px;
+  color: var(--accent);
+}

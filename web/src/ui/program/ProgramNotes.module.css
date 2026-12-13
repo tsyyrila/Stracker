@@ -1,0 +1,12 @@
+.label {
+  padding: 16px 16px 4px;
+}
+
+textarea.notes {
+  display: block;
+  resize: vertical;
+  width: calc(100% - 32px);
+  min-height: 64px;
+  margin: 0 16px;
+  font-size: 14px;
+}

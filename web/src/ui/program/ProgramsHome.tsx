@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../db/client';
+import type { ProgramKind } from '../../db/types';
 import type { ProgramSummary } from '../../repo/programs';
 import type { TemplateSummary } from '../../repo/templates';
 import { navigate } from '../../router';
@@ -16,6 +17,7 @@ import { attempt } from '../common/toast';
 import { TopAction } from '../common/TopAction';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
+import { ActionSheet } from '../workout/ActionSheet';
 import styles from './ProgramsHome.module.css';
 import { TabRow } from './TabRow';
 
@@ -29,8 +31,10 @@ interface ProgramsHomeProps {
 /** The program list ("Rotation" tab) and the template list ("Templates" tab). */
 export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
   const [showArchived, setShowArchived] = useState(false);
+  const [choosingKind, setChoosingKind] = useState(false);
   const [creating, setCreating] = useState(false);
-  const programs = useLiveQuery(['program', 'program_slot'], () => api.programs.listPrograms(), []);
+  const [newKind, setNewKind] = useState<ProgramKind>('ROTATION');
+  const programs = useLiveQuery(['program', 'program_slot', 'program_week'], () => api.programs.listPrograms(), []);
   const templates = useLiveQuery(
     ['workout_template', 'template_exercise', 'template_set'],
     () => api.templates.listTemplateSummaries(true),
@@ -40,10 +44,15 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
   const isRotation = tab === ROTATION_TAB;
   const shownTemplates = (templates ?? []).filter((t) => showArchived || !t.archived);
 
+  function startCreating(kind: ProgramKind) {
+    setNewKind(kind);
+    setCreating(true);
+  }
+
   async function create(name: string) {
     setCreating(false);
     if (isRotation) {
-      const id = await attempt(() => api.programs.createProgram(name));
+      const id = await attempt(() => api.programs.createProgram(name, newKind));
       if (id !== undefined) navigate(`/programs/program/${id}`);
     } else {
       const id = await attempt(() => api.templates.createTemplate(name));
@@ -57,7 +66,7 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
         title="Programs"
         actions={
           <>
-            <TopAction icon="plus" label={isRotation ? 'New program' : 'New template'} onClick={() => setCreating(true)} />
+            <TopAction icon="plus" label={isRotation ? 'New program' : 'New template'} onClick={() => (isRotation ? setChoosingKind(true) : setCreating(true))} />
             <MainActions />
           </>
         }
@@ -75,9 +84,18 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
           </>
         )}
       </div>
+      <ActionSheet
+        open={choosingKind}
+        title="New program"
+        actions={[
+          { label: 'Rotation: workouts in a loop', onClick: () => startCreating('ROTATION') },
+          { label: 'Block: weeks and days, ends after the last day', onClick: () => startCreating('BLOCK') },
+        ]}
+        onClose={() => setChoosingKind(false)}
+      />
       <TextPrompt
         open={creating}
-        title={isRotation ? 'New program' : 'New template'}
+        title={isRotation ? (newKind === 'BLOCK' ? 'New block program' : 'New program') : 'New template'}
         label="Name"
         confirmLabel="Create"
         onConfirm={create}
@@ -91,6 +109,22 @@ interface ProgramListProps {
   programs: ProgramSummary[];
 }
 
+function programSummary(p: ProgramSummary) {
+  if (p.kind === 'BLOCK') {
+    return (
+      <>
+        Block · <MonoText text={String(p.weekCount)} /> week{p.weekCount === 1 ? '' : 's'} ·{' '}
+        <MonoText text={String(p.slotCount)} /> day{p.slotCount === 1 ? '' : 's'}
+      </>
+    );
+  }
+  return (
+    <>
+      <MonoText text={String(p.slotCount)} /> workout{p.slotCount === 1 ? '' : 's'} in rotation
+    </>
+  );
+}
+
 function ProgramList({ programs }: ProgramListProps) {
   if (programs.length === 0) {
     return <EmptyState text="No programs yet. Create one and add templates to its rotation." />;
@@ -101,9 +135,7 @@ function ProgramList({ programs }: ProgramListProps) {
         <LogRow key={p.id}>
           <button type="button" className={styles.main} onClick={() => navigate(`/programs/program/${p.id}`)}>
             <span>{p.name}</span>
-            <span className={styles.sub}>
-              <MonoText text={String(p.slotCount)} /> workout{p.slotCount === 1 ? '' : 's'} in rotation
-            </span>
+            <span className={styles.sub}>{programSummary(p)}</span>
           </button>
           {p.active ? (
             <LogChip text="Active" selected onClick={() => navigate(`/programs/program/${p.id}`)} />

@@ -1,8 +1,10 @@
 import { getDb } from '../db/connection';
-import type { ExerciseType, SetEntry, TemplateSet, WeightUnit, WorkoutSession } from '../db/types';
+import type { ExerciseType, ProgramKind, SetEntry, TemplateSet, WeightUnit, WorkoutSession } from '../db/types';
 import { startOfWeek, addDays, todayLocal } from '../domain/dates';
-import { roundToStep, stepKg } from '../domain/units';
-import { advance as advanceRotation, nextTemplateId as nextRotationTemplateId } from './programs';
+import { fromDisplay, roundToStep, stepKg } from '../domain/units';
+import {
+  activeBlockFor, advance as advanceRotation, dayName, nextTemplateId as nextRotationTemplateId, programMaxBases,
+} from './programs';
 import { getSettings } from './settings';
 
 export interface SessionExerciseView {
@@ -38,6 +40,10 @@ export interface HomeState {
   position: number;
   slotCount: number;
   next: TemplateRef | null;
+  /** "Week 3 · Day 2" when `next` is a block's slot. */
+  blockLabel: string | null;
+  /** The active program is a block whose last day is done. */
+  blockComplete: boolean;
   others: TemplateRef[];
 }
 
@@ -45,6 +51,7 @@ export interface PreviewExercise {
   id: number;
   name: string;
   type: ExerciseType;
+  /** What the set percentages apply to: the 1RM, or the training max when the template is a block's next day. */
   oneRmKg: number | null;
   sets: Pick<TemplateSet, 'reps' | 'repsMax' | 'amrap' | 'percentOf1rm' | 'stepOffset'>[];
 }
@@ -233,7 +240,13 @@ interface TemplateSetRow {
 }
 
 // Isolation exercises take no rest and no 1RM percentage, even from an old template row that has one.
-function copyTemplateExercise(sessionId: number, position: number, te: TemplateExerciseRow, unit: WeightUnit): void {
+function copyTemplateExercise(
+  sessionId: number,
+  position: number,
+  te: TemplateExerciseRow,
+  unit: WeightUnit,
+  blockBases: Map<number, number | null> | null,
+): void {
   const db = getDb();
   const compound = te.type === 'COMPOUND';
   const sessionExerciseId = db.run(
@@ -241,6 +254,8 @@ function copyTemplateExercise(sessionId: number, position: number, te: TemplateE
     [sessionId, te.exercise_id, position, compound ? te.rest_seconds : null, te.notes],
   ).lastInsertRowid;
   const last = lastCompletedSets(te.exercise_id);
+  // A block's weights come from its own maxes, never from the exercise's 1RM.
+  const base = blockBases ? (blockBases.get(te.exercise_id) ?? null) : te.one_rm_kg;
   const templateSets = db.all<TemplateSetRow>(
     'SELECT reps, percent_of_1rm, is_warmup, reps_max, amrap, rpe_target, optional, step_offset ' +
       'FROM template_set WHERE template_exercise_id = ? ORDER BY position',
@@ -248,8 +263,8 @@ function copyTemplateExercise(sessionId: number, position: number, te: TemplateE
   );
   templateSets.forEach((ts, i) => {
     const weight =
-      compound && te.one_rm_kg !== null && ts.percent_of_1rm !== null
-        ? roundToStep((te.one_rm_kg * ts.percent_of_1rm) / 100, unit) + ts.step_offset * stepKg(unit)
+      compound && base !== null && ts.percent_of_1rm !== null
+        ? roundToStep((base * ts.percent_of_1rm) / 100, unit) + fromDisplay(ts.step_offset * stepKg(unit), unit)
         : ((last[i] ?? last[last.length - 1])?.weightKg ?? null);
     db.run(
       'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, rpe, is_warmup, is_completed, ' +
@@ -262,7 +277,10 @@ function copyTemplateExercise(sessionId: number, position: number, te: TemplateE
   });
 }
 
-/** Instantiates a template as a new session, or returns the one already in progress. */
+/**
+ * Instantiates a template as a new session, or returns the one already in progress. Weights come from the 1RM,
+ * except for the next day of the active block, which uses the block's own maxes.
+ */
 export function startFromTemplate(templateId: number): number {
   const db = getDb();
   const unit = getSettings().unit;
@@ -278,7 +296,9 @@ export function startFromTemplate(templateId: number): number {
         'JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ? ORDER BY te.position',
       [templateId],
     );
-    exercises.forEach((te, position) => copyTemplateExercise(sessionId, position, te, unit));
+    const blockId = activeBlockFor(templateId);
+    const blockBases = blockId === null ? null : programMaxBases(blockId);
+    exercises.forEach((te, position) => copyTemplateExercise(sessionId, position, te, unit, blockBases));
     return sessionId;
   });
 }
@@ -497,42 +517,49 @@ export function listHistory(): HistoryRow[] {
 
 export function getHome(): HomeState {
   const db = getDb();
-  const program = db.get<{ id: number; name: string; next_position: number }>(
-    'SELECT id, name, next_position FROM program WHERE active = 1 LIMIT 1',
+  const program = db.get<{ id: number; name: string; next_position: number; kind: ProgramKind }>(
+    'SELECT id, name, next_position, kind FROM program WHERE active = 1 LIMIT 1',
   );
   const slots = program
-    ? db.all<TemplateRef>(
-        'SELECT t.id, t.name FROM program_slot s JOIN workout_template t ON t.id = s.template_id ' +
+    ? db.all<TemplateRef & { week: number | null; label: string | null }>(
+        'SELECT t.id, t.name, s.week, s.label FROM program_slot s JOIN workout_template t ON t.id = s.template_id ' +
           'WHERE s.program_id = ? ORDER BY s.position',
         [program.id],
       )
     : [];
-  const next = program ? (slots[program.next_position] ?? null) : null;
+  const index = program?.next_position ?? 0;
+  const slot = slots[index];
+  const next = slot ? { id: slot.id, name: slot.name } : null;
+  const block = program?.kind === 'BLOCK';
   const others = db
-    .all<TemplateRef>('SELECT id, name FROM workout_template WHERE archived = 0 ORDER BY name COLLATE NOCASE')
+    .all<TemplateRef>('SELECT id, name FROM workout_template WHERE archived = 0 AND program_id IS NULL ORDER BY name COLLATE NOCASE')
     .filter((t) => t.id !== next?.id);
   return {
     programName: program?.name ?? null,
-    position: program ? program.next_position + 1 : 0,
+    position: program ? index + 1 : 0,
     slotCount: slots.length,
     next,
+    blockLabel: block && slot?.week != null ? `Week ${slot.week} · ${dayName(slots, index)}` : null,
+    blockComplete: block && slots.length > 0 && index >= slots.length,
     others,
   };
 }
 
 export function getTemplatePreview(templateId: number): PreviewExercise[] {
   const db = getDb();
+  const blockId = activeBlockFor(templateId);
+  const blockBases = blockId === null ? null : programMaxBases(blockId);
   return db
-    .all<{ id: number; name: string; type: ExerciseType; one_rm_kg: number | null }>(
-      'SELECT te.id, e.name, e.type, e.one_rm_kg FROM template_exercise te JOIN exercise e ON e.id = te.exercise_id ' +
-        'WHERE te.template_id = ? ORDER BY te.position',
+    .all<{ id: number; exercise_id: number; name: string; type: ExerciseType; one_rm_kg: number | null }>(
+      'SELECT te.id, te.exercise_id, e.name, e.type, e.one_rm_kg FROM template_exercise te ' +
+        'JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ? ORDER BY te.position',
       [templateId],
     )
     .map((te) => ({
       id: te.id,
       name: te.name,
       type: te.type,
-      oneRmKg: te.one_rm_kg,
+      oneRmKg: blockBases ? (blockBases.get(te.exercise_id) ?? null) : te.one_rm_kg,
       sets: db
         .all<{ reps: number; reps_max: number | null; amrap: number; percent_of_1rm: number | null; step_offset: number }>(
           'SELECT reps, reps_max, amrap, percent_of_1rm, step_offset FROM template_set WHERE template_exercise_id = ? ORDER BY position',

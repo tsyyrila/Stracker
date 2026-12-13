@@ -1,5 +1,5 @@
 import type { TemplateSet, WeightUnit } from '../../db/types';
-import { formatNumber, formatWeightWithUnit, roundToStep, stepKg } from '../../domain/units';
+import { formatNumber, formatWeightWithUnit, fromDisplay, roundToStep, stepKg } from '../../domain/units';
 
 /** "4–6", "MR" (max reps, minimum 1) or "5+ MR"; the plain rep count otherwise. */
 export function repsLabel(set: Pick<TemplateSet, 'reps' | 'repsMax' | 'amrap'>): string {
@@ -29,7 +29,7 @@ export function summarizeSets(sets: TemplateSet[]): string {
 
 /** Percentage of a 1RM turned into a weight: rounded to the plate step, then moved by whole steps. */
 export function plannedWeightKg(oneRmKg: number, percent: number, stepOffset: number, unit: WeightUnit): number {
-  return roundToStep((oneRmKg * percent) / 100, unit) + stepOffset * stepKg(unit);
+  return roundToStep((oneRmKg * percent) / 100, unit) + fromDisplay(stepOffset * stepKg(unit), unit);
 }
 
 /** The working weight when every set has the same percentage and offset and a 1RM is set. */

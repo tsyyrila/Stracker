@@ -48,6 +48,12 @@ describe('planned weight', () => {
     expect(plannedWeightKg(100, 81, -1, 'KG')).toBe(77.5);
   });
 
+  it('moves by a plate step of the unit, not by its number as kilograms', () => {
+    // 80 kg is 176.4 lb, rounded to 175 lb; one 5 lb step up is 180 lb.
+    expect(plannedWeightKg(100, 80, 1, 'LB') / 0.45359237).toBeCloseTo(180, 6);
+    expect(plannedWeightKg(100, 80, -2, 'LB') / 0.45359237).toBeCloseTo(165, 6);
+  });
+
   it('is uniform only when percentage and offset match', () => {
     expect(uniformWeight([set({ percentOf1rm: 80, stepOffset: 1 }), set({ percentOf1rm: 80, stepOffset: 1 })], 100, 'KG')).toBe('82.5 kg');
     expect(uniformWeight([set({ percentOf1rm: 80, stepOffset: 1 }), set({ percentOf1rm: 80 })], 100, 'KG')).toBeNull();

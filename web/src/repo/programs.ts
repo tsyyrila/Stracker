@@ -14,7 +14,16 @@ interface ProgramDbRow {
   training_max_percent: number;
   notes: string;
 }
-interface SlotDbRow { id: number; program_id: number; position: number; template_id: number }
+interface SlotDbRow {
+  id: number;
+  program_id: number;
+  position: number;
+  template_id: number;
+  week: number | null;
+  label: string | null;
+}
+
+const MAX_TRAINING_MAX_PERCENT = 1000;
 
 const toProgram = (r: ProgramDbRow): Program => ({
   id: r.id,
@@ -27,7 +36,7 @@ const toProgram = (r: ProgramDbRow): Program => ({
   notes: r.notes,
 });
 
-export interface ProgramSummary extends Program { slotCount: number }
+export interface ProgramSummary extends Program { slotCount: number; weekCount: number }
 
 export interface ProgramSlotDetail {
   id: number;
@@ -37,14 +46,28 @@ export interface ProgramSlotDetail {
   templateArchived: boolean;
   exerciseCount: number;
   setCount: number;
+  week: number | null;
+  /** The slot's label, or "Day N" by its place within its week. */
+  dayName: string;
+  /** The template belongs to this program and is hidden from the shared template list. */
+  owned: boolean;
 }
 
 export interface PlannedMuscle { name: string; sets: number }
+
+/** `name` is the stored title ('' = none); `title` is what is shown. */
+export interface ProgramWeekDetail { week: number; name: string; title: string }
+
+export interface ProgramMaxDetail { exerciseId: number; exerciseName: string; maxKg: number | null }
 
 export interface ProgramDetail {
   program: Program;
   slots: ProgramSlotDetail[];
   planned: PlannedMuscle[];
+  /** Blocks only: every week in order, including weeks without days. */
+  weeks: ProgramWeekDetail[];
+  /** Blocks only: the compound exercises of the program's templates with their program max. */
+  maxes: ProgramMaxDetail[];
 }
 
 function cleanName(name: string): string {
@@ -61,14 +84,34 @@ function activeProgram(db: Db): ProgramDbRow | undefined {
   return db.get<ProgramDbRow>('SELECT * FROM program WHERE active = 1 LIMIT 1');
 }
 
+function programRow(db: Db, id: number): ProgramDbRow {
+  const row = db.get<ProgramDbRow>('SELECT * FROM program WHERE id = ?', [id]);
+  if (!row) throw new Error(`Program ${id} not found`);
+  return row;
+}
+
+function validWeek(week: number): number {
+  if (!Number.isInteger(week) || week < 1) throw new Error('The week must be a whole number from 1');
+  return week;
+}
+
+/** "Day 2": the slot's own label, or its 1-based place among the slots of its week. */
+export function dayName(slots: Pick<SlotDbRow, 'week' | 'label'>[], index: number): string {
+  const slot = slots[index];
+  if (slot.label) return slot.label;
+  return `Day ${slots.slice(0, index + 1).filter((s) => s.week === slot.week).length}`;
+}
+
 export function listPrograms(includeArchived = false): ProgramSummary[] {
   return getDb()
-    .all<ProgramDbRow & { slot_count: number }>(
-      'SELECT p.*, (SELECT COUNT(*) FROM program_slot s WHERE s.program_id = p.id) AS slot_count FROM program p ' +
-        'WHERE p.archived = 0 OR ? ORDER BY p.name COLLATE NOCASE',
+    .all<ProgramDbRow & { slot_count: number; week_count: number }>(
+      'SELECT p.*, (SELECT COUNT(*) FROM program_slot s WHERE s.program_id = p.id) AS slot_count, ' +
+        '(SELECT COUNT(*) FROM (SELECT week FROM program_slot WHERE program_id = p.id AND week IS NOT NULL ' +
+        'UNION SELECT week FROM program_week WHERE program_id = p.id)) AS week_count ' +
+        'FROM program p WHERE p.archived = 0 OR ? ORDER BY p.name COLLATE NOCASE',
       [includeArchived],
     )
-    .map((r) => ({ ...toProgram(r), slotCount: r.slot_count }));
+    .map((r) => ({ ...toProgram(r), slotCount: r.slot_count, weekCount: r.week_count }));
 }
 
 export function getProgram(id: number): Program | null {
@@ -76,7 +119,7 @@ export function getProgram(id: number): Program | null {
   return row ? toProgram(row) : null;
 }
 
-/** Template in the active program's next slot, or null when there is none. */
+/** Template in the active program's next slot, or null when there is none (or a block is complete). */
 export function nextTemplateId(): number | null {
   const db = getDb();
   const program = activeProgram(db);
@@ -111,48 +154,103 @@ function plannedPerMuscle(db: Db, slots: SlotDbRow[]): PlannedMuscle[] {
     .sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name));
 }
 
+function slotDetails(db: Db, id: number): ProgramSlotDetail[] {
+  const rows = db.all<{
+    id: number; position: number; template_id: number; name: string; archived: number; owner: number | null;
+    exercise_count: number; set_count: number; week: number | null; label: string | null;
+  }>(
+    'SELECT s.id, s.position, s.template_id, s.week, s.label, t.name, t.archived, t.program_id AS owner, ' +
+      '(SELECT COUNT(*) FROM template_exercise te WHERE te.template_id = t.id) AS exercise_count, ' +
+      '(SELECT COUNT(*) FROM template_set ts JOIN template_exercise te ON te.id = ts.template_exercise_id ' +
+      'WHERE te.template_id = t.id) AS set_count ' +
+      'FROM program_slot s JOIN workout_template t ON t.id = s.template_id WHERE s.program_id = ? ORDER BY s.position',
+    [id],
+  );
+  return rows.map((r, i) => ({
+    id: r.id,
+    position: r.position,
+    templateId: r.template_id,
+    templateName: r.name,
+    templateArchived: r.archived !== 0,
+    exerciseCount: r.exercise_count,
+    setCount: r.set_count,
+    week: r.week,
+    dayName: dayName(rows, i),
+    owned: r.owner === id,
+  }));
+}
+
+function weekDetails(db: Db, id: number, slots: ProgramSlotDetail[]): ProgramWeekDetail[] {
+  const names = new Map(
+    db.all<{ week: number; name: string }>('SELECT week, name FROM program_week WHERE program_id = ?', [id])
+      .map((r) => [r.week, r.name]),
+  );
+  const weeks = new Set([...names.keys(), ...slots.flatMap((s) => (s.week === null ? [] : [s.week]))]);
+  return [...weeks]
+    .sort((a, b) => a - b)
+    .map((week) => {
+      const name = names.get(week) ?? '';
+      return { week, name, title: name || `Week ${week}` };
+    });
+}
+
+function maxDetails(db: Db, id: number): ProgramMaxDetail[] {
+  return db
+    .all<{ id: number; name: string; max_kg: number | null }>(
+      'SELECT e.id, e.name, m.max_kg FROM exercise e ' +
+        'LEFT JOIN program_max m ON m.exercise_id = e.id AND m.program_id = ?1 ' +
+        "WHERE e.type = 'COMPOUND' AND e.id IN (SELECT te.exercise_id FROM program_slot s " +
+        'JOIN template_exercise te ON te.template_id = s.template_id WHERE s.program_id = ?1) ' +
+        'ORDER BY e.name COLLATE NOCASE',
+      [id],
+    )
+    .map((r) => ({ exerciseId: r.id, exerciseName: r.name, maxKg: r.max_kg }));
+}
+
 export function getProgramDetail(id: number): ProgramDetail | null {
   const db = getDb();
   const row = db.get<ProgramDbRow>('SELECT * FROM program WHERE id = ?', [id]);
   if (!row) return null;
-  const slots = db
-    .all<{
-      id: number; position: number; template_id: number; name: string; archived: number;
-      exercise_count: number; set_count: number;
-    }>(
-      'SELECT s.id, s.position, s.template_id, t.name, t.archived, ' +
-        '(SELECT COUNT(*) FROM template_exercise te WHERE te.template_id = t.id) AS exercise_count, ' +
-        '(SELECT COUNT(*) FROM template_set ts JOIN template_exercise te ON te.id = ts.template_exercise_id ' +
-        'WHERE te.template_id = t.id) AS set_count ' +
-        'FROM program_slot s JOIN workout_template t ON t.id = s.template_id WHERE s.program_id = ? ORDER BY s.position',
-      [id],
-    )
-    .map((r) => ({
-      id: r.id,
-      position: r.position,
-      templateId: r.template_id,
-      templateName: r.name,
-      templateArchived: r.archived !== 0,
-      exerciseCount: r.exercise_count,
-      setCount: r.set_count,
-    }));
-  const planned = plannedPerMuscle(db, slotsOf(db, id));
-  return { program: toProgram(row), slots, planned };
+  const slots = slotDetails(db, id);
+  const block = row.kind === 'BLOCK';
+  return {
+    program: toProgram(row),
+    slots,
+    planned: plannedPerMuscle(db, slotsOf(db, id)),
+    weeks: block ? weekDetails(db, id, slots) : [],
+    maxes: block ? maxDetails(db, id) : [],
+  };
 }
 
 /** The first program ever created becomes the active one. */
-export function createProgram(name: string): number {
+export function createProgram(name: string, kind: ProgramKind = 'ROTATION'): number {
   const db = getDb();
   const clean = cleanName(name);
+  if (kind !== 'ROTATION' && kind !== 'BLOCK') throw new Error(`Unknown program kind ${String(kind)}`);
   return db.tx(() => {
     const makeActive = activeProgram(db) === undefined;
-    return db.run('INSERT INTO program (name, active, next_position, archived) VALUES (?, ?, 0, 0)', [clean, makeActive])
-      .lastInsertRowid;
+    return db.run('INSERT INTO program (name, active, next_position, archived, kind) VALUES (?, ?, 0, 0, ?)', [
+      clean,
+      makeActive,
+      kind,
+    ]).lastInsertRowid;
   });
 }
 
 export function renameProgram(id: number, name: string): void {
   getDb().run('UPDATE program SET name = ? WHERE id = ?', [cleanName(name), id]);
+}
+
+export function setProgramNotes(id: number, notes: string): void {
+  getDb().run('UPDATE program SET notes = ? WHERE id = ?', [notes.trim(), id]);
+}
+
+/** The share of each program max the percentages apply to (100 = the max itself). */
+export function setTrainingMaxPercent(id: number, percent: number): void {
+  if (!Number.isFinite(percent) || percent <= 0 || percent > MAX_TRAINING_MAX_PERCENT) {
+    throw new Error(`The training max must be above 0 and at most ${MAX_TRAINING_MAX_PERCENT}%`);
+  }
+  getDb().run('UPDATE program SET training_max_percent = ? WHERE id = ?', [percent, id]);
 }
 
 export function setActive(id: number): void {
@@ -164,13 +262,73 @@ export function setActive(id: number): void {
   });
 }
 
-/** History never refers to a program, so it is always deleted outright. */
+/** History never refers to a program, so it is always deleted outright; its owned templates go with it. */
 export function deleteProgram(id: number): RemoveResult {
   getDb().run('DELETE FROM program WHERE id = ?', [id]);
   return 'deleted';
 }
 
-/** Moves the marker of the active program to the next slot, wrapping after the last. */
+// Program maxes
+
+/** A program max with the program's training-max percentage applied: the base the set percentages work on. */
+export function trainingMaxKg(maxKg: number, trainingMaxPercent: number): number {
+  return trainingMaxPercent === 100 ? maxKg : (maxKg * trainingMaxPercent) / 100;
+}
+
+/** Exercise id to training max for a block (null = the max is empty); an exercise without a row is absent. */
+export function programMaxBases(programId: number): Map<number, number | null> {
+  const rows = getDb().all<{ exercise_id: number; max_kg: number | null; tm: number }>(
+    'SELECT m.exercise_id, m.max_kg, p.training_max_percent AS tm FROM program_max m ' +
+      'JOIN program p ON p.id = m.program_id WHERE m.program_id = ?',
+    [programId],
+  );
+  return new Map(rows.map((r) => [r.exercise_id, r.max_kg === null ? null : trainingMaxKg(r.max_kg, r.tm)]));
+}
+
+/** Edits one program max; null empties it. Affects workouts started afterwards, never history. */
+export function setProgramMax(programId: number, exerciseId: number, maxKg: number | null): void {
+  if (maxKg !== null && (!Number.isFinite(maxKg) || maxKg <= 0)) throw new Error('The max must be above 0');
+  getDb().run(
+    'INSERT INTO program_max (program_id, exercise_id, max_kg) VALUES (?, ?, ?) ' +
+      'ON CONFLICT(program_id, exercise_id) DO UPDATE SET max_kg = excluded.max_kg',
+    [programId, exerciseId, maxKg],
+  );
+}
+
+/**
+ * Gives a block a max row, copied from the exercise's current 1RM, for every compound exercise of its templates
+ * that has none. Existing rows are never touched, so later 1RM edits do not move a running block.
+ */
+export function snapshotMaxes(programId: number): void {
+  getDb().run(
+    'INSERT OR IGNORE INTO program_max (program_id, exercise_id, max_kg) ' +
+      "SELECT DISTINCT p.id, e.id, e.one_rm_kg FROM program p JOIN program_slot s ON s.program_id = p.id " +
+      'JOIN template_exercise te ON te.template_id = s.template_id JOIN exercise e ON e.id = te.exercise_id ' +
+      "WHERE p.id = ? AND p.kind = 'BLOCK' AND e.type = 'COMPOUND'",
+    [programId],
+  );
+}
+
+/** Takes the snapshot for every block that runs the template; for edits that add an exercise to it. */
+export function snapshotMaxesForTemplate(templateId: number): void {
+  const programIds = getDb().all<{ program_id: number }>(
+    'SELECT DISTINCT program_id FROM program_slot WHERE template_id = ?',
+    [templateId],
+  );
+  for (const { program_id } of programIds) snapshotMaxes(program_id);
+}
+
+/** The block whose next slot is this template, if the active program is a block; that is where its weights come from. */
+export function activeBlockFor(templateId: number): number | null {
+  const db = getDb();
+  const program = activeProgram(db);
+  if (program?.kind !== 'BLOCK') return null;
+  return slotsOf(db, program.id)[program.next_position]?.template_id === templateId ? program.id : null;
+}
+
+// Marker
+
+/** Moves the marker of the active program to the next slot. A rotation wraps after the last; a block completes. */
 export function advance(): void {
   const db = getDb();
   db.tx(() => {
@@ -178,7 +336,8 @@ export function advance(): void {
     if (!program) return;
     const count = slotsOf(db, program.id).length;
     if (count === 0) return;
-    db.run('UPDATE program SET next_position = ? WHERE id = ?', [(program.next_position + 1) % count, program.id]);
+    const next = program.kind === 'BLOCK' ? Math.min(program.next_position + 1, count) : (program.next_position + 1) % count;
+    db.run('UPDATE program SET next_position = ? WHERE id = ?', [next, program.id]);
   });
 }
 
@@ -193,16 +352,42 @@ export function setNextPosition(programId: number, position: number): void {
   });
 }
 
-export function addSlot(programId: number, templateId: number): number {
+// Slots
+
+/**
+ * Appends a template to a rotation. A block slot needs its week and goes after the last slot of that week or an
+ * earlier one, so slots stay ordered week by week; `label` names the day ("Day 2"), empty for "Day N" by place.
+ */
+export function addSlot(programId: number, templateId: number, week: number | null = null, label: string | null = null): number {
   const db = getDb();
   return db.tx(() => {
-    const position = slotsOf(db, programId).length;
-    return db.run('INSERT INTO program_slot (program_id, position, template_id) VALUES (?, ?, ?)', [
+    const program = programRow(db, programId);
+    const block = program.kind === 'BLOCK';
+    if (block) validWeek(week ?? 0);
+    const slots = slotsOf(db, programId);
+    const slotId = db.run('INSERT INTO program_slot (program_id, position, template_id, week, label) VALUES (?, ?, ?, ?, ?)', [
       programId,
-      position,
+      slots.length,
       templateId,
+      block ? week : null,
+      label?.trim() || null,
     ]).lastInsertRowid;
+    if (block) {
+      placeInWeekOrder(db, programId, slotId);
+      snapshotMaxes(programId);
+    }
+    return slotId;
   });
+}
+
+function placeInWeekOrder(db: Db, programId: number, slotId: number): void {
+  const slots = slotsOf(db, programId);
+  const added = slots.find((s) => s.id === slotId);
+  if (!added) return;
+  const rest = slots.filter((s) => s.id !== slotId);
+  const at = rest.filter((s) => (s.week ?? 0) <= (added.week ?? 0)).length;
+  if (at === rest.length) return;
+  rewrite(db, programId, slots, [...rest.slice(0, at), added, ...rest.slice(at)]);
 }
 
 export function reorderSlots(programId: number, slotIdsInOrder: number[]): void {
@@ -219,10 +404,11 @@ export function reorderSlots(programId: number, slotIdsInOrder: number[]): void 
 export function removeSlot(slotId: number): void {
   const db = getDb();
   db.tx(() => {
-    const row = db.get<{ program_id: number }>('SELECT program_id FROM program_slot WHERE id = ?', [slotId]);
+    const row = db.get<SlotDbRow>('SELECT * FROM program_slot WHERE id = ?', [slotId]);
     if (!row) return;
     const slots = slotsOf(db, row.program_id);
     rewrite(db, row.program_id, slots, slots.filter((s) => s.id !== slotId));
+    dropOrphanedTemplate(db, row.template_id);
   });
 }
 
@@ -240,27 +426,184 @@ export function removeTemplateFromPrograms(templateId: number): void {
   });
 }
 
-// The marker follows the same slot if it survives, else another slot with the same template, else whatever
-// slot now sits at the old index.
+// A program-owned template that no slot uses any more is unreachable: deleted, or archived when history refers to it.
+function dropOrphanedTemplate(db: Db, templateId: number): void {
+  const owned = db.get<{ program_id: number | null }>('SELECT program_id FROM workout_template WHERE id = ?', [templateId]);
+  if (owned?.program_id == null) return;
+  if (db.get('SELECT 1 FROM program_slot WHERE template_id = ?', [templateId])) return;
+  if (db.get('SELECT 1 FROM workout_session WHERE template_id = ?', [templateId])) {
+    db.run('UPDATE workout_template SET archived = 1 WHERE id = ?', [templateId]);
+  } else {
+    db.run('DELETE FROM workout_template WHERE id = ?', [templateId]);
+  }
+}
+
+// A rotation's marker follows the same slot if it survives, else another slot with the same template, else
+// whatever slot now sits at the old index. A block's marker has no same-template step (a template can recur
+// in many weeks) and may sit one past the last slot, which is the finished state.
+function markerAfterRewrite(program: ProgramDbRow, old: SlotDbRow[], newOrder: SlotDbRow[]): number {
+  if (newOrder.length === 0) return 0;
+  const block = program.kind === 'BLOCK';
+  const marked = old[program.next_position];
+  if (!marked) {
+    return Math.min(Math.max(program.next_position, 0), block ? newOrder.length : newOrder.length - 1);
+  }
+  const sameSlot = newOrder.findIndex((s) => s.id === marked.id);
+  if (sameSlot >= 0) return sameSlot;
+  if (block) return Math.min(program.next_position, newOrder.length);
+  const sameTemplate = newOrder.findIndex((s) => s.template_id === marked.template_id);
+  return sameTemplate >= 0 ? sameTemplate : program.next_position % newOrder.length;
+}
+
 function rewrite(db: Db, programId: number, old: SlotDbRow[], newOrder: SlotDbRow[]): void {
   const program = db.get<ProgramDbRow>('SELECT * FROM program WHERE id = ?', [programId]);
   if (!program) return;
-  const marked = old[program.next_position];
+  const next = markerAfterRewrite(program, old, newOrder);
   const kept = new Set(newOrder.map((s) => s.id));
   for (const s of old) {
     if (!kept.has(s.id)) db.run('DELETE FROM program_slot WHERE id = ?', [s.id]);
   }
   newOrder.forEach((s, i) => db.run('UPDATE program_slot SET position = ? WHERE id = ?', [i, s.id]));
-
-  let next = 0;
-  if (newOrder.length > 0) {
-    if (!marked) {
-      next = Math.min(Math.max(program.next_position, 0), newOrder.length - 1);
-    } else {
-      const sameSlot = newOrder.findIndex((s) => s.id === marked.id);
-      const sameTemplate = newOrder.findIndex((s) => s.template_id === marked.template_id);
-      next = sameSlot >= 0 ? sameSlot : sameTemplate >= 0 ? sameTemplate : program.next_position % newOrder.length;
-    }
-  }
   db.run('UPDATE program SET next_position = ? WHERE id = ?', [next, programId]);
+}
+
+// Block weeks and days
+
+/** Appends an empty week to a block and returns its number. */
+export function addWeek(programId: number): number {
+  const db = getDb();
+  return db.tx(() => {
+    const week = lastWeek(db, programId) + 1;
+    db.run("INSERT INTO program_week (program_id, week, name) VALUES (?, ?, '')", [programId, week]);
+    return week;
+  });
+}
+
+function lastWeek(db: Db, programId: number): number {
+  return (
+    db.get<{ n: number | null }>(
+      'SELECT MAX(week) AS n FROM (SELECT week FROM program_slot WHERE program_id = ? ' +
+        'UNION ALL SELECT week FROM program_week WHERE program_id = ?)',
+      [programId, programId],
+    )?.n ?? 0
+  );
+}
+
+/** Sets a week's title; empty, or the default "Week N", is stored as no title so it follows renumbering. */
+export function setWeekName(programId: number, week: number, name: string): void {
+  validWeek(week);
+  const trimmed = name.trim();
+  getDb().run(
+    'INSERT INTO program_week (program_id, week, name) VALUES (?, ?, ?) ' +
+      'ON CONFLICT(program_id, week) DO UPDATE SET name = excluded.name',
+    [programId, week, trimmed === `Week ${week}` ? '' : trimmed],
+  );
+}
+
+/** Adds a day to a week: a new template owned by the program ("Week 2 Day 3") in a new slot. Returns the template id. */
+export function addDay(programId: number, week: number): number {
+  const db = getDb();
+  return db.tx(() => {
+    validWeek(week);
+    const days = slotsOf(db, programId).filter((s) => s.week === week).length;
+    const name = freeOwnedName(db, programId, `Week ${week} Day ${days + 1}`);
+    const templateId = db.run('INSERT INTO workout_template (name, archived, program_id) VALUES (?, 0, ?)', [name, programId])
+      .lastInsertRowid;
+    addSlot(programId, templateId, week, `Day ${days + 1}`);
+    return templateId;
+  });
+}
+
+function freeOwnedName(db: Db, programId: number, wanted: string): string {
+  const taken = new Set(
+    db.all<{ name: string }>('SELECT name FROM workout_template WHERE program_id = ?', [programId]).map((r) => r.name),
+  );
+  let candidate = wanted;
+  for (let n = 2; taken.has(candidate); n++) candidate = `${wanted} (${n})`;
+  return candidate;
+}
+
+/** Removes a week with its days and shifts the later weeks down, so week numbers stay consecutive. */
+export function removeWeek(programId: number, week: number): void {
+  const db = getDb();
+  db.tx(() => {
+    const slots = slotsOf(db, programId);
+    const dropped = slots.filter((s) => s.week === week);
+    rewrite(db, programId, slots, slots.filter((s) => s.week !== week));
+    for (const s of dropped) dropOrphanedTemplate(db, s.template_id);
+    db.run('DELETE FROM program_week WHERE program_id = ? AND week = ?', [programId, week]);
+    const later = db.all<{ week: number }>('SELECT week FROM program_week WHERE program_id = ? AND week > ? ORDER BY week', [
+      programId,
+      week,
+    ]);
+    for (const w of later) db.run('UPDATE program_week SET week = ? WHERE program_id = ? AND week = ?', [w.week - 1, programId, w.week]);
+    db.run('UPDATE program_slot SET week = week - 1 WHERE program_id = ? AND week > ?', [programId, week]);
+  });
+}
+
+// Copying
+
+function freeProgramCopyName(db: Db, sourceName: string): string {
+  const taken = new Set(db.all<{ name: string }>('SELECT name FROM program').map((r) => r.name));
+  let n = 1;
+  const candidate = () => (n === 1 ? `${sourceName} (copy)` : `${sourceName} (copy ${n})`);
+  while (taken.has(candidate())) n++;
+  return candidate();
+}
+
+// Copies a template with its exercises (notes, rest) and sets (every prescription column) under the same name.
+function cloneTemplate(db: Db, sourceId: number, ownerId: number): number {
+  const newId = db.run('INSERT INTO workout_template (name, archived, program_id) SELECT name, 0, ? FROM workout_template WHERE id = ?', [
+    ownerId,
+    sourceId,
+  ]).lastInsertRowid;
+  const exercises = db.all<{ id: number }>('SELECT id FROM template_exercise WHERE template_id = ? ORDER BY position', [sourceId]);
+  for (const te of exercises) {
+    const teId = db.run(
+      'INSERT INTO template_exercise (template_id, exercise_id, position, rest_seconds, notes) ' +
+        'SELECT ?, exercise_id, position, rest_seconds, notes FROM template_exercise WHERE id = ?',
+      [newId, te.id],
+    ).lastInsertRowid;
+    db.run(
+      'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup, reps_max, amrap, ' +
+        'rpe_target, optional, step_offset) SELECT ?, position, reps, percent_of_1rm, is_warmup, reps_max, amrap, ' +
+        'rpe_target, optional, step_offset FROM template_set WHERE template_exercise_id = ?',
+      [teId, te.id],
+    );
+  }
+  return newId;
+}
+
+/**
+ * Copies a program as an inactive one at its first slot: kind, notes, training max, week titles, maxes and slots.
+ * Templates the program owns are copied for the new program; shared templates stay shared.
+ */
+export function duplicateProgram(id: number, newName?: string): number {
+  const db = getDb();
+  return db.tx(() => {
+    const source = programRow(db, id);
+    const name = newName !== undefined ? cleanName(newName) : freeProgramCopyName(db, source.name);
+    const newId = db.run(
+      'INSERT INTO program (name, active, next_position, archived, kind, training_max_percent, notes) VALUES (?, 0, 0, 0, ?, ?, ?)',
+      [name, source.kind, source.training_max_percent, source.notes],
+    ).lastInsertRowid;
+    const copies = new Map<number, number>();
+    for (const slot of slotsOf(db, id)) {
+      const owned = db.get<{ program_id: number | null }>('SELECT program_id FROM workout_template WHERE id = ?', [slot.template_id]);
+      let templateId = slot.template_id;
+      if (owned?.program_id === id) {
+        templateId = copies.get(slot.template_id) ?? cloneTemplate(db, slot.template_id, newId);
+        copies.set(slot.template_id, templateId);
+      }
+      db.run('INSERT INTO program_slot (program_id, position, template_id, week, label) VALUES (?, ?, ?, ?, ?)', [
+        newId, slot.position, templateId, slot.week, slot.label,
+      ]);
+    }
+    db.run('INSERT INTO program_week (program_id, week, name) SELECT ?, week, name FROM program_week WHERE program_id = ?', [newId, id]);
+    db.run(
+      'INSERT INTO program_max (program_id, exercise_id, max_kg) SELECT ?, exercise_id, max_kg FROM program_max WHERE program_id = ?',
+      [newId, id],
+    );
+    return newId;
+  });
 }

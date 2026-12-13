@@ -44,6 +44,7 @@ export function WorkoutHome() {
                 key={home.next.id}
                 template={home.next}
                 programName={home.programName}
+                blockLabel={home.blockLabel}
                 position={home.position}
                 slotCount={home.slotCount}
                 unit={unit}
@@ -53,7 +54,9 @@ export function WorkoutHome() {
                 <div className={styles.pad}>
                   <LogLabel text={home.programName ? `Next · ${home.programName}` : 'Next'} />
                 </div>
-                <EmptyState text={home.programName ? 'The active program has no templates' : 'No active program'} />
+                <EmptyState
+                  text={home.blockComplete ? 'Program complete' : home.programName ? 'The active program has no templates' : 'No active program'}
+                />
               </>
             )}
             <div className={styles.others}>

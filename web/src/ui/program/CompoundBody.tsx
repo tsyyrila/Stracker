@@ -1,6 +1,6 @@
 import { api } from '../../db/client';
 import type { WeightUnit } from '../../db/types';
-import { formatWeightWithUnit } from '../../domain/units';
+import { formatNumber, formatWeightWithUnit } from '../../domain/units';
 import type { TemplateExerciseDetail } from '../../repo/templates';
 import { Icon } from '../common/Icon';
 import { LogLabel } from '../common/LogLabel';
@@ -15,14 +15,16 @@ const DEFAULT_REPS = 5;
 interface CompoundBodyProps {
   te: TemplateExerciseDetail;
   unit: WeightUnit;
+  trainingMaxPercent: number | null;
   expanded: boolean;
   onToggle: () => void;
 }
 
-/** 1RM line, one-line summary of the planned sets and, when expanded, the editable set list. */
-export function CompoundBody({ te, unit, expanded, onToggle }: CompoundBodyProps) {
+/** Max line (the 1RM, or the program's max for an owned template), one-line summary of the planned sets and, when expanded, the editable set list. */
+export function CompoundBody({ te, unit, trainingMaxPercent, expanded, onToggle }: CompoundBodyProps) {
   const teId = te.templateExercise.id;
-  const oneRm = te.exercise.oneRmKg;
+  const oneRm = te.plannedMaxKg;
+  const maxLabel = trainingMaxPercent === null ? '1RM' : trainingMaxPercent === 100 ? 'Program max' : `Training max (${formatNumber(trainingMaxPercent)}%)`;
   const uniform = uniformWeight(te.sets, oneRm, unit);
 
   function addSet() {
@@ -40,9 +42,9 @@ export function CompoundBody({ te, unit, expanded, onToggle }: CompoundBodyProps
     <>
       <div className={styles.oneRm}>
         {oneRm !== null ? (
-          <LogLabel>1RM <MonoText text={formatWeightWithUnit(oneRm, unit)} /></LogLabel>
+          <LogLabel>{maxLabel} <MonoText text={formatWeightWithUnit(oneRm, unit)} /></LogLabel>
         ) : (
-          <LogLabel text="No 1RM set" />
+          <LogLabel text={trainingMaxPercent === null ? 'No 1RM set' : 'No program max set'} />
         )}
       </div>
       <button type="button" className={styles.summary} aria-expanded={expanded} onClick={onToggle}>

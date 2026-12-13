@@ -15,15 +15,17 @@ import styles from './NextTemplate.module.css';
 interface NextTemplateProps {
   template: TemplateRef;
   programName: string | null;
+  /** "Week 3 · Day 2" for a block's day. */
+  blockLabel: string | null;
   position: number;
   slotCount: number;
   unit: WeightUnit;
 }
 
 /** The template offered next: its exercises with a one-line set summary, Start and Skip, and the last session of it. */
-export function NextTemplate({ template, programName, position, slotCount, unit }: NextTemplateProps) {
+export function NextTemplate({ template, programName, blockLabel, position, slotCount, unit }: NextTemplateProps) {
   const preview = useLiveQuery(
-    ['template_exercise', 'template_set', 'exercise'],
+    ['template_exercise', 'template_set', 'exercise', 'program', 'program_slot', 'program_max'],
     () => api.sessions.getTemplatePreview(template.id),
     [template.id],
   );
@@ -36,7 +38,7 @@ export function NextTemplate({ template, programName, position, slotCount, unit 
   return (
     <>
       <RuleBlock className={styles.next}>
-        <LogLabel text={`Next · ${programName ?? ''} ${position}/${slotCount}`} />
+        <LogLabel text={blockLabel ? `Next · ${programName ?? ''} · ${blockLabel}` : `Next · ${programName ?? ''} ${position}/${slotCount}`} />
         <h2 className={styles.heading}>{template.name}</h2>
       </RuleBlock>
       {(preview ?? []).map((ex) => (

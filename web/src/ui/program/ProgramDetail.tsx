@@ -1,54 +1,53 @@
 import { useState } from 'react';
 import { api } from '../../db/client';
-import { back } from '../../router';
+import { DEFAULT_SETTINGS } from '../../db/types';
+import { back, navigate } from '../../router';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
-import { Icon } from '../common/Icon';
 import { LogChip } from '../common/LogChip';
-import { LogLabel } from '../common/LogLabel';
 import { QuietButton } from '../common/QuietButton';
 import { RuleBlock } from '../common/RuleBlock';
-import { SearchPicker } from '../common/SearchPicker';
 import { TextPrompt } from '../common/TextPrompt';
 import { attempt } from '../common/toast';
 import { TopAction } from '../common/TopAction';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
+import { useSettings } from '../hooks/useSettings';
+import { BlockWeeks } from './BlockWeeks';
+import { MaxesPanel } from './MaxesPanel';
 import { PlannedMuscles } from './PlannedMuscles';
 import styles from './ProgramDetail.module.css';
-import { SlotRow } from './SlotRow';
-import { SortableList } from './SortableList';
+import { ProgramNotes } from './ProgramNotes';
+import { RotationSection } from './RotationSection';
 
 interface ProgramDetailProps {
   id: number;
 }
 
-/** One program: name and active state, the draggable rotation and the planned sets per muscle. Key it by `id`. */
+/** One program: name and active state, then the rotation or the block's maxes, notes and weeks, and planned sets. Key it by `id`. */
 export function ProgramDetail({ id }: ProgramDetailProps) {
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [adding, setAdding] = useState(false);
   const detail = useLiveQuery(
-    ['program', 'program_slot', 'workout_template', 'template_exercise', 'template_set', 'exercise_muscle', 'muscle_group'],
+    [
+      'program', 'program_slot', 'program_week', 'program_max', 'workout_template', 'template_exercise',
+      'template_set', 'exercise', 'exercise_muscle', 'muscle_group',
+    ],
     () => api.programs.getProgramDetail(id),
     [id],
   );
-  const templates = useLiveQuery(
-    ['workout_template', 'template_exercise', 'template_set'],
-    () => api.templates.listTemplateSummaries(),
-    [],
-  );
-
-  const pickable = (templates ?? []).map((t) => {
-    const positions = (detail?.slots ?? []).filter((s) => s.templateId === t.id).map((s) => s.position + 1);
-    const where = positions.length ? `slot ${positions.join(', ')}` : 'not in rotation';
-    return { id: t.id, label: t.name, sublabel: `${t.exerciseCount} exercises · ${t.setCount} sets · ${where}` };
-  });
+  const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
+  const isBlock = detail?.program.kind === 'BLOCK';
 
   async function remove() {
     setDeleting(false);
     const done = await attempt(() => api.programs.deleteProgram(id));
     if (done) back('/programs');
+  }
+
+  async function duplicate() {
+    const copy = await attempt(() => api.programs.duplicateProgram(id));
+    if (copy !== undefined) navigate(`/programs/program/${copy}`, { replace: true });
   }
 
   return (
@@ -60,6 +59,7 @@ export function ProgramDetail({ id }: ProgramDetailProps) {
           detail && (
             <>
               <TopAction icon="edit" label="Rename" onClick={() => setRenaming(true)} />
+              <TopAction icon="copy" label="Duplicate" onClick={() => void duplicate()} />
               <TopAction icon="trash" label="Delete" onClick={() => setDeleting(true)} />
             </>
           )
@@ -81,24 +81,19 @@ export function ProgramDetail({ id }: ProgramDetailProps) {
                 </div>
               </RuleBlock>
             </div>
-
-            <div className={styles.section}>
-              <LogLabel text="Rotation" />
-              <button type="button" className={styles.add} onClick={() => setAdding(true)}>
-                <Icon name="plus" size={18} /> Add workout
-              </button>
-            </div>
-            {detail.slots.length === 0 ? (
-              <EmptyState text="Add templates to build the rotation." />
+            {isBlock ? (
+              <>
+                <MaxesPanel
+                  programId={id}
+                  maxes={detail.maxes}
+                  trainingMaxPercent={detail.program.trainingMaxPercent}
+                  unit={unit}
+                />
+                <ProgramNotes programId={id} value={detail.program.notes} />
+                <BlockWeeks detail={detail} />
+              </>
             ) : (
-              <SortableList
-                items={detail.slots}
-                getKey={(slot) => slot.id}
-                onReorder={(ids) => void attempt(() => api.programs.reorderSlots(id, ids))}
-                renderRow={(slot, index) => (
-                  <SlotRow programId={id} slot={slot} index={index} isNext={index === detail.program.nextPosition} />
-                )}
-              />
+              <RotationSection detail={detail} />
             )}
             <PlannedMuscles planned={detail.planned} />
           </>
@@ -119,22 +114,15 @@ export function ProgramDetail({ id }: ProgramDetailProps) {
       <ConfirmDialog
         open={deleting}
         title="Delete program"
-        text="The program and its rotation are deleted. Templates and history are kept."
+        text={
+          isBlock
+            ? 'The program, its weeks, days and maxes are deleted. History is kept.'
+            : 'The program and its rotation are deleted. Templates and history are kept.'
+        }
         confirmLabel="Delete"
         danger
         onConfirm={remove}
         onCancel={() => setDeleting(false)}
-      />
-      <SearchPicker
-        open={adding}
-        title="Add workout"
-        items={pickable}
-        placeholder="Search templates"
-        onPick={(templateId) => {
-          setAdding(false);
-          void attempt(() => api.programs.addSlot(id, templateId));
-        }}
-        onClose={() => setAdding(false)}
       />
     </div>
   );
