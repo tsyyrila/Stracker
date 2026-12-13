@@ -16,10 +16,10 @@ export interface TrackedDb extends Db {
 // Foreign keys change rows without any statement naming them: deleting a key table removes or nulls rows
 // in these tables too, and live queries reading them must reload.
 const CASCADES: Partial<Record<TableName, TableName[]>> = {
-  exercise: ['exercise_muscle'],
+  exercise: ['exercise_muscle', 'program_max'],
   workout_template: ['template_exercise', 'template_set', 'program_slot', 'workout_session'],
   template_exercise: ['template_set'],
-  program: ['program_slot'],
+  program: ['program_slot', 'program_max', 'program_week', 'workout_template', 'template_exercise', 'template_set', 'workout_session'],
   workout_session: ['session_exercise', 'set_entry'],
   session_exercise: ['set_entry'],
 };

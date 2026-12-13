@@ -7,8 +7,15 @@ import { removeTemplateFromPrograms } from './programs';
 export const MAX_ISOLATION_SETS = 20;
 const DEFAULT_REPS = 5;
 
-interface TemplateDbRow { id: number; name: string; archived: number }
-interface TemplateExerciseDbRow { id: number; template_id: number; exercise_id: number; position: number; rest_seconds: number | null }
+interface TemplateDbRow { id: number; name: string; archived: number; program_id: number | null }
+interface TemplateExerciseDbRow {
+  id: number;
+  template_id: number;
+  exercise_id: number;
+  position: number;
+  rest_seconds: number | null;
+  notes: string;
+}
 interface TemplateSetDbRow {
   id: number;
   template_exercise_id: number;
@@ -16,15 +23,26 @@ interface TemplateSetDbRow {
   reps: number;
   percent_of_1rm: number | null;
   is_warmup: number;
+  reps_max: number | null;
+  amrap: number;
+  rpe_target: number | null;
+  optional: number;
+  step_offset: number;
 }
 
-const toTemplate = (r: TemplateDbRow): WorkoutTemplate => ({ id: r.id, name: r.name, archived: r.archived !== 0 });
+const toTemplate = (r: TemplateDbRow): WorkoutTemplate => ({
+  id: r.id,
+  name: r.name,
+  archived: r.archived !== 0,
+  programId: r.program_id,
+});
 const toTemplateExercise = (r: TemplateExerciseDbRow): TemplateExercise => ({
   id: r.id,
   templateId: r.template_id,
   exerciseId: r.exercise_id,
   position: r.position,
   restSeconds: r.rest_seconds,
+  notes: r.notes,
 });
 const toSet = (r: TemplateSetDbRow): TemplateSet => ({
   id: r.id,
@@ -33,6 +51,11 @@ const toSet = (r: TemplateSetDbRow): TemplateSet => ({
   reps: r.reps,
   percentOf1rm: r.percent_of_1rm,
   isWarmup: r.is_warmup !== 0,
+  repsMax: r.reps_max,
+  amrap: r.amrap !== 0,
+  rpeTarget: r.rpe_target,
+  optional: r.optional !== 0,
+  stepOffset: r.step_offset,
 });
 
 export interface TemplateSummary extends WorkoutTemplate { exerciseCount: number; setCount: number }

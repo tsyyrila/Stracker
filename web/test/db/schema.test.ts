@@ -6,7 +6,7 @@ import type { TrackedDb } from '../../src/db/sqlite';
 
 const TABLES = [
   'muscle_group', 'exercise', 'exercise_muscle', 'workout_template', 'template_exercise', 'template_set',
-  'program', 'program_slot', 'workout_session', 'session_exercise', 'set_entry', 'bodyweight_entry', 'setting',
+  'program', 'program_slot', 'workout_session', 'session_exercise', 'set_entry', 'bodyweight_entry', 'setting', 'program_max', 'program_week',
 ];
 
 let db: TrackedDb;
@@ -106,5 +106,21 @@ describe('change tracking', () => {
     expect(db.takeWrittenTables().sort()).toEqual(
       ['program_slot', 'template_exercise', 'template_set', 'workout_session', 'workout_template'],
     );
+  });
+
+  it('includes the owned templates, maxes and slots removed with a program', () => {
+    db.run("INSERT INTO program (name, active, next_position, archived) VALUES ('P', 0, 0, 0)");
+    db.takeWrittenTables();
+    db.run('DELETE FROM program');
+    expect(db.takeWrittenTables().sort()).toEqual([
+      'program', 'program_max', 'program_slot', 'program_week', 'template_exercise', 'template_set', 'workout_session', 'workout_template',
+    ]);
+  });
+
+  it('includes the program maxes removed with an exercise', () => {
+    db.run("INSERT INTO exercise (name, notes, archived) VALUES ('Temp', '', 0)");
+    db.takeWrittenTables();
+    db.run("DELETE FROM exercise WHERE name = 'Temp'");
+    expect(db.takeWrittenTables().sort()).toEqual(['exercise', 'exercise_muscle', 'program_max']);
   });
 });

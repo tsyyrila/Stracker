@@ -77,6 +77,10 @@ interface SetDbRow {
   rpe: number | null;
   is_warmup: number;
   is_completed: number;
+  reps_max: number | null;
+  amrap: number;
+  rpe_target: number | null;
+  optional: number;
 }
 
 const toSet = (r: SetDbRow): SetEntry => ({
@@ -88,6 +92,10 @@ const toSet = (r: SetDbRow): SetEntry => ({
   rpe: r.rpe,
   isWarmup: r.is_warmup !== 0,
   isCompleted: r.is_completed !== 0,
+  repsMax: r.reps_max,
+  amrap: r.amrap !== 0,
+  rpeTarget: r.rpe_target,
+  optional: r.optional !== 0,
 });
 
 const toSession = (r: SessionDbRow): WorkoutSession => ({

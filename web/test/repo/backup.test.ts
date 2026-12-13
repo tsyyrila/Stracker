@@ -9,12 +9,16 @@ import { getSettings, updateSettings } from '../../src/repo/settings';
 import { exerciseE1rm, exerciseLoad, muscleLoad, oneRmRows, setOneRms } from '../../src/repo/stats';
 
 const TABLES = [
-  'muscle_group', 'exercise', 'workout_template', 'template_exercise', 'template_set', 'program', 'program_slot',
+  'muscle_group', 'exercise', 'workout_template', 'template_exercise', 'template_set', 'program', 'program_slot', 'program_max', 'program_week',
   'workout_session', 'session_exercise', 'set_entry', 'bodyweight_entry', 'setting',
 ];
 
+const ORDER_BY: Record<string, string> = {
+  setting: 'key', program_max: 'program_id, exercise_id', program_week: 'program_id, week',
+};
+
 const dump = (db: TrackedDb) =>
-  Object.fromEntries(TABLES.map((t) => [t, db.all(`SELECT * FROM ${t} ORDER BY ${t === 'setting' ? 'key' : 'id'}`)]));
+  Object.fromEntries(TABLES.map((t) => [t, db.all(`SELECT * FROM ${t} ORDER BY ${ORDER_BY[t] ?? 'id'}`)]));
 
 const exerciseId = (db: TrackedDb, name: string) =>
   db.get<{ id: number }>('SELECT id FROM exercise WHERE name = ?', [name])!.id;
@@ -36,6 +40,30 @@ function addSession(db: TrackedDb, date: string, exercise: string, sets: [number
   return sid;
 }
 
+// A block whose owned template shares its name with a shared one, with prescription, notes and maxes.
+function addBlockProgram(db: TrackedDb): void {
+  const bench = exerciseId(db, 'Bench press');
+  const block = db.run("INSERT INTO program (name, active, next_position, archived, kind, training_max_percent, notes) VALUES ('Block', 0, 0, 0, 'BLOCK', 90, 'Source line')")
+    .lastInsertRowid;
+  const tpl = db.run("INSERT INTO workout_template (name, archived, program_id) VALUES ('Push', 0, ?)", [block]).lastInsertRowid;
+  const te = db.run("INSERT INTO template_exercise (template_id, exercise_id, position, notes) VALUES (?, ?, 0, 'Then back-off sets')", [
+    tpl, bench,
+  ]).lastInsertRowid;
+  db.run(
+    'INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup, reps_max, amrap, rpe_target, optional, step_offset) ' +
+      'VALUES (?, 0, 4, 85, 0, 6, 1, 8.5, 1, -1)',
+    [te],
+  );
+  db.run("INSERT INTO program_slot (program_id, position, template_id, week, label) VALUES (?, 0, ?, 1, 'Day 1')", [block, tpl]);
+  db.run("INSERT INTO program_week (program_id, week, name) VALUES (?, 1, 'Muscular conditioning')", [block]);
+  db.run('INSERT INTO program_max (program_id, exercise_id, max_kg) VALUES (?, ?, 100)', [block, bench]);
+  db.run('INSERT INTO program_max (program_id, exercise_id, max_kg) VALUES (?, ?, NULL)', [block, exerciseId(db, 'Squat')]);
+  const sid = db.get<{ id: number }>('SELECT id FROM workout_session ORDER BY id LIMIT 1')!.id;
+  const seId = db.get<{ id: number }>('SELECT id FROM session_exercise WHERE session_id = ?', [sid])!.id;
+  db.run("UPDATE session_exercise SET notes = 'Then back-off sets' WHERE id = ?", [seId]);
+  db.run('UPDATE set_entry SET reps_max = 6, amrap = 1, rpe_target = 8, optional = 1 WHERE session_exercise_id = ?', [seId]);
+}
+
 function populate(db: TrackedDb): void {
   addSession(db, '2026-11-02', 'Bench press', [[60, 10, true], [80, 5], [82.5, 5]]);
   addSession(db, '2026-11-09', 'Bench press', [[85, 5]]);
@@ -48,6 +76,7 @@ function populate(db: TrackedDb): void {
   db.run('INSERT INTO template_set (template_exercise_id, position, reps, percent_of_1rm, is_warmup) VALUES (?, 0, 5, 80, 0)', [te]);
   const prog = db.run("INSERT INTO program (name, active, next_position, archived) VALUES ('PPL', 1, 0, 0)").lastInsertRowid;
   db.run('INSERT INTO program_slot (program_id, position, template_id) VALUES (?, 0, ?)', [prog, tpl]);
+  addBlockProgram(db);
   logBodyweight('2026-11-01', 82.4);
   logBodyweight('2026-11-08', 81.9, 'morning');
   updateSettings({ unit: 'LB', highlightColor: '#1d9e75', weekStart: 'SUNDAY', defaultRestSeconds: 90, restTimerEnabled: false });
@@ -117,6 +146,51 @@ describe('backup', () => {
     ]);
     expect(getSettings()).toMatchObject({ unit: 'LB', highlightColor: '#D85A30', weekStart: 'SUNDAY', defaultRestSeconds: 60 });
     expect(db.all('SELECT * FROM muscle_group')).toHaveLength(1);
+  });
+
+  it('round-trips the block program fields', () => {
+    populate(db);
+    const file = parseBackup(exportBackup());
+    expect(file.schemaVersion).toBe(4);
+    expect(file.programMaxes).toHaveLength(2);
+    expect(file.programWeeks).toEqual([{ programId: expect.any(Number), week: 1, name: 'Muscular conditioning' }]);
+    expect(file.programs.find((p) => p.kind === 'BLOCK')).toMatchObject({ notes: 'Source line' });
+    expect(file.templates.find((t) => t.programId !== null)).toMatchObject({ name: 'Push' });
+    expect(file.templateSets.find((t) => t.amrap)).toMatchObject({ repsMax: 6, rpeTarget: 8.5, optional: true, stepOffset: -1 });
+  });
+
+  it('imports a v3 file, filling the v4 columns with their defaults', () => {
+    const v3 = JSON.stringify({
+      format: 'stracker-backup',
+      schemaVersion: 3,
+      exportedAt: '2026-12-10T10:00:00Z',
+      settings: { unit: 'KG', highlightColor: '#1D9E75', weekStart: 'MONDAY', e1rmFormula: 'EPLEY' },
+      muscleGroups: [],
+      exercises: [{ id: 1, name: 'Squat', type: 'COMPOUND', oneRmKg: 140 }],
+      templates: [{ id: 1, name: 'Legs' }],
+      templateExercises: [{ id: 1, templateId: 1, exerciseId: 1, position: 0, restSeconds: 180 }],
+      templateSets: [{ id: 1, templateExerciseId: 1, position: 0, reps: 5, percentOf1rm: 80 }],
+      programs: [{ id: 1, name: 'Rotation', active: true, nextPosition: 0 }],
+      programSlots: [{ id: 1, programId: 1, position: 0, templateId: 1 }],
+      sessions: [{ id: 1, startedAt: '2026-11-30T10:00:00Z', finishedAt: '2026-11-30T11:00:00Z', localDate: '2026-11-30' }],
+      sessionExercises: [{ id: 1, sessionId: 1, exerciseId: 1, position: 0 }],
+      sets: [{ id: 1, sessionExerciseId: 1, position: 0, weightKg: 100, reps: 5, isCompleted: true }],
+    });
+    importBackup(v3);
+    expect(db.get('SELECT kind, training_max_percent, notes FROM program')).toEqual({
+      kind: 'ROTATION', training_max_percent: 100, notes: '',
+    });
+    expect(db.get('SELECT week, label FROM program_slot')).toEqual({ week: null, label: null });
+    expect(db.get('SELECT program_id FROM workout_template')).toEqual({ program_id: null });
+    expect(db.get('SELECT notes FROM template_exercise')).toEqual({ notes: '' });
+    expect(db.get('SELECT reps_max, amrap, rpe_target, optional, step_offset FROM template_set')).toEqual({
+      reps_max: null, amrap: 0, rpe_target: null, optional: 0, step_offset: 0,
+    });
+    expect(db.get('SELECT reps_max, amrap, rpe_target, optional FROM set_entry')).toEqual({
+      reps_max: null, amrap: 0, rpe_target: null, optional: 0,
+    });
+    expect(db.all('SELECT * FROM program_max')).toEqual([]);
+    expect(db.all('SELECT * FROM program_week')).toEqual([]);
   });
 
   it('refuses an invalid file without writing anything', () => {

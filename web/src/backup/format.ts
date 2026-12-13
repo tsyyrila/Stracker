@@ -1,12 +1,12 @@
 import type {
   BodyweightEntry, E1rmFormulaId, Exercise, ExerciseMuscle, ExerciseType, MuscleGroup, MuscleRole, Program,
-  ProgramSlot, SessionExercise, SetEntry, Settings, TemplateExercise, TemplateSet, WeekStart, WeightUnit,
+  ProgramKind, ProgramMax, ProgramSlot, ProgramWeek, SessionExercise, SetEntry, Settings, TemplateExercise, TemplateSet, WeekStart, WeightUnit,
   WorkoutSession, WorkoutTemplate,
 } from '../db/types';
 import { guessExerciseType } from '../domain/exerciseType';
 
 export const BACKUP_FORMAT = 'stracker-backup';
-export const CURRENT_BACKUP_SCHEMA = 3;
+export const CURRENT_BACKUP_SCHEMA = 4;
 
 export type BackupSettings = Omit<Settings, 'lastBackupAt'>;
 
@@ -26,6 +26,8 @@ export interface BackupFile {
   templateSets: TemplateSet[];
   programs: Program[];
   programSlots: ProgramSlot[];
+  programMaxes: ProgramMax[];
+  programWeeks: ProgramWeek[];
   sessions: BackupSession[];
   sessionExercises: SessionExercise[];
   sets: SetEntry[];
@@ -42,6 +44,8 @@ export interface BackupRows {
   templateSets: TemplateSet[];
   programs: Program[];
   programSlots: ProgramSlot[];
+  programMaxes: ProgramMax[];
+  programWeeks: ProgramWeek[];
   sessions: WorkoutSession[];
   sessionExercises: SessionExercise[];
   sets: SetEntry[];
@@ -58,6 +62,7 @@ const WEEK_STARTS: WeekStart[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 
 const FORMULAS: E1rmFormulaId[] = ['EPLEY'];
 const TYPES: ExerciseType[] = ['COMPOUND', 'ISOLATION'];
 const ROLES: MuscleRole[] = ['PRIMARY', 'SECONDARY'];
+const PROGRAM_KINDS: ProgramKind[] = ['ROTATION', 'BLOCK'];
 const HEX = /^#?([0-9a-fA-F]{6})$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -149,6 +154,7 @@ const decodeTemplate = (o: Obj, p: string): WorkoutTemplate => ({
   id: id(o, p),
   name: req(o, 'name', p, asStr, TEXT),
   archived: opt(o, 'archived', p, asBool, BOOL, false),
+  programId: opt(o, 'programId', p, orNull(asInt), 'must be an integer or null', null),
 });
 
 const decodeTemplateExercise = (o: Obj, p: string): TemplateExercise => ({
@@ -157,6 +163,7 @@ const decodeTemplateExercise = (o: Obj, p: string): TemplateExercise => ({
   exerciseId: req(o, 'exerciseId', p, asInt, INT),
   position: req(o, 'position', p, asInt, INT),
   restSeconds: opt(o, 'restSeconds', p, orNull(asInt), 'must be an integer or null', null),
+  notes: opt(o, 'notes', p, asStr, TEXT, ''),
 });
 
 const decodeTemplateSet = (o: Obj, p: string): TemplateSet => ({
@@ -166,6 +173,11 @@ const decodeTemplateSet = (o: Obj, p: string): TemplateSet => ({
   reps: req(o, 'reps', p, asInt, INT),
   percentOf1rm: opt(o, 'percentOf1rm', p, orNull(asNum), 'must be a number or null', null),
   isWarmup: opt(o, 'isWarmup', p, asBool, BOOL, false),
+  repsMax: opt(o, 'repsMax', p, orNull(asInt), 'must be an integer or null', null),
+  amrap: opt(o, 'amrap', p, asBool, BOOL, false),
+  rpeTarget: opt(o, 'rpeTarget', p, orNull(asNum), 'must be a number or null', null),
+  optional: opt(o, 'optional', p, asBool, BOOL, false),
+  stepOffset: opt(o, 'stepOffset', p, asInt, INT, 0),
 });
 
 const decodeProgram = (o: Obj, p: string): Program => ({
@@ -174,6 +186,9 @@ const decodeProgram = (o: Obj, p: string): Program => ({
   active: opt(o, 'active', p, asBool, BOOL, false),
   nextPosition: opt(o, 'nextPosition', p, asInt, INT, 0),
   archived: opt(o, 'archived', p, asBool, BOOL, false),
+  kind: opt(o, 'kind', p, oneOf(PROGRAM_KINDS), 'is not a known program kind', 'ROTATION'),
+  trainingMaxPercent: opt(o, 'trainingMaxPercent', p, asNum, 'must be a number', 100),
+  notes: opt(o, 'notes', p, asStr, TEXT, ''),
 });
 
 const decodeProgramSlot = (o: Obj, p: string): ProgramSlot => ({
@@ -181,6 +196,20 @@ const decodeProgramSlot = (o: Obj, p: string): ProgramSlot => ({
   programId: req(o, 'programId', p, asInt, INT),
   position: req(o, 'position', p, asInt, INT),
   templateId: req(o, 'templateId', p, asInt, INT),
+  week: opt(o, 'week', p, orNull(asInt), 'must be an integer or null', null),
+  label: opt(o, 'label', p, orNull(asStr), 'must be text or null', null),
+});
+
+const decodeProgramMax = (o: Obj, p: string): ProgramMax => ({
+  programId: req(o, 'programId', p, asInt, INT),
+  exerciseId: req(o, 'exerciseId', p, asInt, INT),
+  maxKg: opt(o, 'maxKg', p, orNull(asNum), 'must be a number or null', null),
+});
+
+const decodeProgramWeek = (o: Obj, p: string): ProgramWeek => ({
+  programId: req(o, 'programId', p, asInt, INT),
+  week: req(o, 'week', p, asInt, INT),
+  name: req(o, 'name', p, asStr, TEXT),
 });
 
 const decodeSession = (o: Obj, p: string): BackupSession => ({
@@ -198,6 +227,7 @@ const decodeSessionExercise = (o: Obj, p: string): SessionExercise => ({
   exerciseId: req(o, 'exerciseId', p, asInt, INT),
   position: req(o, 'position', p, asInt, INT),
   restSeconds: opt(o, 'restSeconds', p, orNull(asInt), 'must be an integer or null', null),
+  notes: opt(o, 'notes', p, asStr, TEXT, ''),
 });
 
 const decodeSet = (o: Obj, p: string): SetEntry => ({
@@ -209,6 +239,10 @@ const decodeSet = (o: Obj, p: string): SetEntry => ({
   rpe: opt(o, 'rpe', p, orNull(asNum), 'must be a number or null', null),
   isWarmup: opt(o, 'isWarmup', p, asBool, BOOL, false),
   isCompleted: opt(o, 'isCompleted', p, asBool, BOOL, false),
+  repsMax: opt(o, 'repsMax', p, orNull(asInt), 'must be an integer or null', null),
+  amrap: opt(o, 'amrap', p, asBool, BOOL, false),
+  rpeTarget: opt(o, 'rpeTarget', p, orNull(asNum), 'must be a number or null', null),
+  optional: opt(o, 'optional', p, asBool, BOOL, false),
 });
 
 const decodeBodyweight = (o: Obj, p: string): BackupBodyweight => ({
@@ -233,6 +267,8 @@ function decode(f: Obj): BackupFile {
     templateSets: list(f, 'templateSets', decodeTemplateSet),
     programs: list(f, 'programs', decodeProgram),
     programSlots: list(f, 'programSlots', decodeProgramSlot),
+    programMaxes: list(f, 'programMaxes', decodeProgramMax),
+    programWeeks: list(f, 'programWeeks', decodeProgramWeek),
     sessions: list(f, 'sessions', decodeSession),
     sessionExercises: list(f, 'sessionExercises', decodeSessionExercise),
     sets: list(f, 'sets', decodeSet),
@@ -255,6 +291,8 @@ function upgrade(file: BackupFile): BackupFile {
   // v1 -> v2 only added the rest fields, which have decode defaults.
   if (f.schemaVersion < 2) f = { ...f, schemaVersion: 2 };
   if (f.schemaVersion < 3) f = upgradeV2ToV3(f);
+  // v3 -> v4 only added fields and the program maxes list, which have decode defaults.
+  if (f.schemaVersion < 4) f = { ...f, schemaVersion: 4 };
   return f;
 }
 
@@ -270,9 +308,11 @@ function uniqueIds<T>(name: string, rows: T[], idOf: (r: T) => number): Set<numb
   return set;
 }
 
-function uniqueNames(name: string, names: string[]): void {
+// `scopes` (one per name) makes a name unique only within its scope, like a program's own templates.
+function uniqueNames(name: string, names: string[], scopes?: (number | null)[]): void {
   if (names.some((n) => n.trim() === '')) fail(`${name} has an empty name`);
-  if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) fail(`duplicate name in ${name}`);
+  const keys = names.map((n, i) => `${scopes?.[i] ?? 0}:${n.toLowerCase()}`);
+  if (new Set(keys).size !== keys.length) fail(`duplicate name in ${name}`);
 }
 
 interface IdSets {
@@ -305,7 +345,24 @@ function validateIds(f: BackupFile): IdSets {
 function validateNames(f: BackupFile): void {
   uniqueNames('muscleGroups', f.muscleGroups.map((r) => r.name));
   uniqueNames('exercises', f.exercises.map((r) => r.name));
-  uniqueNames('templates', f.templates.map((r) => r.name));
+  uniqueNames('templates', f.templates.map((r) => r.name), f.templates.map((r) => r.programId));
+}
+
+function validateProgramMaxes(f: BackupFile, ids: IdSets): void {
+  for (const r of f.programMaxes) {
+    if (!ids.programs.has(r.programId) || !ids.exercises.has(r.exerciseId)) fail('program max points nowhere');
+  }
+  const pairs = f.programMaxes.map((r) => `${r.programId}:${r.exerciseId}`);
+  if (new Set(pairs).size !== pairs.length) fail('duplicate program max');
+}
+
+function validateProgramWeeks(f: BackupFile, ids: IdSets): void {
+  for (const r of f.programWeeks) {
+    if (!ids.programs.has(r.programId)) fail('program week points nowhere');
+    if (r.week < 1) fail('program week number must be at least 1');
+  }
+  const pairs = f.programWeeks.map((r) => `${r.programId}:${r.week}`);
+  if (new Set(pairs).size !== pairs.length) fail('duplicate program week');
 }
 
 function validateReferences(f: BackupFile, ids: IdSets): void {
@@ -313,6 +370,9 @@ function validateReferences(f: BackupFile, ids: IdSets): void {
   if (new Set(pairs).size !== pairs.length) fail('duplicate exercise muscle mapping');
   for (const r of f.exerciseMuscles) {
     if (!ids.exercises.has(r.exerciseId) || !ids.muscles.has(r.muscleGroupId)) fail('exercise muscle mapping points nowhere');
+  }
+  for (const r of f.templates) {
+    if (r.programId !== null && !ids.programs.has(r.programId)) fail('template owner points nowhere');
   }
   for (const r of f.templateExercises) {
     if (!ids.templates.has(r.templateId) || !ids.exercises.has(r.exerciseId)) fail('template exercise points nowhere');
@@ -323,6 +383,12 @@ function validateReferences(f: BackupFile, ids: IdSets): void {
   for (const r of f.programSlots) {
     if (!ids.programs.has(r.programId) || !ids.templates.has(r.templateId)) fail('program slot points nowhere');
   }
+  const blocks = new Set(f.programs.filter((p) => p.kind === 'BLOCK').map((p) => p.id));
+  for (const r of f.programSlots) {
+    if (blocks.has(r.programId) && r.week === null) fail('block program slot has no week');
+  }
+  validateProgramMaxes(f, ids);
+  validateProgramWeeks(f, ids);
   for (const r of f.sessions) {
     if (r.templateId !== null && !ids.templates.has(r.templateId)) fail('session template points nowhere');
   }
@@ -405,6 +471,8 @@ export function rowsToBackup(
     templateSets: rows.templateSets,
     programs: rows.programs,
     programSlots: rows.programSlots,
+    programMaxes: rows.programMaxes,
+    programWeeks: rows.programWeeks,
     sessions: rows.sessions.map((s) => ({
       ...s,
       startedAt: new Date(s.startedAt).toISOString(),
@@ -428,6 +496,8 @@ export function backupToRows(file: BackupFile): ParsedBackup {
       templateSets: file.templateSets,
       programs: file.programs,
       programSlots: file.programSlots,
+      programMaxes: file.programMaxes,
+      programWeeks: file.programWeeks,
       sessions: file.sessions.map((s) => ({
         ...s,
         startedAt: Date.parse(s.startedAt),

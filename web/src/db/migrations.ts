@@ -1,5 +1,5 @@
 import type { Db } from './sqlite';
-import { SCHEMA_V1 } from './schema';
+import { SCHEMA_V1, SCHEMA_V2 } from './schema';
 
 interface Migration {
   version: number;
@@ -12,6 +12,12 @@ export const MIGRATIONS: Migration[] = [
     version: 1,
     up(db) {
       for (const sql of SCHEMA_V1) db.run(sql);
+    },
+  },
+  {
+    version: 2,
+    up(db) {
+      for (const sql of SCHEMA_V2) db.run(sql);
     },
   },
 ];

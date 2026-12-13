@@ -1,10 +1,19 @@
 import { getDb } from '../db/connection';
 import type { Db } from '../db/sqlite';
-import type { Program } from '../db/types';
+import type { Program, ProgramKind } from '../db/types';
 import { plannedSets, type MuscleTarget, type PlannedExercise } from '../domain/weeklyLoad';
 import { listAllMappings, type RemoveResult } from './library';
 
-interface ProgramDbRow { id: number; name: string; active: number; next_position: number; archived: number }
+interface ProgramDbRow {
+  id: number;
+  name: string;
+  active: number;
+  next_position: number;
+  archived: number;
+  kind: ProgramKind;
+  training_max_percent: number;
+  notes: string;
+}
 interface SlotDbRow { id: number; program_id: number; position: number; template_id: number }
 
 const toProgram = (r: ProgramDbRow): Program => ({
@@ -13,6 +22,9 @@ const toProgram = (r: ProgramDbRow): Program => ({
   active: r.active !== 0,
   nextPosition: r.next_position,
   archived: r.archived !== 0,
+  kind: r.kind,
+  trainingMaxPercent: r.training_max_percent,
+  notes: r.notes,
 });
 
 export interface ProgramSummary extends Program { slotCount: number }

@@ -233,7 +233,7 @@ Objective is now `npm run typecheck` and `npm run lint`.
 
 | ID | Task | Role | Model | Effort | Wave | Depends on | Writes | Why this tier | Status |
 |----|------|------|-------|--------|------|------------|--------|---------------|--------|
-| P1 | Schema, types, backup v4 | senior-developer | sonnet | high | 1 | port done | `src/db/schema.ts`, `migrations.ts`, `types.ts`, `sqlite.ts`, `src/backup/format.ts`, `src/repo/backup.ts`, `test/db/*`, `test/domain/backupFormat.test.ts`, `test/repo/backup.test.ts` | migration on user data; backup compatibility | pending |
+| P1 | Schema, types, backup v4 | senior-developer | sonnet | high | 1 | port done | `src/db/schema.ts`, `migrations.ts`, `types.ts`, `sqlite.ts`, `src/backup/format.ts`, `src/repo/backup.ts`, `test/db/*`, `test/domain/backupFormat.test.ts`, `test/repo/backup.test.ts` | migration on user data; backup compatibility | done |
 | P2 | Set prescription | developer | sonnet | — | 2 | P1 | `src/domain/numbers.ts`, `src/repo/templates.ts`, `src/repo/sessions.ts`, `src/db/client.ts`, `src/ui/program/*SetRow*`, `src/ui/program/setSummary.ts`, `src/ui/workout/SetRow*`, tests | columns exist; UI along existing rows | pending |
 | P3 | Block programs | senior-developer | sonnet | high | 3 | P2 | `src/repo/programs.ts`, `templates.ts`, `sessions.ts`, `src/db/client.ts`, `src/ui/program/*`, `src/ui/workout/NextTemplate*`, tests | finite marker, ownership, weight resolution; silent if wrong | pending |
 | P4 | Program library + importer | developer | sonnet | — | 4 | P3 | `seed/programs/*.json`, `src/repo/programLibrary.ts`, `src/db/client.ts`, `src/db/dispatch.ts`, `src/db/repos.ts`, `src/ui/program/ProgramsHome*`, `src/ui/program/LibrarySheet*`, tests | importer over P3's repo functions | pending |
@@ -301,3 +301,10 @@ history, user confirms per lift before writing `exercise.one_rm_kg`).
 ### P7 — Docs
 
 Spec: phase 7. Web-only divergence (schema, backup v4) noted where ARCHITECTURE/README describe shared data.
+
+### Notes from P1 (for later phases)
+
+- Migration 2 also has `program.notes` and `program_week(program_id, week, name)` (week titles; no row = "Week N"),
+  both in backup v4 (`programWeeks`). P3 edits week titles; P4 fills both from the JSON `notes` and week `name`.
+- Repo INSERTs rely on column defaults: duplicating a template or program does not copy the new columns yet. P2
+  (prescription columns, exercise notes, step offset) and P3 (ownership, weeks, maxes) make the copies complete.
