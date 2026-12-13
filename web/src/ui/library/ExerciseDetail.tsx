@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../../db/client';
 import type { ExerciseType, MuscleRole } from '../../db/types';
 import { exerciseTypeLabel } from '../../domain/exerciseType';
+import { groupMuscles } from '../../domain/muscleRegions';
 import { back } from '../../router';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
@@ -18,7 +19,9 @@ import styles from './ExerciseDetail.module.css';
 
 const EXERCISE_TYPES: ExerciseType[] = ['COMPOUND', 'ISOLATION'];
 
-const nextRole = (role: MuscleRole | undefined): MuscleRole | null =>
+const ROLE_LABEL: Record<MuscleRole, string> = { PRIMARY: 'primary', SECONDARY: 'secondary' };
+
+const nextRole =(role: MuscleRole | undefined): MuscleRole | null =>
   role === undefined ? 'PRIMARY' : role === 'PRIMARY' ? 'SECONDARY' : null;
 
 interface ExerciseDetailProps {
@@ -99,23 +102,41 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
                 ))}
               </LogChipRow>
 
-              <div className={styles.label}>
-                <LogLabel text="Muscles · tap: primary, again: secondary, again: none" />
+              <div className={styles.musclesLabel}>
+                <LogLabel text="Muscles" />
+                <span className={styles.legend}>
+                  <span className={styles.legendItem}>
+                    <span className={`${styles.swatch} ${styles.swatchPrimary}`} />
+                    primary
+                  </span>
+                  <span className={styles.legendItem}>
+                    <span className={`${styles.swatch} ${styles.swatchSecondary}`} />
+                    secondary
+                  </span>
+                </span>
               </div>
-              <div className={styles.muscles}>
-                {muscles.map((m) => {
-                  const role = roles.get(m.id);
-                  const suffix = role === 'PRIMARY' ? ' · primary' : role === 'SECONDARY' ? ' · secondary' : '';
-                  return (
-                    <LogChip
-                      key={m.id}
-                      text={m.name + suffix}
-                      selected={role !== undefined}
-                      onClick={() => attempt(() => api.library.setExerciseMuscleRole(id, m.id, nextRole(role)))}
-                    />
-                  );
-                })}
-              </div>
+              {groupMuscles(muscles).map((group) => (
+                <div key={group.label}>
+                  <div className={styles.groupLabel}>
+                    <LogLabel text={group.label} />
+                  </div>
+                  <div className={styles.muscles}>
+                    {group.muscles.map((m) => {
+                      const role = roles.get(m.id);
+                      return (
+                        <LogChip
+                          key={m.id}
+                          text={m.name}
+                          ariaLabel={role ? `${m.name}, ${ROLE_LABEL[role]}` : m.name}
+                          selected={role !== undefined}
+                          tone={role === 'SECONDARY' ? 'tonal' : 'accent'}
+                          onClick={() => attempt(() => api.library.setExerciseMuscleRole(id, m.id, nextRole(role)))}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
 
               <div className={styles.label}>
                 <LogLabel text="Actions" />

@@ -92,6 +92,7 @@ One deliberate exception to "same as before": the Settings screen is ported stra
 | T8 | History and library screens | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/history/*`, `src/ui/library/*` | port along settled patterns | done |
 | T10 | Settings screens, ported into the new settings layout | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/settings/*`, `test/ui/ColorEditor.test.tsx` | layout fully specified; ColorEditor sync is the one subtle part, covered by a test | done |
 | T9 | Integration, UI tests, docs | developer | sonnet | — | 3 | T5–T8, T10 | anything needed to build; `test/ui/*`; `ARCHITECTURE.md`, `README.md` web sections | fixing seams between parallel tasks | done |
+| T11 | Muscle picker grouped by body region | developer | sonnet | — | 3 | T9 | `src/domain/muscleRegions.ts`, `test/domain/muscleRegions.test.ts`, `src/ui/common/LogChip.*`, `src/ui/library/ExerciseDetail.*` | fully specified in muscle-picker.md | done |
 | R | Review of the whole port | code-reviewer | sonnet | — | 3 | T9 | — | lean profile: one review at the end | pending |
 
 After R the architect runs the app in the browser pane and walks every screen before reporting.
@@ -558,6 +559,28 @@ and move the helpers to `ui/workout/actions.ts`. Replace the inline weight/reps/
 
 **Out of scope:** behaviour changes, Android, the GitHub workflow (it already runs `npm ci`, `npm test`,
 `npm run build`).
+
+---
+
+### T11 — Muscle picker grouped by body region
+
+Added during wave 3 at the user's request (via the exercise-page session). Runs after T9, alongside the review;
+the architect re-runs all four checks afterwards.
+
+**Writes:** `web/src/domain/muscleRegions.ts` (new), `web/test/domain/muscleRegions.test.ts` (new),
+`web/src/ui/common/LogChip.tsx`, `web/src/ui/common/LogChip.module.css`, `web/src/ui/library/ExerciseDetail.tsx`,
+`web/src/ui/library/ExerciseDetail.module.css`
+**Reads:** `.claude/plans/muscle-picker.md` (the spec — read it in full), `web/src/ui/common/theme.ts`,
+`web/src/ui/common/theme.css`, `web/src/ui/common/LogLabel.tsx`, `seed/library.json` (seed muscle names)
+
+**Goal:** implement `muscle-picker.md` exactly: grouped muscle chips on the exercise page, primary/secondary by
+color via a new `LogChip` `tone` prop, no role text suffix.
+
+**Acceptance:** as in `muscle-picker.md`, plus `npx eslint` clean on the written files and
+`npm test -- test/domain/muscleRegions.test.ts` passing. Existing `LogChip` callers render unchanged (the new props
+are optional).
+
+**Out of scope:** Android, schema, Library list, Muscle detail screen, the tap cycle.
 
 ---
 

@@ -23,3 +23,9 @@
   border-color: var(--accent);
   color: var(--on-accent);
 }
+
+.tonal {
+  background: var(--accent-container);
+  border-color: var(--accent);
+  color: var(--on-accent-container);
+}
