@@ -1,5 +1,5 @@
-// Migration 1: Room schema 3 (android/app/schemas/.../3.json) plus the web-only `setting` table. Frozen; later
-// migrations are web-only and Android stays at backup schema 3.
+// Migration 1: the original schema (once the Android app's Room schema 3) plus the `setting` table. Frozen; changes
+// go in a new migration.
 export const SCHEMA_V1: string[] = [
   'CREATE TABLE IF NOT EXISTS `muscle_group` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `archived` INTEGER NOT NULL)',
   'CREATE UNIQUE INDEX IF NOT EXISTS `index_muscle_group_name` ON `muscle_group` (`name`)',

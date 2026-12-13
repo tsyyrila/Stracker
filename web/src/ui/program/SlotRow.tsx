@@ -40,10 +40,10 @@ export function SlotRow({ programId, slot, index, isNext }: SlotRowProps) {
             <span className={classNames(styles.note, isNext && styles.next)}>{isNext ? 'Next' : 'Tap to make next'}</span>
           </span>
         </button>
-        <RowIconButton label="Edit template" onClick={() => navigate(`/programs/template/${slot.templateId}`)}>
+        <RowIconButton label="Edit workout" onClick={() => navigate(`/programs/template/${slot.templateId}`)}>
           <Icon name="edit" size={20} />
         </RowIconButton>
-        <RowIconButton label="Remove from rotation" onClick={() => void attempt(() => api.programs.removeSlot(slot.id))}>
+        <RowIconButton label="Remove from train cycle" onClick={() => void attempt(() => api.programs.removeSlot(slot.id))}>
           <Icon name="x" size={20} />
         </RowIconButton>
       </div>

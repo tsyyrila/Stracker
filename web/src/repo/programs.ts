@@ -495,7 +495,7 @@ export function addSlot(programId: number, templateId: number, week: number | nu
     const block = program.kind === 'BLOCK';
     if (block) validWeek(week ?? 0);
     const owner = db.get<{ program_id: number | null }>('SELECT program_id FROM workout_template WHERE id = ?', [templateId])?.program_id;
-    if (owner != null && owner !== programId) throw new Error('The template belongs to another program');
+    if (owner != null && owner !== programId) throw new Error('The workout belongs to another program');
     const slots = slotsOf(db, programId);
     const finished = isFinished(program, slots.length);
     const slotId = db.run('INSERT INTO program_slot (program_id, position, template_id, week, label) VALUES (?, ?, ?, ?, ?)', [

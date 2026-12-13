@@ -1,0 +1,11 @@
+{
+  "name": "Pull",
+  "exercises": [
+    { "exercise": "Deadlift", "sets": [{ "count": 3, "reps": 5, "repsMax": 8 }] },
+    { "exercise": "Barbell row", "sets": [{ "count": 3, "reps": 5, "repsMax": 8 }] },
+    { "exercise": "Lat pulldown", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] },
+    { "exercise": "Reverse pec deck", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] },
+    { "exercise": "Barbell curl", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] },
+    { "exercise": "Hammer curl", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] }
+  ]
+}

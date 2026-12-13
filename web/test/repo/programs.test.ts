@@ -216,7 +216,7 @@ describe('templates', () => {
     expect(listTemplateSummaries().map((s) => s.name)).toEqual(['Upper', 'Upper (copy 2)', 'Upper (copy)']);
     expect(getTemplateDetail(copy)!.exercises[0].sets.map((s) => [s.reps, s.percentOf1rm])).toEqual([[5, null], [3, 85]]);
     expect(copy2).not.toBe(copy);
-    expect(() => createTemplate('Upper')).toThrow('A template named "Upper" already exists');
+    expect(() => createTemplate('Upper')).toThrow('A workout named "Upper" already exists');
     expect(() => renameTemplate(copy, 'Upper')).toThrow(/already exists/);
   });
 

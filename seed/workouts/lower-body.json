@@ -1,0 +1,11 @@
+{
+  "name": "Lower body",
+  "exercises": [
+    { "exercise": "Squat", "sets": [{ "count": 3, "reps": 5, "repsMax": 8 }] },
+    { "exercise": "Romanian deadlift", "sets": [{ "count": 3, "reps": 5, "repsMax": 8 }] },
+    { "exercise": "Leg press", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] },
+    { "exercise": "Lying leg curl", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] },
+    { "exercise": "Leg extension", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] },
+    { "exercise": "Seated calf raise", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] }
+  ]
+}

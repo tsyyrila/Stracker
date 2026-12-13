@@ -139,7 +139,7 @@ export function SettingsMain() {
         />
 
         <div className={styles.label}><LogLabel text="Training" /></div>
-        <LinkRow label="1RM per exercise" hint="Used by template percentages" onClick={() => navigate('/settings/one-rm')} />
+        <LinkRow label="1RM per exercise" hint="Used by percentages in workouts" onClick={() => navigate('/settings/one-rm')} />
 
         <div className={styles.label}><LogLabel text="Appearance" /></div>
         <ColorEditor value={settings.highlightColor} onChange={(highlightColor) => void update({ highlightColor })} />

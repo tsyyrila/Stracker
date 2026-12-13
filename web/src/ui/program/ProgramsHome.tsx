@@ -18,7 +18,8 @@ import { TopAction } from '../common/TopAction';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { ActionSheet } from '../workout/ActionSheet';
-import { LibrarySheet } from './LibrarySheet';
+import { DefaultPrograms } from './DefaultPrograms';
+import { DefaultWorkouts } from './DefaultWorkouts';
 import styles from './ProgramsHome.module.css';
 import { TabRow } from './TabRow';
 
@@ -29,12 +30,11 @@ interface ProgramsHomeProps {
   onTabChange: (tab: number) => void;
 }
 
-/** The program list ("Rotation" tab) and the template list ("Templates" tab). */
+/** The program list ("Train cycle" tab) and the workout list ("Workouts" tab). */
 export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
   const [showArchived, setShowArchived] = useState(false);
   const [choosingKind, setChoosingKind] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [browsingLibrary, setBrowsingLibrary] = useState(false);
   const [newKind, setNewKind] = useState<ProgramKind>('ROTATION');
   const programs = useLiveQuery(['program', 'program_slot', 'program_week'], () => api.programs.listPrograms(), []);
   const templates = useLiveQuery(
@@ -68,22 +68,27 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
         title="Programs"
         actions={
           <>
-            {isRotation && <TopAction icon="library" label="Add from library" onClick={() => setBrowsingLibrary(true)} />}
-            <TopAction icon="plus" label={isRotation ? 'New program' : 'New template'} onClick={() => (isRotation ? setChoosingKind(true) : setCreating(true))} />
+            <TopAction icon="plus" label={isRotation ? 'New program' : 'New workout'} onClick={() => (isRotation ? setChoosingKind(true) : setCreating(true))} />
             <MainActions />
           </>
         }
       />
-      <TabRow tabs={['Rotation', 'Templates']} selected={tab} onSelect={onTabChange} />
+      <TabRow tabs={['Train cycle', 'Workouts']} selected={tab} onSelect={onTabChange} />
       <div className="screen-body">
         {isRotation ? (
-          programs && <ProgramList programs={programs} />
+          programs && (
+            <>
+              <ProgramList programs={programs} />
+              <DefaultPrograms />
+            </>
+          )
         ) : (
           <>
             <LogChipRow>
               <LogChip text="Show archived" selected={showArchived} onClick={() => setShowArchived(!showArchived)} />
             </LogChipRow>
             {templates && <TemplateList templates={shownTemplates} />}
+            <DefaultWorkouts />
           </>
         )}
       </div>
@@ -91,15 +96,14 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
         open={choosingKind}
         title="New program"
         actions={[
-          { label: 'Rotation: workouts in a loop', onClick: () => startCreating('ROTATION') },
+          { label: 'Train cycle: workouts in a loop', onClick: () => startCreating('ROTATION') },
           { label: 'Block: weeks and days, ends after the last day', onClick: () => startCreating('BLOCK') },
         ]}
         onClose={() => setChoosingKind(false)}
       />
-      <LibrarySheet open={browsingLibrary} onClose={() => setBrowsingLibrary(false)} />
       <TextPrompt
         open={creating}
-        title={isRotation ? (newKind === 'BLOCK' ? 'New block program' : 'New program') : 'New template'}
+        title={isRotation ? (newKind === 'BLOCK' ? 'New block program' : 'New program') : 'New workout'}
         label="Name"
         confirmLabel="Create"
         onConfirm={create}
@@ -124,14 +128,14 @@ function programSummary(p: ProgramSummary) {
   }
   return (
     <>
-      <MonoText text={String(p.slotCount)} /> workout{p.slotCount === 1 ? '' : 's'} in rotation
+      <MonoText text={String(p.slotCount)} /> workout{p.slotCount === 1 ? '' : 's'} in train cycle
     </>
   );
 }
 
 function ProgramList({ programs }: ProgramListProps) {
   if (programs.length === 0) {
-    return <EmptyState text="No programs yet. Create one and add templates to its rotation." />;
+    return <EmptyState text="No programs yet. Create one with + or add a default program below." />;
   }
   return (
     <>
@@ -159,7 +163,7 @@ interface TemplateListProps {
 }
 
 function TemplateList({ templates }: TemplateListProps) {
-  if (templates.length === 0) return <EmptyState text="No templates yet." />;
+  if (templates.length === 0) return <EmptyState text="No workouts yet. Create one with + or add a default workout below." />;
   return (
     <>
       {templates.map((t) => (

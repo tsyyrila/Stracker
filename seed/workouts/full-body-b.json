@@ -1,0 +1,10 @@
+{
+  "name": "Full body B",
+  "exercises": [
+    { "exercise": "Deadlift", "sets": [{ "count": 3, "reps": 5, "repsMax": 8 }] },
+    { "exercise": "Overhead press", "sets": [{ "count": 3, "reps": 5, "repsMax": 8 }] },
+    { "exercise": "Lat pulldown", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] },
+    { "exercise": "Leg press", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] },
+    { "exercise": "Dumbbell curl", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] }
+  ]
+}

@@ -146,7 +146,7 @@ export function OneRmScreen() {
       <ConfirmDialog
         open={confirm === 'clear'}
         title="Clear all 1RM values"
-        text={`Remove the 1RM from the ${clearable.length} exercises${scope} that have one? Templates then fall back to the weights of the last session.`}
+        text={`Remove the 1RM from the ${clearable.length} exercises${scope} that have one? Saved workouts then fall back to the weights of the last session.`}
         confirmLabel="Clear all"
         danger
         onConfirm={clearAll}

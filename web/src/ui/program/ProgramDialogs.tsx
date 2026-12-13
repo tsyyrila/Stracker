@@ -46,7 +46,7 @@ export function ProgramDialogs({ id, name, isBlock, unit, open, onClose }: Progr
         text={
           isBlock
             ? 'The program, its weeks, days and maxes are deleted. History is kept.'
-            : 'The program and its rotation are deleted. Templates and history are kept.'
+            : 'The program and its train cycle are deleted. Workouts and history are kept.'
         }
         confirmLabel="Delete"
         danger

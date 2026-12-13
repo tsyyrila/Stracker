@@ -1,0 +1,10 @@
+{
+  "name": "Full body A",
+  "exercises": [
+    { "exercise": "Squat", "sets": [{ "count": 3, "reps": 5, "repsMax": 8 }] },
+    { "exercise": "Bench press", "sets": [{ "count": 3, "reps": 5, "repsMax": 8 }] },
+    { "exercise": "Barbell row", "sets": [{ "count": 3, "reps": 5, "repsMax": 8 }] },
+    { "exercise": "Dumbbell lateral raise", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] },
+    { "exercise": "Triceps pushdown", "sets": [{ "count": 3, "reps": 8, "repsMax": 12 }] }
+  ]
+}

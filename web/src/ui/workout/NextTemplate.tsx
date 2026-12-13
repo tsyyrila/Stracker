@@ -41,12 +41,16 @@ export function NextTemplate({ template, programName, blockLabel, position, slot
         <LogLabel text={blockLabel ? `Next · ${programName ?? ''} · ${blockLabel}` : `Next · ${programName ?? ''} ${position}/${slotCount}`} />
         <h2 className={styles.heading}>{template.name}</h2>
       </RuleBlock>
-      {(preview ?? []).map((ex) => (
-        <LogRow key={ex.id}>
-          <span className={styles.name}>{ex.name}</span>
-          <MonoText text={previewSummary(ex, unit)} color="var(--on-surface-variant)" />
-        </LogRow>
-      ))}
+      {preview && preview.length > 0 && (
+        <div className={styles.details} role="group" aria-label="Exercises in this workout">
+          {preview.map((ex, i) => (
+            <LogRow key={ex.id} divider={i < preview.length - 1}>
+              <span className={styles.name}>{ex.name}</span>
+              <MonoText text={previewSummary(ex, unit)} color="var(--on-surface-variant)" />
+            </LogRow>
+          ))}
+        </div>
+      )}
       <div className={styles.actions}>
         <PrimaryButton
           className={styles.grow}

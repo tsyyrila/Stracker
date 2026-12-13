@@ -86,7 +86,7 @@ function withUniqueName<T>(name: string, write: () => T): T {
     return write();
   } catch (e) {
     if (e instanceof Error && /UNIQUE constraint failed/.test(e.message)) {
-      throw new Error(`A template named "${name}" already exists`, { cause: e });
+      throw new Error(`A workout named "${name}" already exists`, { cause: e });
     }
     throw e;
   }
@@ -238,7 +238,7 @@ export function duplicateTemplate(id: number, newName?: string): number {
   const db = getDb();
   return db.tx(() => {
     const source = getTemplateDetail(id);
-    if (!source) throw new Error(`Template ${id} not found`);
+    if (!source) throw new Error(`Workout ${id} not found`);
     const name = newName !== undefined ? cleanName(newName) : freeCopyName(db, source.template.name);
     const newId = withUniqueName(name, () =>
       db.run('INSERT INTO workout_template (name, archived) VALUES (?, 0)', [name]).lastInsertRowid,

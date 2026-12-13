@@ -77,7 +77,7 @@ export function TemplateEditor({ id }: TemplateEditorProps) {
   return (
     <div className="screen">
       <TopBar
-        title={detail?.template.name ?? 'Template'}
+        title={detail?.template.name ?? 'Workout'}
         onBack={() => back('/programs')}
         actions={
           detail && (
@@ -90,7 +90,7 @@ export function TemplateEditor({ id }: TemplateEditorProps) {
         }
       />
       <div className="screen-body">
-        {detail === null && <EmptyState text="Template not found" />}
+        {detail === null && <EmptyState text="Workout not found" />}
         {detail && (
           <>
             {detail.template.archived && (
@@ -138,7 +138,7 @@ export function TemplateEditor({ id }: TemplateEditorProps) {
       />
       <TextPrompt
         open={renaming}
-        title="Rename template"
+        title="Rename workout"
         label="Name"
         initial={detail?.template.name ?? ''}
         onConfirm={(name) => {
@@ -149,11 +149,11 @@ export function TemplateEditor({ id }: TemplateEditorProps) {
       />
       <ConfirmDialog
         open={removing}
-        title="Delete template"
+        title="Delete workout"
         text={
           owned
-            ? 'The day is removed from its program. If a workout was started from it, it is archived instead.'
-            : 'If a workout was started from this template it is archived instead. Otherwise it is deleted and removed from every program rotation.'
+            ? 'The day is removed from its program. If it has been logged in history, it is archived instead.'
+            : 'If it has been logged in history, it is archived instead. Otherwise it is deleted and removed from every train cycle.'
         }
         confirmLabel="Delete"
         danger

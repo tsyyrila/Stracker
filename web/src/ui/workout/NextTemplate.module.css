@@ -9,6 +9,15 @@
   font-weight: 500;
 }
 
+/* A filled, rounded panel sets the plan apart from the heading above and the buttons below. */
+.details {
+  margin: 8px 16px 0;
+  border: var(--hairline) solid var(--outline-variant);
+  border-radius: 16px;
+  background: var(--surface-variant);
+  overflow: hidden;
+}
+
 .name {
   flex: 1;
   min-width: 0;

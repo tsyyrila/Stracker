@@ -1,27 +1,9 @@
 import { getDb } from '../db/connection';
 import type { ProgramKind } from '../db/types';
-import { listExercises, createExercise, getExercise, setExerciseArchived } from './library';
+import { getExercise } from './library';
+import { addExerciseTo, resolveExercise, type LibraryExercise } from './libraryExercises';
 import { addSlot, createProgram, programMaxBases, setProgramMax, setProgramNotes, setTrainingMaxPercent, setWeekName } from './programs';
-import { addExercise, addSet, createTemplate, removeSet, setExerciseNotes, updateSet } from './templates';
-
-export interface LibrarySet {
-  /** Expands to this many identical sets; default 1. */
-  count?: number;
-  reps: number;
-  repsMax?: number;
-  amrap?: boolean;
-  rpe?: number;
-  optional?: boolean;
-  percent?: number;
-  stepOffset?: number;
-}
-
-export interface LibraryExercise {
-  exercise: string;
-  rest?: number;
-  notes?: string;
-  sets: LibrarySet[];
-}
+import { createTemplate } from './templates';
 
 export interface LibraryProgram {
   name: string;
@@ -70,52 +52,6 @@ function freeProgramName(name: string): string {
   const candidate = () => (n === 1 ? name : `${name} (${n})`);
   while (taken.has(candidate())) n++;
   return candidate();
-}
-
-/** The exercise with this name (case-insensitive), unarchived, or a new one. */
-function resolveExercise(name: string): number {
-  const wanted = name.trim().toLowerCase();
-  const match = listExercises(true).find((e) => e.name.toLowerCase() === wanted);
-  if (!match) return createExercise(name);
-  if (match.archived) setExerciseArchived(match.id, false);
-  return match.id;
-}
-
-function fillSets(templateExerciseId: number, sets: LibrarySet[]): void {
-  const prescriptions = sets.flatMap((s) => Array.from({ length: s.count ?? 1 }, () => s));
-  prescriptions.forEach((s, i) => {
-    const setId = i === 0 ? firstSetId(templateExerciseId) : addSet(templateExerciseId, s.reps);
-    updateSet(setId, {
-      reps: s.reps,
-      repsMax: s.repsMax ?? null,
-      percentOf1rm: s.percent ?? null,
-      amrap: s.amrap ?? false,
-      rpeTarget: s.rpe ?? null,
-      optional: s.optional ?? false,
-      stepOffset: s.stepOffset ?? 0,
-    });
-  });
-  if (prescriptions.length === 0) removeSet(firstSetId(templateExerciseId));
-}
-
-// addExercise creates one starter set; it becomes the first prescribed set.
-function firstSetId(templateExerciseId: number): number {
-  const row = getDb().get<{ id: number }>('SELECT id FROM template_set WHERE template_exercise_id = ? ORDER BY position LIMIT 1', [
-    templateExerciseId,
-  ]);
-  if (!row) throw new Error('Template exercise has no starter set');
-  return row.id;
-}
-
-function addExerciseTo(templateId: number, item: LibraryExercise): void {
-  const exerciseId = resolveExercise(item.exercise);
-  const templateExerciseId = addExercise(templateId, exerciseId);
-  if (item.notes) setExerciseNotes(templateExerciseId, item.notes);
-  // Isolation exercises carry no rest.
-  if (item.rest !== undefined && getExercise(exerciseId)?.type !== 'ISOLATION') {
-    getDb().run('UPDATE template_exercise SET rest_seconds = ? WHERE id = ?', [item.rest, templateExerciseId]);
-  }
-  fillSets(templateExerciseId, item.sets);
 }
 
 /** Creates a program from a library file inside one transaction; a failure leaves nothing behind. */

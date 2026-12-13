@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Exercise, WeightUnit } from '../../db/types';
 import type { ChartRange } from '../../domain/chartRange';
-import { EmptyState } from '../common/EmptyState';
+import { BigThree } from './BigThree';
 import { E1rmResults } from './E1rmResults';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseSelector } from './ExerciseSelector';
@@ -31,7 +31,7 @@ export function E1rmTab({ unit, exercises }: E1rmTabProps) {
     <>
       <ExerciseSelector name={name} onClick={() => setPicking(true)} />
       {exerciseId === null ? (
-        <EmptyState text="Pick an exercise to see its estimated 1RM over time." />
+        <BigThree unit={unit} onPick={pickExercise} />
       ) : (
         <E1rmResults
           key={exerciseId}

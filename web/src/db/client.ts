@@ -152,6 +152,7 @@ export const api = {
     'setWeekName',
   ]),
   programLibrary: bindModule('programLibrary')(['addFromLibrary', 'listLibraryPrograms']),
+  workoutLibrary: bindModule('workoutLibrary')(['addWorkoutFromLibrary', 'listLibraryWorkouts']),
   sessions: bindModule('sessions')([
     'addExercise',
     'addSet',
@@ -178,7 +179,7 @@ export const api = {
     'updateSet',
   ]),
   bodyweight: bindModule('bodyweight')(['deleteBodyweight', 'editBodyweight', 'listBodyweight', 'logBodyweight']),
-  stats: bindModule('stats')(['exerciseE1rm', 'exerciseLoad', 'muscleLoad', 'oneRmRows', 'setOneRms']),
+  stats: bindModule('stats')(['exerciseE1rm', 'exerciseLoad', 'getBigThree', 'muscleLoad', 'oneRmRows', 'setOneRms']),
   backup: bindModule('backup')(['exportBackup', 'importBackup', 'inspectBackup']),
   csvImport: bindModule('csvImport')(['importCsv', 'previewCsv', 'readCsv']),
 };

@@ -63,7 +63,7 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
     setDeleting(false);
     const result = await attempt(() => api.library.removeExercise(id));
     if (result === 'deleted') back('/library');
-    else if (result === 'archived') showToast('Used in history or templates, so it was archived instead');
+    else if (result === 'archived') showToast('Used in history or saved workouts, so it was archived instead');
   }
 
   return (
@@ -167,7 +167,7 @@ export function ExerciseDetail({ id }: ExerciseDetailProps) {
       <ConfirmDialog
         open={deleting}
         title="Delete exercise"
-        text="If history or templates use it, it is archived instead."
+        text="If history or saved workouts use it, it is archived instead."
         confirmLabel="Delete"
         danger
         onConfirm={remove}

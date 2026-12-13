@@ -1,0 +1,18 @@
+.pie {
+  display: block;
+  width: min(60vw, 200px);
+  height: auto;
+  margin: 16px auto 8px;
+}
+
+.s0 {
+  fill: var(--accent);
+}
+
+.s1 {
+  fill: var(--ok);
+}
+
+.s2 {
+  fill: var(--on-surface-variant);
+}

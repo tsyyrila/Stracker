@@ -1,89 +1,72 @@
 # Stracker – architecture
 
-Stracker is a personal Android app for logging strength training: program design, workout logging, history, estimated
-1RM trends and weekly load per muscle group. Single user, single phone, fully offline.
+Stracker is a personal web app for logging strength training: program design, workout logging, history, estimated
+1RM trends and weekly load per muscle group. Single user, single device, fully offline, installable as a PWA.
 
 ## Scope
-
-In the first version:
 
 - A 1RM per exercise, set by the user
 - Workout templates: reusable workouts holding exercises whose sets each have reps and a percentage of 1RM; weights
   are filled in when a workout is started, and the started workout is fully editable
-- Program designer: a rotation, an ordered list of templates stepped through one workout at a time
-- Workout logging, from the next template in the rotation, any other template, or freestyle
+- Programs, in two kinds: a rotation, an ordered list of templates stepped through one workout at a time, and a
+  block, a fixed layout of weeks and days with its own maxes that is complete after its last day
+- A program library of bundled block programs that can be added as ordinary, editable blocks
+- Workout logging, from the next template of the active program, any other template, or freestyle
 - Workout history, editable
 - Estimated 1RM graph per exercise
-- Weekly load per muscle group
+- Weekly load per muscle group, and weekly figures per exercise
 - Bodyweight log with a graph and selectable time range and axis scale
 - User-editable exercise library and muscle library, with muscle targeting per exercise
-- Settings: kg/lb toggle, highlight color, week start day, e1RM formula
-- Backup export and import
+- Settings: kg/lb toggle, highlight color, week start day
+- Backup export and import, and workout import from CSV
 
-Left out for now: bodyweight and assisted exercises (the bodyweight log is in, but exercises do not use it yet), supersets, plate calculator, any language
-other than English, any server or account.
-
-## Platform and distribution
-
-| Item | Choice |
-|---|---|
-| App name | Stracker |
-| Application ID | `com.stracker.app` |
-| Target device | Google Pixel 10 |
-| Compile / target SDK | 37 (Android 17) |
-| Minimum SDK | 33 |
-| Distribution | Debug build installed over USB with `adb`; no Play Store |
-| Signing | Auto-generated debug key. Back up `~/.android/debug.keystore`: a different key forces an uninstall, which wipes the data |
+Left out for now: a rest timer, bodyweight and assisted exercises (the bodyweight log is in, but exercises do not
+use it yet), supersets, plate calculator, any language other than English, any server or account.
 
 ## Technology
 
 | Concern | Choice |
 |---|---|
-| Language | Kotlin |
-| UI | Jetpack Compose, Material 3, single activity |
-| Navigation | Navigation Compose |
-| State | ViewModel + `StateFlow` |
-| Database | Room (SQLite), KSP |
-| Settings | DataStore Preferences |
-| Dependency injection | Hilt |
-| Charts | Vico |
-| Backup format | JSON via kotlinx.serialization |
-| Async | Coroutines + Flow |
+| Language | TypeScript |
+| UI | React 19, CSS Modules, lucide-react icons |
+| Navigation | Hash router (`src/router.ts`) |
+| State | `useLiveQuery` for stored data, `createStore` for small UI state |
+| Database | SQLite (`@sqlite.org/sqlite-wasm`) in a Web Worker, stored on OPFS |
+| Charts | uPlot |
+| Build | Vite, `vite-plugin-pwa` (service worker, web manifest) |
+| Tests | Vitest, Testing Library |
+| Hosting | GitHub Pages, https://tsyyrila.github.io/Stracker/ |
 
 ## Layers
 
 ```
-UI            Compose screens, one ViewModel per screen
-Domain        Pure Kotlin: e1RM calculator, weekly load calculator, unit conversion
-Data          Repositories -> Room DAOs, DataStore, backup import/export
+UI            React screens (src/ui), one folder per feature
+Client        db/client.ts: typed `api`, one function per repository function, calls posted to the worker
+Worker        db/worker.ts: opens the database, runs migrations and seeding, dispatches calls
+Repositories  repo/*: SQL and the rules of the data model
+Storage       SQLite on OPFS (SAH pool VFS), file /stracker.db
+Domain        domain/*: pure functions, no database or DOM
 ```
 
-- The UI observes `Flow`s from repositories, so every screen updates when the data changes.
-- Domain code has no Android dependencies and is covered by plain unit tests.
-- One Gradle module (`app`) in the Gradle project under `android/`. Packages:
-
-```
-app/
-  data/
-    db/          entities, DAOs, database, migrations
-    repo/        repositories
-    settings/    DataStore wrapper
-    backup/      JSON export and import
-  domain/
-    e1rm/        formula interface + Epley
-    load/        weekly load calculator
-    units/       kg/lb conversion and rounding
-  ui/
-    workout/     active workout
-    history/     session list and detail
-    program/     program rotation, workout templates
-    stats/       e1RM graph, weekly load
-    library/     exercises and muscles
-    settings/
-    common/      shared components, theme
-```
-
+- The UI never touches SQL. It calls `api.<module>.<function>(...)` from `db/client.ts`. The client builds `api`
+  from the type of the repository modules (`db/repos.ts`), so a misspelt or missing name is a compile error.
+- Each call is one message to the worker (`db/rpc.ts`), which runs the repository function inside `dispatch` and
+  replies with the result and the names of the tables the call wrote. Writes inside a repository function run in
+  one transaction.
+- `useLiveQuery(tables, load, deps)` loads on mount and again whenever a call writes one of the listed tables, so
+  every screen updates when the data changes. The client fans the written table names out through `tableEvents`.
+- `createStore` (`ui/hooks/useStore.ts`) holds UI state shared between components, such as the toast and the
+  expanded years in History. Settings are read through `useSettings`.
+- The hash router keeps routes in `location.hash`: `#/workout`, `#/history`, `#/programs`, `#/stats`, plus `#/library`
+  and `#/settings`. `AppShell` picks the feature root from the first segment and shows the bottom navigation on the
+  four main tabs.
+- The database opens once per origin. If Stracker is open in a second tab, or the browser has no OPFS, the worker
+  reports an error and the app shows it.
 ## Data model
+
+The schema is two migrations in `db/schema.ts`: migration 1 is the original schema, frozen, and migration 2 adds
+block programs, set prescriptions and program-owned templates. `PRAGMA user_version` holds the migration number.
+Migrations are append-only and never drop user data; a database from a newer app is refused.
 
 ```mermaid
 erDiagram
@@ -93,6 +76,10 @@ erDiagram
   TEMPLATE_EXERCISE ||--o{ TEMPLATE_SET : has
   EXERCISE ||--o{ TEMPLATE_EXERCISE : "planned in"
   PROGRAM ||--o{ PROGRAM_SLOT : has
+  PROGRAM ||--o{ PROGRAM_WEEK : names
+  PROGRAM ||--o{ PROGRAM_MAX : holds
+  EXERCISE ||--o{ PROGRAM_MAX : "max of"
+  PROGRAM |o--o{ WORKOUT_TEMPLATE : owns
   WORKOUT_TEMPLATE ||--o{ PROGRAM_SLOT : "placed in"
   WORKOUT_TEMPLATE |o--o{ WORKOUT_SESSION : "started from"
   WORKOUT_SESSION ||--o{ SESSION_EXERCISE : contains
@@ -122,16 +109,32 @@ erDiagram
     bool active
     int next_position
     bool archived
+    string kind "ROTATION or BLOCK"
+    real training_max_percent
+    string notes
   }
   PROGRAM_SLOT {
     long id PK
     long program_id FK
     int position
     long template_id FK
+    int week "nullable, blocks"
+    string label "nullable"
+  }
+  PROGRAM_WEEK {
+    long program_id PK,FK
+    int week PK
+    string name
+  }
+  PROGRAM_MAX {
+    long program_id PK,FK
+    long exercise_id PK,FK
+    real max_kg "nullable"
   }
   WORKOUT_TEMPLATE {
     long id PK
-    string name UK
+    long program_id FK "nullable, set for a block's day"
+    string name UK "unique per program"
     bool archived
   }
   TEMPLATE_EXERCISE {
@@ -139,15 +142,21 @@ erDiagram
     long template_id FK
     long exercise_id FK
     int position
-    int rest_seconds "nullable, null = default"
+    int rest_seconds "nullable, unused"
+    string notes
   }
   TEMPLATE_SET {
     long id PK
     long template_exercise_id FK
     int position
     int reps
+    int reps_max "nullable, rep range"
     real percent_of_1rm "nullable"
     bool is_warmup
+    bool amrap
+    real rpe_target "nullable"
+    bool optional
+    int step_offset "plate steps"
   }
   WORKOUT_SESSION {
     long id PK
@@ -162,7 +171,8 @@ erDiagram
     long session_id FK
     long exercise_id FK
     int position
-    int rest_seconds "nullable, null = default"
+    int rest_seconds "nullable, unused"
+    string notes
   }
   SET_ENTRY {
     long id PK
@@ -170,9 +180,14 @@ erDiagram
     int position
     real weight_kg "nullable"
     int reps
+    int reps_min "nullable"
+    int reps_max "nullable"
     real rpe "nullable"
     bool is_warmup
     bool is_completed
+    bool amrap
+    real rpe_target "nullable"
+    bool optional
   }
   BODYWEIGHT_ENTRY {
     long id PK
@@ -183,97 +198,85 @@ erDiagram
   }
 ```
 
+Settings are key/value rows in a `setting` table, outside the diagram.
+
 ### Rules
 
 - **References are by ID, never by name.** Renaming an exercise or muscle costs nothing and history follows.
-- **A session is a copy, not a link.** Its exercises and sets live in `SESSION_EXERCISE` and `SET_ENTRY` and
-  point at `EXERCISE`, never at the template or program tables. Editing or deleting a template or program
-  never changes history or graphs, and editing a session never changes its template.
+- **A session is a copy, not a link.** Its exercises and sets live in `SESSION_EXERCISE` and `SET_ENTRY`, including
+  the set's prescription, and point at `EXERCISE`, never at the template or program tables. Editing or deleting a
+  template or program never changes history or graphs, and editing a session never changes its template.
 - **Templates hold no weights.** A template exercise has a list of sets, and each set has its own reps and
   an optional percentage of the exercise's 1RM, so ramping schemes such as 65, 75, 85% are possible. The 1RM
   is a user-set value on `EXERCISE`, separate from the estimated 1RM in Stats.
+- **A set can carry a prescription.** Beyond reps and percentage: a rep range (`reps` to `reps_max`), a max-reps
+  flag, a target RPE, an optional flag and a plate-step offset. Starting a workout copies them to the set. A
+  template exercise and a session exercise can also carry notes, and so can an exercise in the library.
 - **Templates do not mark warmups.** `TEMPLATE_SET.is_warmup` stays in the schema but is always false; a set
   is marked as warmup in the started workout.
-- **Templates are shared, not copied.** A program slot refers to a template, so one template can sit in
-  several slots and in several programs, and editing it changes it everywhere. A variant is made with
-  Duplicate.
-- **A program is a rotation.** It is an ordered list of slots, each holding a template, with no tie to
-  weekdays and no rest slots. One program is active at a time.
-- **`PROGRAM.next_position` marks the next slot.** The Workout screen offers that slot's template. Finishing
-  a workout started from the rotation advances the marker, wrapping to the first slot after the last. Skip
-  advances it without a workout; starting a different template or a freestyle workout leaves it where it is.
-- **Reordering or removing slots keeps the marker on the same template** where possible, otherwise it moves
-  to the slot now at that position.
+- **Shared templates are shared, not copied.** A program slot refers to a template, so one shared template can sit
+  in several slots and in several programs, and editing it changes it everywhere. A variant is made with Duplicate.
+- **A rotation is an ordered list of slots**, each holding a template, with no tie to weekdays and no rest slots.
+- **A block is weeks and days.** Its slots carry a week number and an optional day label, `PROGRAM_WEEK` names the
+  weeks, and the block owns its day templates (`workout_template.program_id`), which stay out of the shared template
+  list. Template names are unique among shared templates and within one program.
+- **A block has its own maxes.** `PROGRAM_MAX` holds one max per exercise, taken from the exercises' 1RMs when the
+  block starts and editable at any time. `training_max_percent` scales them. A block's weights use these maxes,
+  never the exercise's 1RM.
+- **One program is active at a time.** `PROGRAM.next_position` marks the next slot. The Workout screen offers that
+  slot's template. Finishing a workout started from that slot advances the marker; Skip advances it without a
+  workout; starting a different template or a freestyle workout leaves it where it is. A rotation wraps to the
+  first slot after the last. A block stops one past the last slot, which is its completed state: the app then
+  offers to update the 1RMs from the block's results or to restart the block, with new maxes from the current 1RMs or
+  with the old ones.
+- **Reordering or removing slots keeps the marker on the same slot** where possible, otherwise it moves to the slot
+  now at that position.
 - **Archive instead of delete.** An exercise, muscle, template or program that history refers to is hidden
   from pickers but kept. Hard delete is only allowed when nothing references the row.
 - **`WORKOUT_SESSION.template_id` is nullable**: empty for freestyle sessions, set to null if the template is
   deleted.
-- **A session with no `finished_at` is in progress.** Every change is written as it is made, so the app
-  being killed mid-workout loses nothing.
+- **A session with no `finished_at` is in progress**, and at most one exists. Every change is written as it is made,
+  so closing the app mid-workout loses nothing.
 - **Only completed sets count.** Planned sets exist as rows with `is_completed` false until they are ticked
-  off. Finishing a workout deletes the sets that were never completed; history and all statistics read
-  completed sets only.
+  off. Finishing a workout deletes the sets that were never completed, and the exercises left empty by that;
+  history and all statistics read completed sets only.
 - **`BODYWEIGHT_ENTRY` stands alone** with no foreign keys, one entry per calendar day; logging again on the
   same day replaces that day's value. It is the table bodyweight exercises will read from when they are
   added.
-- **Starter content.** First launch seeds 15 muscles and 37 common exercises from `seed/library.json`, all
+- **Starter content.** The first start seeds 15 muscles and 37 common exercises from `seed/library.json`, all
   editable and deletable. The file refers to muscles by name; IDs are assigned on insert.
-- **RPE is optional per set.** Its field is hidden until the RPE toggle on the exercise card is switched on,
-  and starts on when a set already has a value. It is recorded and shown but not used in any calculation yet.
 - **Every exercise is compound or isolation.** A new exercise, a seeded one, one created by a CSV import and
-  one restored from a backup older than schema 3 get the type from its name (`ExerciseType.guess`: names
-  containing curl, raise, extension, fly and similar are isolation); the database migration to version 3 tags
-  existing exercises the same way. The type is changed in the exercise detail screen and splits the 1RM list
-  and the library list.
-- **Only compound exercises use 1RM percentages and rest times.** An isolation exercise in a template is a
-  number of sets and one reps value: its template sets have no percentage and its rest is null, enforced in
-  `TemplateRepository` (older rows are cleaned when the template is opened). Its weights are logged in the
-  workout like any other.
+  one restored from a backup older than format 3 get the type from its name (`guessExerciseType`: names
+  containing curl, raise, extension, fly and similar are isolation). The type is changed in the exercise detail
+  screen and splits the 1RM list and the library list.
+- **Only compound exercises use 1RM percentages.** An isolation exercise in a template is a number of sets and one
+  reps value: its template sets have no percentage, enforced in the template repository (older rows are cleaned
+  when the template is opened). Its weights are logged in the workout like any other.
+- **Rest times are stored, not used.** `rest_seconds` on template and session exercises and the two rest settings
+  exist only so backups from the old Android app round-trip; there is no rest timer.
 
 ## Starting a workout from a template
 
 Starting a workout instantiates the template: it copies the template's exercises into the new session and
-creates every planned set, uncompleted, with its weight filled in.
+creates every planned set, uncompleted, with its weight filled in. If a workout is already in progress, that one
+is opened instead.
 
 - **Weight** = the exercise's 1RM × that set's percentage, rounded to the nearest step of the current unit
   (2.5 kg or 5 lb). Each set is calculated on its own.
+- **Blocks.** For the next day of the active block the base is the block's max for the exercise times the
+  training-max percentage, instead of the 1RM. The plate-step offset of the set then adds whole steps of the
+  unit. A percentage set whose max is empty starts without a weight.
 - **Fallback.** If the exercise has no 1RM or the template set has no percentage, the weight is taken from
   the same set number in the last completed session of that exercise, or its last set if that session had
   fewer; if there is none, it is left empty.
-- **Isolation exercises** never get a weight from a percentage, only from the fallback, and their rest is
-  null.
-- **Reps** come from the template set.
+- **Isolation exercises** never get a weight from a percentage, only from the fallback.
+- **Reps** come from the template set; for a rep range or a max-reps set the planned minimum is kept as `reps_min`.
 - **Previous performance.** Under each set the active workout shows `Last: weight × reps` (and RPE when
-  recorded) from the same set number of the last completed session of that exercise. It is not shown when a
-  past session is edited.
+  recorded) from the same set number of the last completed session of that exercise.
 - **The instance is fully editable.** Weights, reps and RPE can be changed, sets added, removed or marked as
   warmup, and exercises added, removed, replaced or reordered. None of this touches the template.
 - A later change to a 1RM or a template affects workouts started after it, not sessions already started or
   finished.
-
-## Rest timer
-
-Ticking a set as done in the active workout starts a rest countdown, shown in a bar at the bottom of the
-workout screen and in a notification. When it ends the phone vibrates and plays a sound, also with the screen
-locked or the app killed.
-
-- **Start.** Only when a set of a compound exercise goes from not done to done in the active workout, warmup
-  sets included. Isolation exercises have no rest time and never start the timer. Editing a
-  past session in History never starts it. Unticking a set leaves the timer running. A new start replaces a
-  running timer. The timer can be switched off in Settings.
-- **Length** = `SESSION_EXERCISE.rest_seconds`, or the default rest from Settings (2:00) when it is null. The
-  session copies the value from `TEMPLATE_EXERCISE.rest_seconds` when a workout starts; added exercises,
-  freestyle workouts and CSV imports start with null. Changing it in a workout never changes the template.
-  Range 0:00–60:00, entered as `m:ss` or picked from presets.
-- **While running.** The bar shows the exercise name, the remaining time as `m:ss` and a progress line, with
-  −15 s, +15 s and Skip. An ongoing, silent notification shows the same countdown with a Skip action.
-- **End.** An exact alarm (`setExactAndAllowWhileIdle`) posts a high-priority "Rest over" notification that
-  vibrates and plays a sound and clears itself after a minute. Starting or skipping a timer removes it too.
-- **Finish or Discard** of the workout cancels the timer.
-- **Process death.** Only the end time and label are stored, in a small DataStore of their own that is not
-  backed up, so a killed app still gets the alarm and the bar resumes from the stored end time on reopening.
-- **Notifications.** The permission is asked once, the first time a set is completed with the timer on. If it
-  is denied the bar still works, and Settings shows "Notifications are off" with a link to the system settings.
 
 ## Derived statistics
 
@@ -286,12 +289,12 @@ Both are computed on read and never stored, so correcting an old set or a muscle
 - Warmup sets and sets above 12 reps are excluded.
 - The estimate never overwrites the user-set 1RM. The 1RM list shows the estimate beside each value and
   offers to adopt it.
-- The formula sits behind an interface so another one (Brzycki, RPE-based) can be added as a setting.
+- The formula sits behind an interface (`E1rmFormula`) so another one can be added as a setting.
 
 ### Weekly load per muscle group
 
 - Each completed non-warmup set counts towards every muscle its exercise targets: 1.0 for a primary muscle, 0.5 for a
-  secondary one. The two weights are constants in the calculator.
+  secondary one. The two weights are constants in `domain/weeklyLoad.ts`.
 - Primary metric: weighted set count per muscle per week. Secondary metric: volume
   (`weight × reps × weight factor`).
 - Weeks are grouped by `local_date` and the week start day from settings.
@@ -318,49 +321,37 @@ Both are computed on read and never stored, so correcting an old set or a muscle
   only.
 - Values round-trip without drift: 225 lb entered displays as 225 lb.
 - Increment buttons step 2.5 kg or 5 lb.
-
-## System bars
-
-- The app draws edge to edge. `AppRoot` pads the navigation host by the system navigation bar on every
-  screen without the app's own bottom bar, and by the keyboard, so screens never add those insets themselves.
-
-## Theme
-
-- The highlight color is a user setting, stored in DataStore as an RGB value. Default is blue.
-- The Settings screen offers preset swatches, a hex field (`#RRGGBB`) and separate R, G and B number fields
-  (0–255). The hex and number fields stay in sync. Invalid input is rejected with an inline error and the
-  previous color is kept.
-- The color is applied through the Material 3 color scheme (`primary` and its container tones), so buttons,
-  selected states, navigation and charts all follow it. No screen hardcodes the accent.
-- Text and icons drawn on the highlight color switch between light and dark automatically from its
-  luminance, so any chosen color stays readable.
-- The app is dark only. There is no light theme and the system setting is ignored.
-
-### Look
-
-- Screens are flat: no filled cards. A block starts with a thin vertical rule on its left, in the highlight
-  color when it is the active item and grey otherwise, and list rows are separated by hairlines.
-- Weights, reps, set counts, volumes, durations, percentages and list dates are set in monospace so they line
-  up; names and labels use the normal font.
-- Corners are small (6 dp on buttons, chips, fields and tiles), set once in the theme shapes.
-- A screen has at most one filled button; everything else is outlined or text.
-- The shared pieces (`MonoText`, `RuleBlock`, `LogRow`, `LogLabel`, `LogChip`, `PrimaryButton`, `QuietButton`,
-  `StatTile`, `MiniBar`) are in `ui/common/LogStyle.kt`; screens use these rather than Material cards and
-  filter chips.
-- Volume is shown in kg below a thousand and in tonnes from there (`Units.formatVolume`).
+- Volume is shown in kg below a thousand and in tonnes from there.
 
 ## Time
 
 - Sessions store the start and finish instants plus the local calendar date at the time of logging, so
   late-night sessions and weekly grouping do not shift with time zone or daylight saving changes.
+- Dates are `YYYY-MM-DD` text and date arithmetic is done on them directly (`domain/dates.ts`), not through the
+  browser's time zone.
+
+## Theme
+
+- The app is dark only, with a flat look: no filled cards, hairline separators, a thin vertical rule starting each
+  block, small corners (6 px) and at most one filled button per screen.
+- Colors, radius and insets are CSS variables in `ui/common/theme.css`. Screens use `var(--accent)` and the other
+  variables and never hardcode the accent.
+- The highlight color is a user setting stored as `#RRGGBB`, default green. `applyTheme` sets `--accent`, a darker
+  `--accent-container` and the text colors on them (`--on-accent`, `--on-accent-container`), which switch between
+  black and white from the luminance of the color, so any chosen color stays readable.
+- Settings offers preset swatches, a hex field and separate R, G and B fields (0–255), kept in sync. Invalid input
+  is rejected with an inline error and the previous color is kept.
+- Weights, reps, set counts, volumes, durations, percentages and list dates are set in monospace so they line
+  up. The shared pieces (`MonoText`, `RuleBlock`, `LogRow`, `LogLabel`, `LogChip`, `PrimaryButton`, `QuietButton`,
+  `StatTile`, `MiniBar`) are in `ui/common`.
 
 ## Data safety
 
-- **Migrations.** Room schema is versioned and exported to the repository from the first version. Destructive
-  fallback is never enabled; every schema change ships with a tested migration.
-- **Backup.** Manual export and import of a JSON file through the system file picker. The file carries a
-  schema version and includes settings, so older backups remain importable.
-- **Android Auto Backup** is enabled as a second copy in the Google account.
+- **Storage.** The browser keeps the database in its origin-private file system. The app asks for persistent
+  storage, but clearing the site's data still deletes it, so export a backup now and then; Settings warns when the
+  last export is old.
+- **Backup.** Manual export and import of a JSON file. The file carries a format number and includes settings,
+  so older backups remain importable.
 
 ### Backup file format
 
@@ -369,11 +360,11 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
 ```json
 {
   "format": "stracker-backup",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "exportedAt": "2026-12-12T10:15:00Z",
   "settings": {
     "unit": "KG",
-    "highlightColor": "#378ADD",
+    "highlightColor": "#1D9E75",
     "weekStart": "MONDAY",
     "e1rmFormula": "EPLEY",
     "defaultRestSeconds": 120,
@@ -387,6 +378,8 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
   "templateSets": [],
   "programs": [],
   "programSlots": [],
+  "programMaxes": [],
+  "programWeeks": [],
   "sessions": [],
   "sessionExercises": [],
   "sets": [],
@@ -395,24 +388,16 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
 ```
 
 - Each array holds the rows of one table, with the same fields and IDs as the database, so references stay
-  intact. Archived rows are included.
+  intact. Archived rows are included. The rest settings are kept only so the file stays compatible with the old
+  Android app.
 - Weights are always in kg, instants in UTC ISO 8601, dates as `YYYY-MM-DD`.
-- `schemaVersion` equals the Room schema version at export. Import upgrades an older file through the same
-  steps as the database migrations and refuses a file newer than the app.
-- Import replaces all data after a confirmation; it does not merge. The file is validated in full before
-  anything is written, and the replacement runs in one transaction.
-
-### Web app divergence
-
-The web app (`web/`, React with SQLite in the browser) is not on the Android schema. On top of shared schema 3 it
-has its own migration 2 (`web/src/db/schema.ts`, `SCHEMA_V2`): block programs (`program.kind`,
-`training_max_percent`, `notes`, `program_slot.week` and `label`, `program_week`, `program_max`), program-owned
-templates (`workout_template.program_id`, with names unique per program), set prescriptions (`reps_max`, `amrap`,
-`rpe_target`, `optional`, `step_offset` on `template_set`, and the same on `set_entry` plus `reps_min`) and
-exercise notes. Web backups are format 4 (`CURRENT_BACKUP_SCHEMA` in `web/src/backup/format.ts`) and the web app
-imports formats 1 to 4. The Android app reads only up to schema 3, so a web backup does not import into Android.
-Bundled block programs live in `seed/programs/*.json` (Candito 6 Week Strength); their format is described in
-`.claude/plans/full-programs.md`.
+- `schemaVersion` is the format number, `CURRENT_BACKUP_SCHEMA` in `backup/format.ts`, and is separate from the
+  database migration number. The app writes format 4 and reads formats 1 to 4. Format 2 added the rest fields,
+  format 3 the exercise type (older files get it from the exercise name) and format 4 block programs and set
+  prescriptions; fields a file lacks take their defaults. A newer file is refused.
+- Import replaces all data after a confirmation; it does not merge. The file is validated in full (shapes,
+  unique names, references, at most one session in progress and one active program) before anything is written, and
+  the replacement runs in one transaction.
 
 ### Workout import from CSV
 
@@ -430,35 +415,43 @@ existing data.
   transaction.
 - A session whose date and sets already exist is skipped, so importing a file twice adds nothing.
 
+### Program library
+
+`seed/programs/*.json` holds complete block programs, listed in `repo/programLibrary.ts` (the first is Candito 6
+Week Strength). Adding one creates an ordinary block with its templates, weeks and sets, with exercises matched to
+the library by name, so every set stays editable.
+
 ## Screens
 
 | Screen | Purpose |
 |---|---|
-| Workout | A strip of the current week with trained days filled; offers the next template in the rotation, with a short list of its exercises and sets, and Skip, a line summarising the last session of that template, a button that opens the list of the other templates, and freestyle; the started workout has every planned set filled in from 1RM percentages and is fully editable, with an elapsed-time clock in the top bar |
-| History | Sessions grouped by year, years collapsed until tapped, each row with date, set count and volume; session detail with minutes, sets and volume tiles, edit or delete past sessions |
+| Workout | A strip of the current week with trained days filled, a tap opens that day's workout; offers the next template of the active program (for a block, "Week 3 · Day 2") with a short list of its exercises and sets, and Skip, a line summarising the last session of that template, a button that opens the list of the other templates, and freestyle; the started workout has every planned set filled in and is fully editable, with an elapsed-time clock in the top bar; a completed block offers the 1RM update and restart |
+| History | Sessions grouped by year, years collapsed until tapped, each row with date, set count and volume; session detail, read-only with minutes, sets and volume tiles, and an edit mode for changing or deleting past sessions |
+| Programs | Rotations and blocks, with the active one marked; add from the library |
 | Programs – rotation | Ordered list of templates with the next one marked; add, remove, reorder; planned sets per muscle for one full cycle |
-| Programs – templates | Template list; template editor with exercises and, per set, reps and percentage of 1RM with the resulting weight shown, the sets folded to a one-line summary until tapped; isolation exercises take only sets and reps; reorder, duplicate |
+| Programs – block | Weeks and days; maxes and training-max percentage; copy a week, raise or lower one lift's percentages for a week; planned sets per muscle for any week; notes |
+| Programs – templates | Template list; template editor with exercises and, per set, reps, rep range, percentage of 1RM with the resulting weight shown, max-reps, RPE target and optional flags, the sets folded to a one-line summary until tapped; isolation exercises take only sets and reps; reorder, duplicate |
 | Stats – e1RM | Pick an exercise (from the compound or the isolation list) and a range; line graph of best e1RM per session over time |
 | Stats – weekly load | Bars per muscle group for a selected week, with trend over weeks; pressing the week title opens a calendar to jump to any past week; an Exercise mode graphs weekly sets or volume for one exercise and lists the recent weeks with their sets and volume |
 | Stats – bodyweight | Log the weight for today or a picked day; graph with time range and axis scale options; list of entries, tap one to change its weight or day |
-| Library | Exercises, split into compound and isolation, and muscles: create, rename, archive, with archived rows hidden unless Show archived is on; set primary and secondary muscles and the compound or isolation type per exercise |
-| Settings | Unit, highlight color, week start day, e1RM formula, rest timer on/off and default rest, backup export and import |
+| Library | Exercises, split into compound and isolation, and muscles: create, rename, archive, with archived rows hidden unless Show archived is on; set primary and secondary muscles, notes and the compound or isolation type per exercise |
+| Settings | Unit, highlight color, week start day, backup export and import, CSV import, 1RM per exercise |
 | Settings – 1RM per exercise | Compound / Isolation switch over a searchable exercise list with the 1RM for each, the current estimate beside it, and a button to adopt the estimate; Adopt all and Clear all act on the rows shown |
 
 Bottom navigation: Workout, History, Programs, Stats. Library and Settings open from the top bar.
 
-Mock screens for all of the above are in `docs/mocks.html`.
-
 ## Testing
 
-- Unit tests: e1RM calculator, weekly load calculator, weekly figures per exercise, unit conversion, volume
-  formatting.
-- Instrumented tests: DAO queries and every Room migration.
+- Vitest, run with `npm test` in `web/`; files are in `web/test/` and mirror `src/`.
+- The default environment is node. Domain tests, the backup format and the repository tests run there, with the
+  repositories against an in-memory SQLite database (`openMemoryDb`) migrated and seeded as in the app. Migration
+  tests cover every step from an empty database and from earlier versions.
+- UI tests (components and hooks such as `useLiveQuery`) opt into jsdom with `// @vitest-environment jsdom` at the
+  top of the file and use Testing Library.
 
-## Build order
+## Deployment
 
-1. Data model, seed data, exercise and muscle library
-2. Workout logging and history
-3. Workout templates and program rotation
-4. e1RM graph, weekly load and bodyweight log
-5. Settings, backup export and import
+`.github/workflows/pages.yml` runs on every push to `main` that touches `web/`, `seed/` or the workflow: `npm ci`,
+`npm test`, `npm run build`, then it publishes `web/dist` to GitHub Pages. The build uses relative paths
+(`base: './'`) so the app works under the `/Stracker/` path, and it needs the full checkout because it imports
+`seed/library.json`. The service worker precaches the app, and a new version reaches an installed app through an update prompt.

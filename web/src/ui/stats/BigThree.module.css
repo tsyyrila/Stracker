@@ -1,0 +1,44 @@
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.none {
+  flex: none;
+  width: 10px;
+}
+
+.d0 {
+  background: var(--accent);
+}
+
+.d1 {
+  background: var(--ok);
+}
+
+.d2 {
+  background: var(--on-surface-variant);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+.share {
+  width: 4ch;
+  text-align: right;
+  color: var(--on-surface-variant);
+}
+
+.total {
+  color: var(--accent);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.totalBlock {
+  margin-top: 16px;
+}

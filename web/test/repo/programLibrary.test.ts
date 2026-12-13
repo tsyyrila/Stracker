@@ -3,6 +3,7 @@ import candito from '../../../seed/programs/candito-6-week.json';
 import { openMemoryDb } from '../../src/db/connection';
 import { fromDisplay, toDisplay } from '../../src/domain/units';
 import { listExercises, setExerciseArchived } from '../../src/repo/library';
+import { exportBackup, importBackup } from '../../src/repo/backup';
 import { addFromLibrary, importProgram, listLibraryPrograms, type LibraryProgram } from '../../src/repo/programLibrary';
 import { getProgram, getProgramDetail, listPrograms, setActive, setNextPosition, setProgramMax } from '../../src/repo/programs';
 import { discard, getInProgressId, getSession, startFromTemplate } from '../../src/repo/sessions';
@@ -207,5 +208,17 @@ describe('bundled Candito 6 Week', () => {
   it('plans the sets with a plate-step offset in kg from a 100 kg max', () => {
     const actual = planWeights('KG', { Squat: 100, 'Bench press': 100, Deadlift: 100 });
     for (const [week, day, lift, weights] of KG_TABLE) expect(actual[key(week, day, lift)], key(week, day, lift)).toEqual(weights);
+  });
+});
+
+describe('bundled programs and backup import', () => {
+  it('stay listed and addable after importing a backup without programs', () => {
+    const empty = exportBackup();
+    addFromLibrary('candito-6-week');
+    importBackup(empty);
+    expect(listPrograms()).toEqual([]);
+    expect(listLibraryPrograms().map((p) => p.name)).toContain('Candito 6 Week Strength');
+    const id = addFromLibrary('candito-6-week');
+    expect(getProgram(id)?.name).toBe('Candito 6 Week Strength');
   });
 });

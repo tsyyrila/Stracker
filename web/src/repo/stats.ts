@@ -38,6 +38,13 @@ export interface ExerciseLoadView {
 
 export interface OneRmRow { exercise: Exercise; estimateKg: number | null }
 
+export interface BigThreeLift {
+  exerciseId: number;
+  name: string;
+  e1rmKg: number | null;
+  source: 'estimate' | 'one-rm' | null;
+}
+
 interface CompletedDbRow {
   session_id: number;
   local_date: string;
@@ -169,6 +176,26 @@ export function oneRmRows(): OneRmRow[] {
     exercise,
     estimateKg: bestE1rm(byExercise.get(exercise.id) ?? [], formula),
   }));
+}
+
+const BIG_THREE = ['squat', 'bench press', 'deadlift'];
+
+/** Squat, bench press and deadlift (archived included): current estimate, else the stored 1RM. Absent lifts are skipped. */
+export function getBigThree(): BigThreeLift[] {
+  const formula = e1rmFormulaOf(getSettings().e1rmFormula);
+  const all = listExercises(true);
+  const lifts: BigThreeLift[] = [];
+  for (const key of BIG_THREE) {
+    const exercise = all.find((e) => e.name.toLowerCase() === key);
+    if (!exercise) continue;
+    const sets = getDb()
+      .all<CompletedDbRow>(`${COMPLETED_SETS} AND se.exercise_id = ?`, [exercise.id])
+      .map((r) => toE1rmInput(toRow(r)));
+    const estimate = bestE1rm(sets, formula);
+    const source = estimate !== null ? 'estimate' : exercise.oneRmKg !== null ? 'one-rm' : null;
+    lifts.push({ exerciseId: exercise.id, name: exercise.name, e1rmKg: estimate ?? exercise.oneRmKg, source });
+  }
+  return lifts;
 }
 
 /** Adopt all and Clear all: one transaction instead of one call per exercise. */

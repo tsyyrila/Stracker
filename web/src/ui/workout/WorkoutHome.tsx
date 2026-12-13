@@ -92,7 +92,7 @@ export function WorkoutHome() {
                   <LogLabel text={home.programName ? `Next · ${home.programName}` : 'Next'} />
                 </div>
                 <EmptyState
-                  text={home.blockComplete ? 'Program complete' : home.programName ? 'The active program has no templates' : 'No active program'}
+                  text={home.blockComplete ? 'Program complete' : home.programName ? 'The active program has no workouts' : 'No active program'}
                 />
                 {home.blockComplete && home.programId !== null && (
                   <div className={styles.others}>
@@ -105,7 +105,7 @@ export function WorkoutHome() {
             <div className={styles.others}>
               <QuietButton
                 className={styles.grow}
-                text="Choose a template"
+                text="Choose a workout"
                 disabled={home.others.length === 0}
                 onClick={() => setChoosing(true)}
               />
@@ -113,7 +113,7 @@ export function WorkoutHome() {
             </div>
             <SearchPicker
               open={choosing}
-              title="Start a template"
+              title="Start a workout"
               items={home.others.map((t) => ({ id: t.id, label: t.name }))}
               onClose={() => setChoosing(false)}
               onPick={(id) => {
