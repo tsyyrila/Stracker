@@ -1,12 +1,11 @@
 import { defineConfig } from 'vitest/config';
-import { svelte } from '@sveltejs/vite-plugin-svelte';
+import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   base: './',
   plugins: [
-    svelte(),
+    react(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: null,
@@ -32,6 +31,5 @@ export default defineConfig({
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   server: { fs: { allow: ['..'] } },
-  resolve: { alias: { $lib: fileURLToPath(new URL('./src', import.meta.url)) } },
-  test: { environment: 'node', include: ['test/**/*.test.ts'] },
+  test: { environment: 'node', include: ['test/**/*.test.{ts,tsx}'] },
 });

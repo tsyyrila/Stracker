@@ -539,7 +539,8 @@ and move the helpers to `ui/workout/actions.ts`. Replace the inline weight/reps/
 
 **Steps**
 
-1. `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; fix seams between the wave-2 tasks (prop
+1. Move the inline status styles in `src/App.tsx` into `src/App.module.css`.
+2. `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; fix seams between the wave-2 tasks (prop
    mismatches, imports, unused code). Do not redesign components.
 2. `grep -ri svelte web/src web/test web/index.html web/vite.config.ts web/package.json` finds nothing (apart from
    prose in docs, if any).

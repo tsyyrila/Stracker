@@ -1,4 +1,4 @@
-import { writable, type Readable } from 'svelte/store';
+import { useSyncExternalStore } from 'react';
 
 export interface Route {
   path: string;
@@ -17,20 +17,32 @@ function parse(): Route {
   };
 }
 
-const store = writable<Route>(parse());
+// useSyncExternalStore needs a stable snapshot between changes, so the parsed route is cached.
+let current = parse();
+const listeners = new Set<() => void>();
 
 // history.state.idx counts in-app entries so back() knows whether history.back() stays inside the app.
 if (typeof history.state?.idx !== 'number') history.replaceState({ idx: 0 }, '');
 
-const sync = () => store.set(parse());
+function sync(): void {
+  current = parse();
+  listeners.forEach((listener) => listener());
+}
 window.addEventListener('popstate', sync);
 window.addEventListener('hashchange', sync);
 
-export const route: Readable<Route> = { subscribe: store.subscribe };
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export function useRoute(): Route {
+  return useSyncExternalStore(subscribe, () => current);
+}
 
 // iOS does not blur a focused field when its screen goes away; blurring first runs the fields' commit-on-blur.
 function blurActive(): void {
-  (document.activeElement as HTMLElement | null)?.blur();
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
 export function navigate(path: string, opts: { replace?: boolean } = {}): void {
