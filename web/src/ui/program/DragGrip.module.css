@@ -1,0 +1,13 @@
+.grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: var(--touch);
+  color: var(--on-surface-variant);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

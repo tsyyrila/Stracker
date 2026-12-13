@@ -1,0 +1,44 @@
+.week {
+  display: flex;
+  gap: 6px;
+  padding: 12px 16px 16px;
+}
+
+.day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--surface-variant);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.today {
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.trained {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.pad {
+  padding: 0 16px;
+}
+
+.others {
+  display: flex;
+  gap: 8px;
+  padding: 24px 16px;
+}
+
+.grow {
+  flex: 1;
+}

@@ -1,0 +1,75 @@
+.label {
+  padding: 16px 16px 6px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.stacked {
+  display: flex;
+  flex-direction: column;
+}
+
+.value {
+  color: var(--on-surface-variant);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--on-surface-variant);
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.line {
+  width: 48px;
+  color: var(--on-surface-variant);
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.link {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.intro {
+  margin: 0;
+  padding: 16px;
+  color: var(--on-surface-variant);
+}
+
+.pad {
+  padding: 8px 16px;
+}
+
+.wide {
+  width: 100%;
+}
+
+.error {
+  margin: 8px 16px;
+  font-size: 13px;
+  color: var(--error);
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  padding: 16px;
+}
+
+.half {
+  flex: 1;
+}

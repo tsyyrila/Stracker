@@ -86,7 +86,7 @@ describe('backup format', () => {
     const back = backupToRows(parseBackup(JSON.stringify(file)));
     expect(back.rows).toEqual(rows);
     expect(back.settings).toEqual({
-      unit: 'LB', highlightColor: '#378ADD', weekStart: 'MONDAY', e1rmFormula: 'EPLEY',
+      unit: 'LB', highlightColor: DEFAULT_SETTINGS.highlightColor, weekStart: 'MONDAY', e1rmFormula: 'EPLEY',
       defaultRestSeconds: 90, restTimerEnabled: true,
     });
   });

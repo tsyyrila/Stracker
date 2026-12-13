@@ -1,0 +1,54 @@
+.year {
+  margin-top: 12px;
+  margin-bottom: 4px;
+  margin-right: 0;
+}
+.yearHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 16px 0 0;
+  text-align: left;
+  color: var(--on-surface-variant);
+}
+.yearName {
+  flex: 1;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+.yearCount {
+  font-size: 12px;
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notes {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+.stats {
+  flex: none;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}

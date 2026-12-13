@@ -1,0 +1,25 @@
+.set {
+  display: grid;
+  grid-template-columns: 20px 1fr 1fr 72px 36px 36px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 0;
+}
+
+.number {
+  color: var(--on-surface-variant);
+  text-align: center;
+}
+
+.weight {
+  font-size: 13px;
+  text-align: right;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--touch);
+  color: var(--on-surface-variant);
+}

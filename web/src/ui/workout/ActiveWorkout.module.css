@@ -1,0 +1,15 @@
+.textAction {
+  min-height: var(--touch);
+  padding: 0 10px;
+  border-radius: var(--radius);
+  color: var(--on-surface-variant);
+  font-weight: 500;
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.textAction:active {
+  background: var(--surface-variant);
+}

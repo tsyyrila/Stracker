@@ -1,0 +1,66 @@
+.cal {
+  padding: 0 12px 12px;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month {
+  font-weight: 500;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  color: var(--on-surface-variant);
+}
+
+.step:disabled {
+  opacity: 0.3;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.head {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.day {
+  height: 42px;
+  border-radius: var(--radius);
+}
+
+.day:disabled {
+  color: var(--on-surface-faint);
+}
+
+.today:not(.selected) {
+  border: 1px solid var(--outline);
+}
+
+.selected {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.shortcut {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  margin-top: 6px;
+  color: var(--accent);
+  font-weight: 500;
+}

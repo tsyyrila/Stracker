@@ -12,6 +12,7 @@ import styles from './AppShell.module.css';
 import { classNames } from './classNames';
 import { Icon, type IconName } from './Icon';
 import { applyTheme } from './theme';
+import { ToastHost } from './ToastHost';
 import { UpdatePrompt } from './UpdatePrompt';
 
 type FeatureRoot = ComponentType<{ segments: string[] }>;
@@ -59,6 +60,7 @@ export function AppShell() {
       <main className={classNames(styles.view, !showNav && styles.withInset)}>
         {Root && <Root key={first} segments={rest} />}
       </main>
+      <ToastHost />
       <UpdatePrompt />
       {showNav && (
         <nav className={styles.tabs} aria-label="Main">

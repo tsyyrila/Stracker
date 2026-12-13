@@ -1,0 +1,24 @@
+.archived {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 0;
+  color: var(--on-surface-variant);
+}
+
+.archived span {
+  flex: 1;
+}
+
+.archived button {
+  min-height: var(--touch);
+  padding: 0 8px;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 16px 24px;
+}

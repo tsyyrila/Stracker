@@ -29,7 +29,7 @@ export interface Settings {
   lastBackupAt: number | null; // epoch ms of the last export, web only, not in backups
 }
 export const DEFAULT_SETTINGS: Settings = {
-  unit: 'KG', highlightColor: '#378ADD', weekStart: 'MONDAY', e1rmFormula: 'EPLEY',
+  unit: 'KG', highlightColor: '#1D9E75', weekStart: 'MONDAY', e1rmFormula: 'EPLEY',
   defaultRestSeconds: 120, restTimerEnabled: true, lastBackupAt: null,
 };
 

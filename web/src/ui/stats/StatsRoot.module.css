@@ -1,0 +1,18 @@
+.tabs {
+  flex: none;
+  display: flex;
+  border-bottom: var(--hairline) solid var(--outline-variant);
+}
+
+.tab {
+  flex: 1;
+  min-height: var(--touch);
+  border-bottom: 2px solid transparent;
+  color: var(--on-surface-variant);
+  font-weight: 500;
+}
+
+.current {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}

@@ -1,0 +1,48 @@
+.oneRm {
+  padding: 0 0 2px 4px;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 8px 0 4px;
+  text-align: left;
+  border-bottom: var(--hairline) solid var(--outline-variant);
+}
+
+.summaryText {
+  flex: 1;
+  min-width: 0;
+}
+
+.uniform {
+  color: var(--accent);
+}
+
+.sets {
+  padding-top: 6px;
+}
+
+.setHead {
+  display: grid;
+  grid-template-columns: 20px 1fr 1fr 72px 36px 36px;
+  gap: 6px;
+  padding: 0 4px 0 0;
+  text-align: center;
+}
+
+.right {
+  text-align: right;
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--touch);
+  color: var(--accent);
+  font-weight: 500;
+}

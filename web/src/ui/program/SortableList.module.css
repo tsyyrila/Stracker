@@ -1,0 +1,17 @@
+.list {
+  position: relative;
+}
+
+.row {
+  position: relative;
+  background: var(--bg);
+}
+
+.settling {
+  transition: transform 0.15s;
+}
+
+.dragging {
+  z-index: 2;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+}

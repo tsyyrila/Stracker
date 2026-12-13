@@ -1,0 +1,10 @@
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 16px 8px;
+}
+
+.chart {
+  padding: 8px 4px 4px 0;
+}

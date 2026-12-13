@@ -86,11 +86,11 @@ One deliberate exception to "same as before": the Settings screen is ported stra
 | T2 | Data layer: explicit api, table events, data hooks | senior-developer | sonnet | high | 1 | T1 | `src/db/*`, `src/ui/hooks/useLiveQuery.ts`, `src/ui/hooks/useSettings.ts`, `test/db/*` | changes the shared data contract; stale-query bugs are silent | done |
 | T3 | Non-UI readability pass | developer | sonnet | — | 1 | T1 | `src/repo/*`, `src/backup/*`, `src/domain/*`, `test/domain/*`, `test/repo/*` | refactor behind a frozen API, guarded by tests | done |
 | T4 | Common components and app shell | senior-developer | sonnet | high | 1 | T1 | `src/ui/common/*` (incl. new `toast.ts`, `Toast.tsx`, `usePresence.ts`, `useFlushOnHide.ts`, `classNames.ts`) | sets the patterns every screen copies; NumberField/Sheet semantics are subtle | done |
-| T5 | Workout screens | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/workout/*` | port along settled patterns | pending |
-| T6 | Program screens incl. SortableList | senior-developer | sonnet | high | 2 | T2, T3, T4 | `src/ui/program/*` | pointer-drag/autoscroll list, rejected-edit resets | pending |
-| T7 | Stats screens incl. uPlot Chart | senior-developer | sonnet | high | 2 | T2, T3, T4 | `src/ui/stats/*` | uPlot lifecycle, resize, effect deps | pending |
-| T8 | History and library screens | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/history/*`, `src/ui/library/*` | port along settled patterns | pending |
-| T10 | Settings screens, ported into the new settings layout | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/settings/*`, `test/ui/ColorEditor.test.tsx` | layout fully specified; ColorEditor sync is the one subtle part, covered by a test | pending |
+| T5 | Workout screens | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/workout/*` | port along settled patterns | done |
+| T6 | Program screens incl. SortableList | senior-developer | sonnet | high | 2 | T2, T3, T4 | `src/ui/program/*` | pointer-drag/autoscroll list, rejected-edit resets | done |
+| T7 | Stats screens incl. uPlot Chart | senior-developer | sonnet | high | 2 | T2, T3, T4 | `src/ui/stats/*` | uPlot lifecycle, resize, effect deps | done |
+| T8 | History and library screens | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/history/*`, `src/ui/library/*` | port along settled patterns | done |
+| T10 | Settings screens, ported into the new settings layout | developer | sonnet | — | 2 | T2, T3, T4 | `src/ui/settings/*`, `test/ui/ColorEditor.test.tsx` | layout fully specified; ColorEditor sync is the one subtle part, covered by a test | done |
 | T9 | Integration, UI tests, docs | developer | sonnet | — | 3 | T5–T8, T10 | anything needed to build; `test/ui/*`; `ARCHITECTURE.md`, `README.md` web sections | fixing seams between parallel tasks | pending |
 | R | Review of the whole port | code-reviewer | sonnet | — | 3 | T9 | — | lean profile: one review at the end | pending |
 
@@ -547,7 +547,8 @@ and move the helpers to `ui/workout/actions.ts`. Replace the inline weight/reps/
 3. Add `test/ui/router.test.ts` (parse, navigate/back with `history.state.idx`) and
    `test/ui/useLiveQuery.test.tsx` (reloads on a matching table write, ignores other tables, drops stale results),
    both jsdom, mocking `db/client`.
-4. Update `ARCHITECTURE.md`/`README.md` wherever they describe the web stack (Svelte → React, CSS Modules, lint and
+4. Add an `ArrowLeftRight` entry to `ui/common/Icon.tsx` and use it in `ui/program` instead of the direct `lucide-react` import.
+5. Update `ARCHITECTURE.md`/`README.md` wherever they describe the web stack (Svelte → React, CSS Modules, lint and
    typecheck scripts). Leave Android sections alone.
 
 **Acceptance**

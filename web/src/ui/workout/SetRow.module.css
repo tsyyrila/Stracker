@@ -1,0 +1,50 @@
+.set {
+  padding: 3px 0;
+  border-bottom: var(--hairline) solid var(--outline-variant);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1.9fr) minmax(0, 0.8fr) var(--touch);
+  align-items: center;
+  gap: 6px;
+}
+
+.num {
+  height: var(--touch);
+  color: var(--accent);
+}
+
+.warmup {
+  color: var(--ok);
+}
+
+.tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--touch);
+  color: var(--on-surface-faint);
+}
+
+.on {
+  color: var(--accent);
+}
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0 2px 38px;
+}
+
+.rpe {
+  flex: none;
+  width: 92px;
+}
+
+.last {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}

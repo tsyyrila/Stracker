@@ -1,0 +1,5 @@
+.clock {
+  padding: 0 8px;
+  font-size: 17px;
+  color: var(--on-surface-variant);
+}

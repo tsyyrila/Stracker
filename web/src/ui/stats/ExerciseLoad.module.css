@@ -1,0 +1,13 @@
+.chart {
+  padding: 16px 4px 4px 0;
+}
+
+.sets {
+  flex: 1;
+  padding-left: 12px;
+  color: var(--on-surface-variant);
+}
+
+.volume {
+  color: var(--accent);
+}

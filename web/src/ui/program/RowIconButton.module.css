@@ -1,0 +1,9 @@
+.button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: var(--touch);
+  color: var(--on-surface-variant);
+}

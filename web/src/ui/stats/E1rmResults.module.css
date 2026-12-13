@@ -1,0 +1,26 @@
+.chart {
+  padding: 16px 4px 4px 0;
+}
+
+.best {
+  color: var(--accent);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.detail {
+  margin-top: 12px;
+}
+
+.source {
+  flex: 1;
+  color: var(--on-surface-variant);
+}
+
+.value {
+  color: var(--accent);
+}
+
+.picked {
+  background: var(--accent-container);
+}
