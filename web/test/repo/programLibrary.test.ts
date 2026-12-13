@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import candito from '../../../seed/programs/candito-6-week.json';
+import stronglifts from '../../../seed/programs/stronglifts-5x5.json';
 import { openMemoryDb } from '../../src/db/connection';
 import { fromDisplay, toDisplay } from '../../src/domain/units';
 import { listExercises, setExerciseArchived } from '../../src/repo/library';
 import { exportBackup, importBackup } from '../../src/repo/backup';
-import { addFromLibrary, importProgram, listLibraryPrograms, type LibraryProgram } from '../../src/repo/programLibrary';
+import { addFromLibrary, importProgram, listLibraryPrograms, type LibraryBlock } from '../../src/repo/programLibrary';
 import { getProgram, getProgramDetail, listPrograms, setActive, setNextPosition, setProgramMax } from '../../src/repo/programs';
 import { discard, getInProgressId, getSession, startFromTemplate } from '../../src/repo/sessions';
 import { updateSettings } from '../../src/repo/settings';
@@ -16,7 +17,7 @@ beforeEach(async () => {
 
 const exerciseId = (name: string) => listExercises(true).find((e) => e.name === name)!.id;
 
-const fixture: LibraryProgram = {
+const fixture: LibraryBlock = {
   name: 'Mini',
   kind: 'BLOCK',
   trainingMaxPercent: 90,
@@ -87,7 +88,7 @@ describe('importProgram', () => {
   it('leaves nothing behind when the file is bad', () => {
     const exercises = listExercises(true).length;
     const day = { label: 'Same', exercises: [{ exercise: 'Brand New Lift', sets: [{ reps: 5 }] }] };
-    const bad: LibraryProgram = { ...fixture, weeks: [{ days: [day, day] }] };
+    const bad: LibraryBlock = { ...fixture, weeks: [{ days: [day, day] }] };
     expect(() => importProgram(bad)).toThrow();
     expect(listPrograms()).toEqual([]);
     expect(listExercises(true)).toHaveLength(exercises);
@@ -182,7 +183,7 @@ function planWeights(unit: 'KG' | 'LB', maxes: Record<string, number>): Record<s
 describe('bundled Candito 6 Week', () => {
   it('is listed with its week and day counts', () => {
     const info = listLibraryPrograms().find((p) => p.key === 'candito-6-week')!;
-    expect(info).toMatchObject({ name: 'Candito 6 Week Strength', weekCount: 5, dayCount: 21 });
+    expect(info).toMatchObject({ name: 'Candito 6 Week Strength', kind: 'BLOCK', weekCount: 5, dayCount: 21 });
   });
 
   it('imports with its structure and notes', () => {
@@ -200,7 +201,7 @@ describe('bundled Candito 6 Week', () => {
     const actual = planWeights('LB', { Squat: 225, 'Bench press': 225, Deadlift: 320 });
     expect(actual).toEqual(Object.fromEntries(LB_TABLE.map(([week, day, lift, weights]) => [key(week, day, lift), weights])));
     const sheetSets = LB_TABLE.reduce((sum, row) => sum + row[3].length, 0);
-    expect(sheetSets).toBe((candito as unknown as LibraryProgram).weeks.flatMap((w) => w.days.flatMap((d) => d.exercises.flatMap((e) => e.sets)))
+    expect(sheetSets).toBe((candito as unknown as LibraryBlock).weeks.flatMap((w) => w.days.flatMap((d) => d.exercises.flatMap((e) => e.sets)))
       .filter((set) => set.percent !== undefined)
       .reduce((sum, set) => sum + (set.count ?? 1), 0));
   });
@@ -208,6 +209,34 @@ describe('bundled Candito 6 Week', () => {
   it('plans the sets with a plate-step offset in kg from a 100 kg max', () => {
     const actual = planWeights('KG', { Squat: 100, 'Bench press': 100, Deadlift: 100 });
     for (const [week, day, lift, weights] of KG_TABLE) expect(actual[key(week, day, lift)], key(week, day, lift)).toEqual(weights);
+  });
+});
+
+describe('bundled StrongLifts 5×5', () => {
+  const lifts = (templateId: number) =>
+    getTemplateDetail(templateId)!.exercises.map((e) => [e.exercise.name, e.sets.map((s) => s.reps)]);
+  const fives = (n: number) => Array<number>(n).fill(5);
+
+  it('is listed as a two-workout rotation', () => {
+    const info = listLibraryPrograms().find((p) => p.key === 'stronglifts-5x5')!;
+    expect(info).toMatchObject({ name: 'StrongLifts 5×5', kind: 'ROTATION', dayCount: 2 });
+  });
+
+  it('imports a rotation of A then B with its sets and notes', () => {
+    const detail = getProgramDetail(addFromLibrary('stronglifts-5x5'))!;
+    expect(detail.program).toMatchObject({ name: 'StrongLifts 5×5', kind: 'ROTATION', notes: stronglifts.notes });
+    expect(detail.slots.map((s) => s.dayName)).toEqual(['Workout A', 'Workout B']);
+    const [a, b] = detail.slots.map((s) => s.templateId);
+    expect(lifts(a)).toEqual([['Squat', fives(5)], ['Bench press', fives(5)], ['Barbell row', fives(5)]]);
+    expect(lifts(b)).toEqual([['Squat', fives(5)], ['Overhead press', fives(5)], ['Deadlift', fives(1)]]);
+    expect(getTemplateDetail(b)!.exercises[2].templateExercise.notes).toBe('One working set after warm-ups.');
+  });
+
+  it('numbers a second copy without colliding on workout names', () => {
+    addFromLibrary('stronglifts-5x5');
+    const second = addFromLibrary('stronglifts-5x5');
+    expect(listPrograms().map((p) => p.name)).toEqual(['StrongLifts 5×5', 'StrongLifts 5×5 (2)']);
+    expect(getProgramDetail(second)!.slots).toHaveLength(2);
   });
 });
 

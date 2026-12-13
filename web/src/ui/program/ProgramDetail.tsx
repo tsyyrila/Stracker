@@ -97,7 +97,10 @@ function ProgramBody({ detail, unit }: ProgramBodyProps) {
           <BlockWeeks detail={detail} />
         </>
       ) : (
-        <RotationSection detail={detail} />
+        <>
+          <ProgramNotes programId={program.id} value={program.notes} />
+          <RotationSection detail={detail} />
+        </>
       )}
       {isBlock ? <BlockPlannedMuscles detail={detail} /> : <PlannedMuscles planned={detail.planned} />}
     </>

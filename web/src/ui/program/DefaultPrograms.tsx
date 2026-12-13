@@ -20,12 +20,17 @@ export function DefaultPrograms() {
       items={(items ?? []).map((p) => ({
         key: p.key,
         name: p.name,
-        summary: (
-          <>
-            <MonoText text={String(p.weekCount)} /> week{p.weekCount === 1 ? '' : 's'} · <MonoText text={String(p.dayCount)} /> day
-            {p.dayCount === 1 ? '' : 's'}
-          </>
-        ),
+        summary:
+          p.kind === 'ROTATION' ? (
+            <>
+              <MonoText text={String(p.dayCount)} /> workout{p.dayCount === 1 ? '' : 's'}
+            </>
+          ) : (
+            <>
+              <MonoText text={String(p.weekCount)} /> week{p.weekCount === 1 ? '' : 's'} · <MonoText text={String(p.dayCount)} /> day
+              {p.dayCount === 1 ? '' : 's'}
+            </>
+          ),
       }))}
       onAdd={(key) => void add(key)}
     />
