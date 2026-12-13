@@ -492,14 +492,83 @@ describe('weights of a started block day', () => {
     expect(firstWeight(templates[2])).toBe(180);
   });
 
-  it('keep the 1RM resolution for a rotation', () => {
+  it('keep the 1RM resolution for a workout picked outside the active program', () => {
     setOneRm(SQUAT(), 100);
+    createProgram('R');
+    const t = createTemplate('T');
+    addExercise(t, SQUAT());
+    updateSet(getTemplateDetail(t)!.exercises[0].sets[0].id, { percentOf1rm: 75 });
+    expect(firstWeight(t)).toBe(75);
+  });
+});
+
+describe('weights of a started train cycle workout', () => {
+  const firstWeight = (templateId: number) => getSession(startFromTemplate(templateId))!.exercises[0].sets[0].weightKg;
+
+  /** A cycle with one shared workout holding a 75% squat set; the cycle is the active program when `active`. */
+  function cycle(active = true) {
+    createProgram('Other');
     const programId = createProgram('R');
     const t = createTemplate('T');
     addExercise(t, SQUAT());
-    updateSet(getTemplateDetail(t)!.exercises[0].sets[0].id, { percentOf1rm: 80 });
+    updateSet(getTemplateDetail(t)!.exercises[0].sets[0].id, { percentOf1rm: 75 });
     addSlot(programId, t);
-    expect(firstWeight(t)).toBe(80);
+    if (active) setActive(programId);
+    return { programId, t };
+  }
+
+  it('use the program max of the active cycle, ignoring later 1RM edits', () => {
+    const { programId, t } = cycle();
+    setProgramMax(programId, SQUAT(), 100);
+    setOneRm(SQUAT(), 200);
+    expect(firstWeight(t)).toBe(75);
+    expect(getTemplatePreview(t)[0].oneRmKg).toBe(100);
+    expect(getTemplateDetail(t)!.exercises[0].plannedMaxKg).toBe(100);
+  });
+
+  it('apply the training max percentage of the cycle', () => {
+    const { programId, t } = cycle();
+    setProgramMax(programId, SQUAT(), 100);
+    setTrainingMaxPercent(programId, 90);
+    expect(firstWeight(t)).toBe(67.5);
+  });
+
+  it('use the 1RM for a lift without a program max', () => {
+    const { programId, t } = cycle();
+    db.run('DELETE FROM program_max WHERE program_id = ?', [programId]);
+    setOneRm(SQUAT(), 120);
+    expect(firstWeight(t)).toBe(90);
+    expect(getTemplatePreview(t)[0].oneRmKg).toBe(120);
+  });
+
+  it('start without a weight when the program max is empty', () => {
+    const { programId, t } = cycle();
+    setOneRm(SQUAT(), 120);
+    setProgramMax(programId, SQUAT(), null);
+    expect(firstWeight(t)).toBeNull();
+  });
+
+  it('use the 1RM when the cycle is not the active program', () => {
+    const { programId, t } = cycle(false);
+    setProgramMax(programId, SQUAT(), 100);
+    setOneRm(SQUAT(), 200);
+    expect(firstWeight(t)).toBe(150);
+    expect(getTemplatePreview(t)[0].oneRmKg).toBe(200);
+  });
+
+  it('take the maxes of the active program when a template is shared between cycles', () => {
+    const { programId, t } = cycle(false);
+    const second = createProgram('R2');
+    addSlot(second, t);
+    setProgramMax(programId, SQUAT(), 100);
+    setProgramMax(second, SQUAT(), 200);
+    setActive(second);
+    expect(firstWeight(t)).toBe(150);
+  });
+
+  it('list the maxes of a cycle on its detail', () => {
+    const { programId } = cycle();
+    expect(maxes(programId)).toEqual([['Squat', null]]);
   });
 });
 
@@ -540,6 +609,19 @@ describe('duplicating a program', () => {
     expect(maxes(programId)[1]).toEqual(['Squat', 180]);
     deleteProgram(copyId);
     expect(getProgramDetail(programId)!.slots).toHaveLength(3);
+  });
+
+  it('copies the maxes of a train cycle', () => {
+    const programId = createProgram('R');
+    const t = createTemplate('T');
+    addExercise(t, SQUAT());
+    updateSet(getTemplateDetail(t)!.exercises[0].sets[0].id, { percentOf1rm: 75 });
+    addSlot(programId, t);
+    setProgramMax(programId, SQUAT(), 110);
+    const copyId = duplicateProgram(programId);
+    expect(maxes(copyId)).toEqual([['Squat', 110]]);
+    setProgramMax(copyId, SQUAT(), 50);
+    expect(maxes(programId)).toEqual([['Squat', 110]]);
   });
 
   it('keeps shared templates shared and copies a rotation', () => {

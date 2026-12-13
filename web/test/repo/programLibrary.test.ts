@@ -3,7 +3,7 @@ import candito from '../../../seed/programs/candito-6-week.json';
 import stronglifts from '../../../seed/programs/stronglifts-5x5.json';
 import { openMemoryDb } from '../../src/db/connection';
 import { fromDisplay, toDisplay } from '../../src/domain/units';
-import { listExercises, setExerciseArchived } from '../../src/repo/library';
+import { listExercises, setExerciseArchived, setOneRm } from '../../src/repo/library';
 import { exportBackup, importBackup } from '../../src/repo/backup';
 import { addFromLibrary, importProgram, listLibraryPrograms, type LibraryBlock } from '../../src/repo/programLibrary';
 import { getProgram, getProgramDetail, listPrograms, setActive, setNextPosition, setProgramMax } from '../../src/repo/programs';
@@ -230,6 +230,16 @@ describe('bundled StrongLifts 5×5', () => {
     expect(lifts(a)).toEqual([['Squat', fives(5)], ['Bench press', fives(5)], ['Barbell row', fives(5)]]);
     expect(lifts(b)).toEqual([['Squat', fives(5)], ['Overhead press', fives(5)], ['Deadlift', fives(1)]]);
     expect(getTemplateDetail(b)!.exercises[2].templateExercise.notes).toBe('One working set after warm-ups.');
+  });
+
+  it('plans every set at 75% and lists the five lifts as maxes, snapshotted from the 1RMs', () => {
+    setOneRm(exerciseId('Squat'), 100);
+    const detail = getProgramDetail(addFromLibrary('stronglifts-5x5'))!;
+    const sets = detail.slots.flatMap((s) => getTemplateDetail(s.templateId)!.exercises.flatMap((e) => e.sets));
+    expect(sets).toHaveLength(26);
+    expect(sets.every((s) => s.percentOf1rm === 75)).toBe(true);
+    expect(detail.maxes.map((m) => m.exerciseName)).toEqual(['Barbell row', 'Bench press', 'Deadlift', 'Overhead press', 'Squat']);
+    expect(detail.maxes.map((m) => m.maxKg)).toEqual([null, null, null, null, 100]);
   });
 
   it('numbers a second copy without colliding on workout names', () => {

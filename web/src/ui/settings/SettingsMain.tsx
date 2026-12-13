@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { api } from '../../db/client';
-import { DEFAULT_SETTINGS, type Settings, type WeekStart, type WeightUnit } from '../../db/types';
+import { DEFAULT_SETTINGS, type Settings } from '../../db/types';
 import { backupFileName } from '../../backup/format';
 import { localDateOfInstant, todayLocal } from '../../domain/dates';
 import { back, navigate } from '../../router';
@@ -13,23 +13,12 @@ import { TopBar } from '../common/TopBar';
 import { useSettings } from '../hooks/useSettings';
 import { formatRowDate } from '../stats/format';
 import { deliverFile, type Delivery } from './backupFile';
-import { ChoiceRow } from './ChoiceRow';
 import { ColorEditor } from './ColorEditor';
 import { LinkRow } from './LinkRow';
 import styles from './SettingsMain.module.css';
 
 const DAY_MS = 86_400_000;
 const BACKUP_WARNING_DAYS = 14;
-
-const UNITS: { id: WeightUnit; label: string }[] = [
-  { id: 'KG', label: 'kg' },
-  { id: 'LB', label: 'lb' },
-];
-const WEEK_STARTS: { id: WeekStart; label: string }[] = [
-  { id: 'MONDAY', label: 'Mon' },
-  { id: 'SUNDAY', label: 'Sun' },
-  { id: 'SATURDAY', label: 'Sat' },
-];
 
 interface Message {
   text: string;
@@ -129,15 +118,6 @@ export function SettingsMain() {
     <div className="screen">
       <TopBar title="Settings" onBack={() => back()} />
       <div className="screen-body">
-        <div className={styles.label}><LogLabel text="General" /></div>
-        <ChoiceRow label="Unit" options={UNITS} value={settings.unit} onChange={(unit) => void update({ unit })} />
-        <ChoiceRow
-          label="Week starts on"
-          options={WEEK_STARTS}
-          value={settings.weekStart}
-          onChange={(weekStart) => void update({ weekStart })}
-        />
-
         <div className={styles.label}><LogLabel text="Training" /></div>
         <LinkRow label="1RM per exercise" hint="Used by percentages in workouts" onClick={() => navigate('/settings/one-rm')} />
 

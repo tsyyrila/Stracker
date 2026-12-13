@@ -102,7 +102,10 @@ describe('backup', () => {
 
     importBackup(text);
     const after = dump(db);
-    expect({ ...getSettings(), lastBackupAt: null }).toEqual({ ...settingsBefore, lastBackupAt: null });
+    expect(settingsBefore).toMatchObject({ unit: 'LB', weekStart: 'SUNDAY' });
+    expect({ ...getSettings(), lastBackupAt: null }).toEqual({
+      ...settingsBefore, unit: 'KG', weekStart: 'MONDAY', lastBackupAt: null,
+    });
     for (const t of TABLES.filter((t) => t !== 'setting')) expect(after[t], t).toEqual(before[t]);
   });
 
@@ -144,7 +147,7 @@ describe('backup', () => {
       { name: 'Bench press', type: 'COMPOUND', one_rm_kg: null },
       { name: 'Barbell curl', type: 'ISOLATION', one_rm_kg: 40 },
     ]);
-    expect(getSettings()).toMatchObject({ unit: 'LB', highlightColor: '#D85A30', weekStart: 'SUNDAY', defaultRestSeconds: 60 });
+    expect(getSettings()).toMatchObject({ unit: 'KG', highlightColor: '#D85A30', weekStart: 'MONDAY', defaultRestSeconds: 60 });
     expect(db.all('SELECT * FROM muscle_group')).toHaveLength(1);
   });
 

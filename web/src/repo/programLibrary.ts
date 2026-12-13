@@ -2,7 +2,7 @@ import { getDb } from '../db/connection';
 import type { ProgramKind } from '../db/types';
 import { getExercise } from './library';
 import { addExerciseTo, resolveExercise, type LibraryExercise } from './libraryExercises';
-import { addSlot, createProgram, programMaxBases, setProgramMax, setProgramNotes, setTrainingMaxPercent, setWeekName } from './programs';
+import { addSlot, createProgram, programMaxes, setProgramMax, setProgramNotes, setTrainingMaxPercent, setWeekName } from './programs';
 import { createTemplate } from './templates';
 
 interface LibraryDay {
@@ -101,9 +101,9 @@ function importBlock(programId: number, file: LibraryBlock): void {
       addSlot(programId, templateId, w + 1, label);
     });
   });
-  const bases = programMaxBases(programId);
+  const { maxes } = programMaxes(programId);
   for (const name of file.maxes ?? []) {
     const exerciseId = resolveExercise(name);
-    if (!bases.has(exerciseId)) setProgramMax(programId, exerciseId, getExercise(exerciseId)?.oneRmKg ?? null);
+    if (!maxes.has(exerciseId)) setProgramMax(programId, exerciseId, getExercise(exerciseId)?.oneRmKg ?? null);
   }
 }

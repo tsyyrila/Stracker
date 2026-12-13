@@ -1,9 +1,13 @@
+.block {
+  padding-bottom: 6px;
+}
+
 .set {
   display: grid;
-  grid-template-columns: 20px 1fr 1fr 72px 36px 36px;
+  grid-template-columns: 18px 48px 48px 56px minmax(0, 1fr) 40px;
   align-items: center;
   gap: 6px;
-  padding: 3px 4px 3px 0;
+  padding: 3px 4px 0 0;
 }
 
 .number {
@@ -14,28 +18,36 @@
 .weight {
   font-size: 13px;
   text-align: right;
+  white-space: nowrap;
 }
 
 .icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: var(--touch);
+  width: 40px;
+  height: 40px;
   color: var(--on-surface-variant);
-}
-
-.block {
-  padding-bottom: 2px;
 }
 
 .sub {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 0 4px 4px 26px;
+  gap: 6px;
+  padding: 2px 4px 0 24px;
 }
 
 .small {
   flex: none;
-  width: 84px;
+  width: 52px;
+}
+
+.sub .chip {
+  min-height: 40px;
+  padding: 6px 10px;
+}
+
+.remove {
+  margin-left: auto;
 }

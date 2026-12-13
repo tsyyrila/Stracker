@@ -90,18 +90,11 @@ function ProgramBody({ detail, unit }: ProgramBodyProps) {
           </div>
         </RuleBlock>
       </div>
-      {isBlock ? (
-        <>
-          <MaxesPanel programId={program.id} maxes={detail.maxes} trainingMaxPercent={program.trainingMaxPercent} unit={unit} />
-          <ProgramNotes programId={program.id} value={program.notes} />
-          <BlockWeeks detail={detail} />
-        </>
-      ) : (
-        <>
-          <ProgramNotes programId={program.id} value={program.notes} />
-          <RotationSection detail={detail} />
-        </>
+      {(isBlock || detail.maxes.length > 0) && (
+        <MaxesPanel programId={program.id} maxes={detail.maxes} trainingMaxPercent={program.trainingMaxPercent} unit={unit} />
       )}
+      <ProgramNotes programId={program.id} value={program.notes} />
+      {isBlock ? <BlockWeeks detail={detail} /> : <RotationSection detail={detail} />}
       {isBlock ? <BlockPlannedMuscles detail={detail} /> : <PlannedMuscles planned={detail.planned} />}
     </>
   );

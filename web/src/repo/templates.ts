@@ -2,7 +2,7 @@ import { getDb } from '../db/connection';
 import type { Db } from '../db/sqlite';
 import type { Exercise, ExerciseType, TemplateExercise, TemplateSet, WorkoutTemplate } from '../db/types';
 import type { RemoveResult } from './library';
-import { activeBlockFor, programMaxBases, removeTemplateFromPrograms, snapshotMaxesForTemplate } from './programs';
+import { activeProgramFor, plannedBaseKg, programMaxes, removeTemplateFromPrograms, snapshotMaxesForTemplate } from './programs';
 
 export const MAX_ISOLATION_SETS = 20;
 const DEFAULT_REPS = 5;
@@ -64,14 +64,14 @@ export interface TemplateExerciseDetail {
   templateExercise: TemplateExercise;
   exercise: Exercise;
   sets: TemplateSet[];
-  /** What the set percentages apply to: the exercise's 1RM, or for a block's day its training max. */
+  /** What the set percentages apply to: the exercise's 1RM, or the training max of the program the weights come from. */
   plannedMaxKg: number | null;
 }
 
 export interface TemplateDetail {
   template: WorkoutTemplate;
   exercises: TemplateExerciseDetail[];
-  /** The training-max percentage of the block the planned weights come from; null when they come from the 1RM. */
+  /** The training-max percentage of the program the planned weights come from; null when they come from the 1RM. */
   trainingMaxPercent: number | null;
 }
 
@@ -148,14 +148,11 @@ export function getTemplateDetail(id: number): TemplateDetail | null {
     setsByExercise.set(r.template_exercise_id, list);
   }
 
-  // Weights come from the owning program, or for a shared template that is the next day of the active block from
-  // that block (the same rule as starting it); otherwise from the 1RM.
-  const blockId = row.program_id ?? activeBlockFor(id);
-  const owner = blockId === null ? null : programMaxBases(blockId);
-  const trainingMaxPercent =
-    blockId === null
-      ? null
-      : (db.get<{ tm: number }>('SELECT training_max_percent AS tm FROM program WHERE id = ?', [blockId])?.tm ?? null);
+  // Weights come from the owning program, or for a shared template of the active program from that program (the
+  // same rule as starting it); otherwise from the 1RM.
+  const programId = row.program_id ?? activeProgramFor(id);
+  const owner = programId === null ? null : programMaxes(programId);
+  const trainingMaxPercent = owner?.trainingMaxPercent ?? null;
   const exercises = db
     .all<TemplateExerciseDbRow & { ex_name: string; ex_notes: string; ex_one_rm: number | null; ex_archived: number; ex_type: ExerciseType }>(
       'SELECT te.*, e.name AS ex_name, e.notes AS ex_notes, e.one_rm_kg AS ex_one_rm, e.archived AS ex_archived, e.type AS ex_type ' +
@@ -173,7 +170,7 @@ export function getTemplateDetail(id: number): TemplateDetail | null {
         type: r.ex_type,
       },
       sets: setsByExercise.get(r.id) ?? [],
-      plannedMaxKg: owner ? (owner.get(r.exercise_id) ?? null) : r.ex_one_rm,
+      plannedMaxKg: plannedBaseKg(owner, r.exercise_id, r.ex_one_rm),
     }));
   return { template: toTemplate(row), exercises, trainingMaxPercent };
 }

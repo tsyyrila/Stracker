@@ -158,3 +158,21 @@ describe('migration 2', () => {
     expect(db.all('SELECT * FROM program_max')).toEqual([]);
   });
 });
+
+describe('migration 3', () => {
+  const stored = (db: TrackedDb) =>
+    Object.fromEntries(db.all<{ key: string; value: string }>('SELECT key, value FROM setting').map((r) => [r.key, r.value]));
+
+  it('resets a stored unit and week start and leaves other settings alone', async () => {
+    const db = await v1Db();
+    db.run("INSERT INTO setting (key, value) VALUES ('unit', '\"LB\"'), ('weekStart', '\"SUNDAY\"'), ('highlightColor', '\"#D85A30\"')");
+    migrate(db);
+    expect(stored(db)).toEqual({ unit: '"KG"', weekStart: '"MONDAY"', highlightColor: '"#D85A30"' });
+  });
+
+  it('adds the two settings when none were stored', async () => {
+    const db = await v1Db();
+    migrate(db);
+    expect(stored(db)).toEqual({ unit: '"KG"', weekStart: '"MONDAY"' });
+  });
+});

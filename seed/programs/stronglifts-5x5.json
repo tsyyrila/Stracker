@@ -1,7 +1,7 @@
 {
   "name": "StrongLifts 5×5",
   "kind": "ROTATION",
-  "notes": "Train three days a week, alternating A and B with a rest day between. New lifters start at squat, bench press and overhead press 45 lb / 20 kg, barbell row 65 lb / 30 kg, deadlift 95 lb / 40 kg. When you get all five sets of five, add 5 lb / 2.5 kg next time; deadlift adds 10 lb / 5 kg, then 5 lb / 2.5 kg once it is above 220 lb / 100 kg. Deadlift is one working set of five after warm-ups. Source: stronglifts.com spreadsheet.",
+  "notes": "Train three days a week, alternating A and B with a rest day between. Set your max for each lift on this page; the working weight is 75% of it. Raise the max when you get all five sets of five (the original program adds 5 lb / 2.5 kg per workout, 10 lb / 5 kg on deadlift). Deadlift is one working set of five after warm-ups. Source: stronglifts.com spreadsheet.",
   "days": [
     {
       "label": "Workout A",
@@ -11,7 +11,8 @@
           "sets": [
             {
               "count": 5,
-              "reps": 5
+              "reps": 5,
+              "percent": 75
             }
           ]
         },
@@ -20,7 +21,8 @@
           "sets": [
             {
               "count": 5,
-              "reps": 5
+              "reps": 5,
+              "percent": 75
             }
           ]
         },
@@ -29,7 +31,8 @@
           "sets": [
             {
               "count": 5,
-              "reps": 5
+              "reps": 5,
+              "percent": 75
             }
           ]
         }
@@ -43,7 +46,8 @@
           "sets": [
             {
               "count": 5,
-              "reps": 5
+              "reps": 5,
+              "percent": 75
             }
           ]
         },
@@ -52,7 +56,8 @@
           "sets": [
             {
               "count": 5,
-              "reps": 5
+              "reps": 5,
+              "percent": 75
             }
           ]
         },
@@ -61,7 +66,8 @@
           "sets": [
             {
               "count": 1,
-              "reps": 5
+              "reps": 5,
+              "percent": 75
             }
           ],
           "notes": "One working set after warm-ups."

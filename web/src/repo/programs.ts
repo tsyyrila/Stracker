@@ -69,7 +69,7 @@ export interface ProgramDetail {
   planned: PlannedMuscle[];
   /** Blocks only: every week in order, including weeks without days. */
   weeks: ProgramWeekDetail[];
-  /** Blocks only: the compound lifts of the program's templates that have a percentage set or a max, with their max. */
+  /** The compound lifts of the program's templates that have a percentage set or a max, with their max. */
   maxes: ProgramMaxDetail[];
 }
 
@@ -223,13 +223,12 @@ export function getProgramDetail(id: number): ProgramDetail | null {
   const row = db.get<ProgramDbRow>('SELECT * FROM program WHERE id = ?', [id]);
   if (!row) return null;
   const slots = slotDetails(db, id);
-  const block = row.kind === 'BLOCK';
   return {
     program: toProgram(row),
     slots,
     planned: plannedPerMuscle(db, slotsOf(db, id)),
-    weeks: block ? weekDetails(db, id, slots) : [],
-    maxes: block ? maxDetails(db, id) : [],
+    weeks: row.kind === 'BLOCK' ? weekDetails(db, id, slots) : [],
+    maxes: maxDetails(db, id),
   };
 }
 
@@ -285,6 +284,8 @@ export interface ProgramMaxes {
   trainingMaxPercent: number;
   /** Exercise id to program max (null = empty); an exercise without a row is absent. */
   maxes: Map<number, number | null>;
+  /** A block's lifts never fall back to the 1RM; a train cycle's do when they have no max row. */
+  strict: boolean;
 }
 
 export function programMaxes(programId: number): ProgramMaxes {
@@ -293,14 +294,27 @@ export function programMaxes(programId: number): ProgramMaxes {
     'SELECT exercise_id, max_kg FROM program_max WHERE program_id = ?',
     [programId],
   );
-  const tm = db.get<{ tm: number }>('SELECT training_max_percent AS tm FROM program WHERE id = ?', [programId])?.tm ?? 100;
-  return { trainingMaxPercent: tm, maxes: new Map(rows.map((r) => [r.exercise_id, r.max_kg])) };
+  const program = db.get<{ tm: number; kind: ProgramKind }>('SELECT training_max_percent AS tm, kind FROM program WHERE id = ?', [programId]);
+  return {
+    trainingMaxPercent: program?.tm ?? 100,
+    maxes: new Map(rows.map((r) => [r.exercise_id, r.max_kg])),
+    strict: program?.kind !== 'ROTATION',
+  };
 }
 
-/** Exercise id to training max (the max with the training-max percentage applied) for a block; null = empty max. */
-export function programMaxBases(programId: number): Map<number, number | null> {
-  const { trainingMaxPercent, maxes } = programMaxes(programId);
-  return new Map([...maxes].map(([id, kg]) => [id, kg === null ? null : trainingMaxKg(kg, trainingMaxPercent)]));
+/** Whether the program's maxes decide the lift's weights; otherwise they come from the exercise's 1RM. */
+export function governsLift(source: ProgramMaxes | null, exerciseId: number): source is ProgramMaxes {
+  return source !== null && (source.strict || source.maxes.has(exerciseId));
+}
+
+/**
+ * What the lift's set percentages apply to: the program's training max (the max with the training-max percentage
+ * applied; null = empty max), or the 1RM where the program does not govern the lift.
+ */
+export function plannedBaseKg(source: ProgramMaxes | null, exerciseId: number, oneRmKg: number | null): number | null {
+  if (!governsLift(source, exerciseId)) return oneRmKg;
+  const max = source.maxes.get(exerciseId) ?? null;
+  return max === null ? null : trainingMaxKg(max, source.trainingMaxPercent);
 }
 
 /** Edits one program max; null empties it. Affects workouts started afterwards, never history. */
@@ -314,22 +328,22 @@ export function setProgramMax(programId: number, exerciseId: number, maxKg: numb
 }
 
 /**
- * Gives a block a max row, copied from the exercise's current 1RM, for every compound exercise that has a
+ * Gives a program a max row, copied from the exercise's current 1RM, for every compound exercise that has a
  * percentage set in its templates and no row yet. Existing rows are never touched, so later 1RM edits do not move
- * a running block.
+ * a running program.
  */
 export function snapshotMaxes(programId: number): void {
   getDb().run(
     'INSERT OR IGNORE INTO program_max (program_id, exercise_id, max_kg) ' +
       "SELECT DISTINCT p.id, e.id, e.one_rm_kg FROM program p JOIN program_slot s ON s.program_id = p.id " +
       'JOIN template_exercise te ON te.template_id = s.template_id JOIN exercise e ON e.id = te.exercise_id ' +
-      "WHERE p.id = ? AND p.kind = 'BLOCK' AND e.type = 'COMPOUND' AND EXISTS " +
+      "WHERE p.id = ? AND e.type = 'COMPOUND' AND EXISTS " +
       '(SELECT 1 FROM template_set ts WHERE ts.template_exercise_id = te.id AND ts.percent_of_1rm IS NOT NULL)',
     [programId],
   );
 }
 
-/** Takes the snapshot for every block that runs the template; for edits that add an exercise to it. */
+/** Takes the snapshot for every program that runs the template; for edits that add an exercise to it. */
 export function snapshotMaxesForTemplate(templateId: number): void {
   const programIds = getDb().all<{ program_id: number }>(
     'SELECT DISTINCT program_id FROM program_slot WHERE template_id = ?',
@@ -338,12 +352,18 @@ export function snapshotMaxesForTemplate(templateId: number): void {
   for (const { program_id } of programIds) snapshotMaxes(program_id);
 }
 
-/** The block whose next slot is this template, if the active program is a block; that is where its weights come from. */
-export function activeBlockFor(templateId: number): number | null {
+/**
+ * The active program whose maxes the template's weights come from: a block when the template is its next day, a
+ * train cycle when the template is any of its workouts. Null for a template outside the active program.
+ */
+export function activeProgramFor(templateId: number): number | null {
   const db = getDb();
   const program = activeProgram(db);
-  if (program?.kind !== 'BLOCK') return null;
-  return slotsOf(db, program.id)[program.next_position]?.template_id === templateId ? program.id : null;
+  if (!program) return null;
+  const slots = slotsOf(db, program.id);
+  const inProgram =
+    program.kind === 'BLOCK' ? slots[program.next_position]?.template_id === templateId : slots.some((s) => s.template_id === templateId);
+  return inProgram ? program.id : null;
 }
 
 // Marker
@@ -505,11 +525,9 @@ export function addSlot(programId: number, templateId: number, week: number | nu
       block ? week : null,
       label?.trim() || null,
     ]).lastInsertRowid;
-    if (block) {
-      placeInWeekOrder(db, programId, slotId);
-      snapshotMaxes(programId);
-      if (finished) db.run('UPDATE program SET next_position = ? WHERE id = ?', [slots.length + 1, programId]);
-    }
+    if (block) placeInWeekOrder(db, programId, slotId);
+    snapshotMaxes(programId);
+    if (block && finished) db.run('UPDATE program SET next_position = ? WHERE id = ?', [slots.length + 1, programId]);
     return slotId;
   });
 }

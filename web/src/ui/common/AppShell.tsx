@@ -28,8 +28,8 @@ const roots: Partial<Record<string, FeatureRoot>> = {
 
 const tabs: { key: string; label: string; icon: IconName }[] = [
   { key: 'workout', label: 'Workout', icon: 'dumbbell' },
-  { key: 'history', label: 'History', icon: 'history' },
   { key: 'programs', label: 'Programs', icon: 'list-checks' },
+  { key: 'history', label: 'History', icon: 'history' },
   { key: 'stats', label: 'Stats', icon: 'chart-line' },
 ];
 

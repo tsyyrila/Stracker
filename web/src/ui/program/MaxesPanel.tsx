@@ -17,7 +17,7 @@ interface MaxesPanelProps {
   unit: WeightUnit;
 }
 
-/** The inputs the block's weights are computed from: one max per compound lift and the training-max percentage. */
+/** The inputs the program's weights are computed from: one max per compound lift and the training-max percentage. */
 export function MaxesPanel({ programId, maxes, trainingMaxPercent, unit }: MaxesPanelProps) {
   function commitMax(exerciseId: number, text: string): boolean {
     if (text.trim() === '') {

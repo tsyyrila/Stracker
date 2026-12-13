@@ -12,7 +12,7 @@ interface ColorEditorProps {
   onChange: (hex: string) => void;
 }
 
-const PRESETS = ['#378ADD', '#1D9E75', '#D85A30', '#D4537E', '#7F77DD', '#BA7517', '#E24B4A', '#888780'];
+const PRESETS = ['#1D9E75', '#378ADD', '#D85A30', '#D4537E', '#7F77DD', '#BA7517', '#E24B4A', '#888780'];
 
 function isPreset(rgb: number): boolean {
   return PRESETS.some((p) => parseHex(p) === rgb);

@@ -34,9 +34,9 @@ export function CompoundSets({ te, unit }: CompoundSetsProps) {
       <div className={styles.setHead}>
         <span />
         <LogLabel text="Reps" />
-        <LogLabel text="% 1RM" />
+        <LogLabel text="To" />
+        <LogLabel text="%" />
         <LogLabel className={styles.right} text="Weight" />
-        <span />
         <span />
       </div>
       {te.sets.map((set, i) => (

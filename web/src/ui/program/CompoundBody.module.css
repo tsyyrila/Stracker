@@ -28,7 +28,8 @@
 
 .setHead {
   display: grid;
-  grid-template-columns: 20px 1fr 1fr 72px 36px 36px;
+  /* Same columns as SetRow's first line. */
+  grid-template-columns: 18px 48px 48px 56px minmax(0, 1fr) 40px;
   gap: 6px;
   padding: 0 4px 0 0;
   text-align: center;

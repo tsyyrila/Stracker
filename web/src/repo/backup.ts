@@ -195,7 +195,8 @@ export function importBackup(text: string): BackupSummary {
   const db = getDb();
   db.tx(() => {
     writeRows(db, rows);
-    replaceSettings({ ...settings, lastBackupAt: null });
+    // The app is kg and Monday only; an old backup must not bring lb or another week start back.
+    replaceSettings({ ...settings, unit: 'KG', weekStart: 'MONDAY', lastBackupAt: null });
   });
   return { exportedAt: file.exportedAt, sessions: file.sessions.length, exercises: file.exercises.length };
 }

@@ -60,3 +60,8 @@ export const SCHEMA_V2: string[] = [
   'CREATE INDEX IF NOT EXISTS `index_program_max_exercise_id` ON `program_max` (`exercise_id`)',
   'CREATE TABLE IF NOT EXISTS `program_week` (`program_id` INTEGER NOT NULL, `week` INTEGER NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`program_id`, `week`), FOREIGN KEY(`program_id`) REFERENCES `program`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )',
 ];
+
+// Migration 3: the app is kg and Monday only, so the stored unit and week start are reset.
+const upsertSetting = (key: string, json: string) =>
+  `INSERT INTO \`setting\` (\`key\`, \`value\`) VALUES ('${key}', '${json}') ON CONFLICT(\`key\`) DO UPDATE SET \`value\` = excluded.\`value\``;
+export const SCHEMA_V3: string[] = [upsertSetting('unit', '"KG"'), upsertSetting('weekStart', '"MONDAY"')];

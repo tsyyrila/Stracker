@@ -17,7 +17,7 @@ Stracker is a personal web app for logging strength training: program design, wo
 - Weekly load per muscle group, and weekly figures per exercise
 - Bodyweight log with a graph and selectable time range and axis scale
 - User-editable exercise library and muscle library, with muscle targeting per exercise
-- Settings: kg/lb toggle, highlight color, week start day
+- Settings: highlight color (the app is always kg and Monday-first)
 - Backup export and import, and workout import from CSV
 
 Left out for now: a rest timer, bodyweight and assisted exercises (the bodyweight log is in, but exercises do not
@@ -57,14 +57,14 @@ Domain        domain/*: pure functions, no database or DOM
   every screen updates when the data changes. The client fans the written table names out through `tableEvents`.
 - `createStore` (`ui/hooks/useStore.ts`) holds UI state shared between components, such as the toast and the
   expanded years in History. Settings are read through `useSettings`.
-- The hash router keeps routes in `location.hash`: `#/workout`, `#/history`, `#/programs`, `#/stats`, plus `#/library`
+- The hash router keeps routes in `location.hash`: `#/workout`, `#/programs`, `#/history`, `#/stats`, plus `#/library`
   and `#/settings`. `AppShell` picks the feature root from the first segment and shows the bottom navigation on the
   four main tabs.
 - The database opens once per origin. If Stracker is open in a second tab, or the browser has no OPFS, the worker
   reports an error and the app shows it.
 ## Data model
 
-The schema is two migrations in `db/schema.ts`: migration 1 is the original schema, frozen, and migration 2 adds
+The schema is three migrations in `db/schema.ts`: migration 1 is the original schema, frozen, migration 3 resets the stored unit and week start to KG and Monday, and migration 2 adds
 block programs, set prescriptions and program-owned templates. `PRAGMA user_version` holds the migration number.
 Migrations are append-only and never drop user data; a database from a newer app is refused.
 
@@ -226,6 +226,9 @@ Settings are key/value rows in a `setting` table, outside the diagram.
 - **A block has its own maxes.** `PROGRAM_MAX` holds one max per exercise, taken from the exercises' 1RMs when the
   block starts and editable at any time. `training_max_percent` scales them. A block's weights use these maxes,
   never the exercise's 1RM.
+- **A train cycle can have maxes too.** When a rotation has percentage sets, the same panel and table apply: the
+  active cycle's workouts use the program max where one is set and the exercise's 1RM where the lift has no max row.
+  StrongLifts 5×5 ships with every set at 75% of the max.
 - **One program is active at a time.** `PROGRAM.next_position` marks the next slot. The Workout screen offers that
   slot's template. Finishing a workout started from that slot advances the marker; Skip advances it without a
   workout; starting a different template or a freestyle workout leaves it where it is. A rotation wraps to the
@@ -264,8 +267,8 @@ Starting a workout instantiates the template: it copies the template's exercises
 creates every planned set, uncompleted, with its weight filled in. If a workout is already in progress, that one
 is opened instead.
 
-- **Weight** = the exercise's 1RM × that set's percentage, rounded to the nearest step of the current unit
-  (2.5 kg or 5 lb). Each set is calculated on its own.
+- **Weight** = the exercise's 1RM × that set's percentage, rounded to the nearest step of the unit
+  (2.5 kg). Each set is calculated on its own.
 - **Blocks.** For the next day of the active block the base is the block's max for the exercise times the
   training-max percentage, instead of the 1RM. The plate-step offset of the set then adds whole steps of the
   unit. A percentage set whose max is empty starts without a weight.
@@ -309,13 +312,13 @@ shows a hint instead.
   secondary one. The two weights are constants in `domain/weeklyLoad.ts`.
 - Primary metric: weighted set count per muscle per week. Secondary metric: volume
   (`weight × reps × weight factor`).
-- Weeks are grouped by `local_date` and the week start day from settings.
+- Weeks are grouped by `local_date` and start on the week start setting (always Monday in the UI).
 - Muscle mapping changes are retroactive: past weeks are recalculated with the current mapping.
 
 ### Weekly figures per exercise
 
 - For one picked exercise, per week: completed non-warmup sets, volume (`weight × reps`) and the heaviest set.
-- Weeks follow the same week start day. The chart covers the selected range (3 months by default); a week without
+- Weeks start on Monday as well. The chart covers the selected range (3 months by default); a week without
   sets counts as zero sets and volume and has no top weight.
 
 ### Bodyweight trend
@@ -329,10 +332,9 @@ shows a hint instead.
 
 ## Units
 
-- Weights, including bodyweight, are stored in kg as decimals. The kg/lb setting affects display and input
-  only.
-- Values round-trip without drift: 225 lb entered displays as 225 lb.
-- Increment buttons step 2.5 kg or 5 lb.
+- Weights, including bodyweight, are stored in kg as decimals. The app shows and accepts kg only; the `unit`
+  setting stays in code and the database but has no control, and migration 3 and backup import force KG.
+- Increment buttons step 2.5 kg.
 - Volume is shown in kg below a thousand and in tonnes from there.
 
 ## Time
@@ -462,10 +464,10 @@ add button, and adding opens the new program or workout for editing.
 | Stats – weekly load | Bars per muscle group for a selected week, with trend over weeks; pressing the week title opens a calendar to jump to any past week; an Exercise mode graphs weekly sets or volume for one exercise and lists the recent weeks with their sets and volume |
 | Stats – bodyweight | Log the weight for today or a picked day; graph with time range and axis scale options; list of entries, tap one to change its weight or day |
 | Library | Exercises, split into compound and isolation, and muscles: create, rename, archive, with archived rows hidden unless Show archived is on; set primary and secondary muscles, notes and the compound or isolation type per exercise |
-| Settings | Unit, week start day, 1RM per exercise, highlight color, backup export and import, CSV import |
+| Settings | 1RM per exercise, highlight color, backup export and import, CSV import |
 | Settings – 1RM per exercise | Compound / Isolation switch over a searchable exercise list with the 1RM for each, the current estimate beside it, and a button to adopt the estimate; Adopt all and Clear all act on the rows shown |
 
-Bottom navigation: Workout, History, Programs, Stats. Library and Settings open from the top bar.
+Bottom navigation: Workout, Programs, History, Stats. Library and Settings open from the top bar.
 
 ## Testing
 

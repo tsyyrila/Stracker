@@ -1,8 +1,6 @@
-import { useRef, useState } from 'react';
 import { api } from '../../db/client';
+import { ExpandableNotes } from '../common/ExpandableNotes';
 import { LogLabel } from '../common/LogLabel';
-import { attempt } from '../common/toast';
-import { useFlushOnHide } from '../common/useFlushOnHide';
 import styles from './ProgramNotes.module.css';
 
 interface ProgramNotesProps {
@@ -10,48 +8,22 @@ interface ProgramNotesProps {
   value: string;
 }
 
-/** Free text about the program (source, rules for the odd weeks). Keeps its own text while focused and writes on blur. */
+/** Free text about the program (source, rules for the odd weeks): a preview that opens in a large sheet. */
 export function ProgramNotes({ programId, value }: ProgramNotesProps) {
-  const [text, setText] = useState(value);
-  const [focused, setFocused] = useState(false);
-  const [seenValue, setSeenValue] = useState(value);
-  // Typed text not yet written. A ref, so the unmount flush sees it even if its state update never rendered.
-  const pending = useRef<string | null>(null);
-
-  if (value !== seenValue) {
-    setSeenValue(value);
-    if (!focused) setText(value);
-  }
-
-  function commit() {
-    const edited = pending.current;
-    pending.current = null;
-    if (edited !== null && edited !== value) void attempt(() => api.programs.setProgramNotes(programId, edited));
-  }
-
-  useFlushOnHide(commit);
-
   return (
     <>
       <div className={styles.label}>
         <LogLabel text="Notes" />
       </div>
-      <textarea
-        className={`text-input ${styles.notes}`}
-        rows={3}
-        placeholder="Notes"
-        aria-label="Program notes"
-        value={text}
-        onChange={(e) => {
-          pending.current = e.target.value;
-          setText(e.target.value);
-        }}
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          commit();
-        }}
-      />
+      <div className={styles.notes}>
+        <ExpandableNotes
+          value={value}
+          title="Program notes"
+          placeholder="Add notes"
+          previewLines={4}
+          onSave={(text) => api.programs.setProgramNotes(programId, text)}
+        />
+      </div>
     </>
   );
 }

@@ -3,7 +3,7 @@ import { formatNumber, formatWeightWithUnit } from '../../domain/units';
 import { Icon } from '../common/Icon';
 import { MonoText } from '../common/MonoText';
 import { NumberField } from '../common/NumberField';
-import { commitPercent, commitReps } from './setCommits';
+import { commitPercent, commitReps, commitRepsMax } from './setCommits';
 import styles from './SetRow.module.css';
 import { SetRowOptions } from './SetRowOptions';
 import { plannedWeightKg } from './setSummary';
@@ -20,8 +20,9 @@ interface SetRowProps {
 }
 
 /**
- * One planned set of a compound exercise: reps (or a range), percentage of 1RM and the resulting weight, with a
- * second line for max reps, optional, RPE target and plate-step offset. Columns match ExerciseBlock's header.
+ * One planned set of a compound exercise. Line 1: reps, upper end of the rep range, percentage and the resulting
+ * weight. Line 2 (SetRowOptions): plate-step offset, RPE target, max reps, optional and remove. Columns match
+ * CompoundSets' header.
  */
 export function SetRow({ number, set, oneRmKg, unit, onMoveUp, onRemove }: SetRowProps) {
   const weight =
@@ -41,9 +42,17 @@ export function SetRow({ number, set, oneRmKg, unit, onMoveUp, onRemove }: SetRo
           onChange={(text) => commitReps(set, text)}
         />
         <NumberField
+          value={set.repsMax === null ? '' : String(set.repsMax)}
+          inputMode="numeric"
+          decimals={0}
+          placeholder="to"
+          label={`Reps up to, set ${number}`}
+          onChange={(text) => commitRepsMax(set, text)}
+        />
+        <NumberField
           value={set.percentOf1rm === null ? '' : formatNumber(set.percentOf1rm)}
           placeholder="%"
-          label={`Percent of 1RM, set ${number}`}
+          label={`Percent of max, set ${number}`}
           onChange={(text) => commitPercent(set, text)}
         />
         <MonoText className={styles.weight} text={weight} />
@@ -54,11 +63,8 @@ export function SetRow({ number, set, oneRmKg, unit, onMoveUp, onRemove }: SetRo
         ) : (
           <span />
         )}
-        <button type="button" className={styles.icon} aria-label="Remove set" onClick={onRemove}>
-          <Icon name="x" size={18} />
-        </button>
       </div>
-      <SetRowOptions number={number} set={set} />
+      <SetRowOptions number={number} set={set} onRemove={onRemove} />
     </div>
   );
 }

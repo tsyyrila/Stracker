@@ -1,0 +1,37 @@
+.preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  text-align: left;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.preview:active {
+  background: var(--surface-variant);
+}
+
+.preview > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--on-surface-variant);
+}
+
+.text {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+}
+
+.empty {
+  color: var(--on-surface-faint);
+}

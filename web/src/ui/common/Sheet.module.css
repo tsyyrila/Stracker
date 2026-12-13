@@ -26,6 +26,16 @@
   animation: slide-in 200ms;
 }
 
+.sheet.tall {
+  height: 92dvh;
+  max-height: 92dvh;
+}
+
+.tall .content {
+  display: flex;
+  flex-direction: column;
+}
+
 .sheet.leaving {
   animation: slide-out 200ms forwards;
 }

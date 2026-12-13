@@ -30,7 +30,7 @@ The screenshots are from a phone-sized screen, with fictional demo data.
   block program ends, the screen offers Update 1RMs, which adopts the estimates from the block's results, and
   Restart, with new maxes from the current 1RMs or with the old ones.
 - **Weights filled in for you.** A started workout has every planned set ready, with weights taken from each
-  exercise's 1RM and the set's percentage, rounded to 2.5 kg or 5 lb. Under each set, `Last:` shows what you
+  exercise's 1RM and the set's percentage, rounded to 2.5 kg. Under each set, `Last:` shows what you
   lifted in the same set last time. The set's prescription (rep range, max reps, target RPE, optional) and the
   exercise's notes are shown with it.
 - **Fully editable.** Change weights and reps, mark warmups, record RPE, and add, remove, replace or reorder
@@ -108,14 +108,14 @@ The screenshots are from a phone-sized screen, with fictional demo data.
 <table>
   <tr>
     <td width="33%"><img src="docs/screenshots/exercise.png" alt="Exercise detail with type and primary and secondary muscles"></td>
-    <td width="33%"><img src="docs/screenshots/settings.png" alt="Settings with unit, week start, formula and highlight color"></td>
+    <td width="33%"><img src="docs/screenshots/settings.png" alt="Settings with highlight color, backup and import"></td>
     <td width="33%"></td>
   </tr>
 </table>
 
 - **Exercise and muscle library.** Starts with 15 muscles and 37 common exercises. Create, rename and archive
   your own, set each exercise as compound or isolation, and tap muscles to mark them primary or secondary.
-- **Settings.** kg or lb, the first day of the week, and a highlight color from presets or any hex or RGB value;
+- **Settings.** A highlight color from presets or any hex or RGB value;
   buttons, charts and selected states all follow it.
 - **Your data stays yours.** Everything is stored on the device, with no account or server. Export a JSON backup
   and import it again, or merge years of history from a CSV file.
