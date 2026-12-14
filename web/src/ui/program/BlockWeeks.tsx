@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../db/client';
 import type { ProgramDetail } from '../../repo/programs';
 import { Icon } from '../common/Icon';
@@ -6,6 +6,9 @@ import { LogLabel } from '../common/LogLabel';
 import { attempt } from '../common/toast';
 import styles from './BlockWeeks.module.css';
 import { WeekSection } from './WeekSection';
+
+// The open weeks outlive the screen, so coming back from a day shows the page as it was left and its scroll offset still fits.
+const openWeeks = new Map<number, ReadonlySet<number>>();
 
 interface BlockWeeksProps {
   detail: ProgramDetail;
@@ -16,8 +19,12 @@ export function BlockWeeks({ detail }: BlockWeeksProps) {
   const { program, slots, weeks } = detail;
   const [open, setOpen] = useState<ReadonlySet<number>>(() => {
     const current = slots[program.nextPosition]?.week ?? weeks[0]?.week;
-    return new Set(current === undefined ? [] : [current]);
+    return openWeeks.get(program.id) ?? new Set(current === undefined ? [] : [current]);
   });
+
+  useEffect(() => {
+    openWeeks.set(program.id, open);
+  }, [program.id, open]);
 
   function toggle(week: number) {
     const next = new Set(open);

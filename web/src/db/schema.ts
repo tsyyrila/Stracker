@@ -65,3 +65,6 @@ export const SCHEMA_V2: string[] = [
 const upsertSetting = (key: string, json: string) =>
   `INSERT INTO \`setting\` (\`key\`, \`value\`) VALUES ('${key}', '${json}') ON CONFLICT(\`key\`) DO UPDATE SET \`value\` = excluded.\`value\``;
 export const SCHEMA_V3: string[] = [upsertSetting('unit', '"KG"'), upsertSetting('weekStart', '"MONDAY"')];
+
+// Migration 4: the training max is always 100% (the column stays so the weight formulas are unchanged).
+export const SCHEMA_V4: string[] = ['UPDATE `program` SET `training_max_percent` = 100'];

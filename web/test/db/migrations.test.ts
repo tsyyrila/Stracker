@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadSqlite3 } from '../../src/db/connection';
 import { LATEST_VERSION, migrate } from '../../src/db/migrations';
-import { SCHEMA_V1 } from '../../src/db/schema';
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from '../../src/db/schema';
 import { seed } from '../../src/db/seed';
 import { createDb, type TrackedDb } from '../../src/db/sqlite';
 
@@ -174,5 +174,32 @@ describe('migration 3', () => {
     const db = await v1Db();
     migrate(db);
     expect(stored(db)).toEqual({ unit: '"KG"', weekStart: '"MONDAY"' });
+  });
+});
+
+describe('migration 4', () => {
+  async function v3Db(): Promise<TrackedDb> {
+    const db = await v1Db();
+    for (const sql of [...SCHEMA_V2, ...SCHEMA_V3]) db.run(sql);
+    db.run('PRAGMA user_version = 3');
+    return db;
+  }
+
+  it('sets every training max to 100', async () => {
+    const db = await v3Db();
+    db.run("INSERT INTO program (name, active, next_position, archived, kind, training_max_percent) VALUES ('B', 0, 0, 0, 'BLOCK', 90)");
+    expect(migrate(db)).toBe(3);
+    expect(db.all('SELECT training_max_percent FROM program')).toEqual([{ training_max_percent: 100 }, { training_max_percent: 100 }]);
+  });
+
+  it('renumbers week titles that name another week than the one they sit on', async () => {
+    const db = await v3Db();
+    const prog = db.run("INSERT INTO program (name, active, next_position, archived, kind) VALUES ('B', 0, 0, 0, 'BLOCK')").lastInsertRowid;
+    const names = ['Week 1 – Base', 'Week 2 – Peak (copy)', 'Week 2 – Peak', 'Week 3', 'Taper', ''];
+    names.forEach((name, i) => db.run('INSERT INTO program_week (program_id, week, name) VALUES (?, ?, ?)', [prog, i + 1, name]));
+    migrate(db);
+    expect(db.all<{ name: string }>('SELECT name FROM program_week ORDER BY week').map((r) => r.name)).toEqual([
+      'Week 1 – Base', 'Week 2 – Peak (copy)', 'Week 3 – Peak', 'Week 4', 'Taper', '',
+    ]);
   });
 });

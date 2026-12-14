@@ -1,6 +1,7 @@
-import { useEffect, type ComponentType } from 'react';
+import { useEffect, useRef, type ComponentType } from 'react';
 import { DEFAULT_SETTINGS } from '../../db/types';
 import { navigate, useRoute } from '../../router';
+import { useScrollRestoration } from '../../useScrollRestoration';
 import { HistoryRoot } from '../history/HistoryRoot';
 import { useSettings } from '../hooks/useSettings';
 import { LibraryRoot } from '../library/LibraryRoot';
@@ -39,6 +40,8 @@ const tabs: { key: string; label: string; icon: IconName }[] = [
  */
 export function AppShell() {
   const route = useRoute();
+  const main = useRef<HTMLElement>(null);
+  useScrollRestoration(main);
   const settings = useSettings();
   const highlightColor = settings?.highlightColor ?? DEFAULT_SETTINGS.highlightColor;
 
@@ -57,7 +60,7 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
-      <main className={classNames(styles.view, !showNav && styles.withInset)}>
+      <main ref={main} className={classNames(styles.view, !showNav && styles.withInset)}>
         {Root && <Root key={first} segments={rest} />}
       </main>
       <ToastHost />

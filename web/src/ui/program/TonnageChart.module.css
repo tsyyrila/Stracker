@@ -1,0 +1,20 @@
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.grid {
+  stroke: var(--outline-variant);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--on-surface-variant);
+  font: 10px var(--font-mono);
+}
+
+.line {
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}

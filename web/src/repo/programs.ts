@@ -2,7 +2,8 @@ import { getDb } from '../db/connection';
 import type { Db } from '../db/sqlite';
 import type { Program, ProgramKind } from '../db/types';
 import { e1rmFormulaOf, e1rmPoints, type E1rmPoint } from '../domain/e1rm';
-import { trainingMaxKg } from '../domain/plannedWeight';
+import { plannedWeightKg, trainingMaxKg } from '../domain/plannedWeight';
+import { renumberWeekTitle } from '../domain/weekTitle';
 import { plannedSets, type MuscleTarget, type PlannedExercise } from '../domain/weeklyLoad';
 import { listAllMappings, setOneRm, type RemoveResult } from './library';
 import { getSettings } from './settings';
@@ -25,8 +26,6 @@ interface SlotDbRow {
   week: number | null;
   label: string | null;
 }
-
-const MAX_TRAINING_MAX_PERCENT = 1000;
 
 const toProgram = (r: ProgramDbRow): Program => ({
   id: r.id,
@@ -253,14 +252,6 @@ export function renameProgram(id: number, name: string): void {
 
 export function setProgramNotes(id: number, notes: string): void {
   getDb().run('UPDATE program SET notes = ? WHERE id = ?', [notes.trim(), id]);
-}
-
-/** The share of each program max the percentages apply to (100 = the max itself). */
-export function setTrainingMaxPercent(id: number, percent: number): void {
-  if (!Number.isFinite(percent) || percent <= 0 || percent > MAX_TRAINING_MAX_PERCENT) {
-    throw new Error(`The training max must be above 0 and at most ${MAX_TRAINING_MAX_PERCENT}%`);
-  }
-  getDb().run('UPDATE program SET training_max_percent = ? WHERE id = ?', [percent, id]);
 }
 
 export function setActive(id: number): void {
@@ -695,13 +686,25 @@ export function removeWeek(programId: number, week: number): void {
     rewrite(db, programId, slots, slots.filter((s) => s.week !== week));
     for (const s of dropped) dropOrphanedTemplate(db, s.template_id);
     db.run('DELETE FROM program_week WHERE program_id = ? AND week = ?', [programId, week]);
-    const later = db.all<{ week: number }>('SELECT week FROM program_week WHERE program_id = ? AND week > ? ORDER BY week', [
-      programId,
-      week,
-    ]);
-    for (const w of later) db.run('UPDATE program_week SET week = ? WHERE program_id = ? AND week = ?', [w.week - 1, programId, w.week]);
+    shiftWeeksAfter(db, programId, week, -1);
     db.run('UPDATE program_slot SET week = week - 1 WHERE program_id = ? AND week > ?', [programId, week]);
   });
+}
+
+/** Moves the week titles after `week` by `delta`, taking a number in the title along (see renumberWeekTitle). */
+function shiftWeeksAfter(db: Db, programId: number, week: number, delta: 1 | -1): void {
+  const later = db.all<{ week: number; name: string }>(
+    `SELECT week, name FROM program_week WHERE program_id = ? AND week > ? ORDER BY week ${delta > 0 ? 'DESC' : 'ASC'}`,
+    [programId, week],
+  );
+  for (const w of later) {
+    db.run('UPDATE program_week SET week = ?, name = ? WHERE program_id = ? AND week = ?', [
+      w.week + delta,
+      renumberWeekTitle(w.name, w.week, w.week + delta),
+      programId,
+      w.week,
+    ]);
+  }
 }
 
 // Bulk editing
@@ -723,13 +726,13 @@ export function copyWeek(programId: number, week: number): number {
     const title = db.get<{ name: string }>('SELECT name FROM program_week WHERE program_id = ? AND week = ?', [programId, week])?.name;
     if (source.length === 0 && title === undefined) throw new Error(`Week ${week} not found`);
 
-    const later = db.all<{ week: number }>('SELECT week FROM program_week WHERE program_id = ? AND week > ? ORDER BY week DESC', [
-      programId,
-      week,
-    ]);
-    for (const w of later) db.run('UPDATE program_week SET week = ? WHERE program_id = ? AND week = ?', [w.week + 1, programId, w.week]);
+    shiftWeeksAfter(db, programId, week, 1);
     db.run('UPDATE program_slot SET week = week + 1 WHERE program_id = ? AND week > ?', [programId, week]);
-    db.run('INSERT INTO program_week (program_id, week, name) VALUES (?, ?, ?)', [programId, copyNumber, title ? `${title} (copy)` : '']);
+    db.run('INSERT INTO program_week (program_id, week, name) VALUES (?, ?, ?)', [
+      programId,
+      copyNumber,
+      title ? `${renumberWeekTitle(title, week, copyNumber)} (copy)` : '',
+    ]);
 
     for (const slot of source) {
       const template = db.get<{ program_id: number | null; name: string }>(
@@ -865,4 +868,60 @@ export function duplicateProgram(id: number, newName?: string): number {
     );
     return newId;
   });
+}
+
+export interface PlannedTonnageLift {
+  exerciseId: number;
+  name: string;
+  /** Planned tonnage in kg per label, 0 where the lift is not trained. */
+  kg: number[];
+  /** Some counted set has no planned weight (no percentage or no max) and counted as 0. */
+  partial: boolean;
+}
+
+export interface PlannedTonnage {
+  /** One per week of a block, one per workout of a train cycle. */
+  labels: string[];
+  /** Compound lifts with any tonnage, most tonnage first. */
+  lifts: PlannedTonnageLift[];
+}
+
+/**
+ * Planned working tonnage per compound lift: sets x reps x the planned weight from the program's maxes. Optional
+ * and warm-up sets are left out; a range counts its low end.
+ */
+export function getPlannedTonnage(programId: number): PlannedTonnage {
+  const db = getDb();
+  const program = programRow(db, programId);
+  const slots = slotsOf(db, programId);
+  const isBlock = program.kind === 'BLOCK';
+  const columns = isBlock
+    ? [...new Set(slots.flatMap((s) => (s.week === null ? [] : [s.week])))].sort((a, b) => a - b)
+    : slots.map((s) => s.id);
+  const labels = isBlock ? columns.map((w) => `Week ${w}`) : slots.map((s, i) => dayName(slots, i));
+  const maxes = programMaxes(programId);
+  const unit = getSettings().unit;
+  const rows = db.all<{
+    slot_id: number; week: number | null; exercise_id: number; name: string; one_rm_kg: number | null;
+    reps: number; percent: number | null; step_offset: number;
+  }>(
+    'SELECT s.id AS slot_id, s.week, te.exercise_id, e.name, e.one_rm_kg, ts.reps, ts.percent_of_1rm AS percent, ts.step_offset ' +
+      'FROM program_slot s JOIN template_exercise te ON te.template_id = s.template_id ' +
+      'JOIN exercise e ON e.id = te.exercise_id JOIN template_set ts ON ts.template_exercise_id = te.id ' +
+      "WHERE s.program_id = ? AND e.type = 'COMPOUND' AND ts.is_warmup = 0 AND ts.optional = 0",
+    [programId],
+  );
+  const byLift = new Map<number, PlannedTonnageLift>();
+  for (const r of rows) {
+    const column = columns.indexOf(isBlock ? r.week ?? -1 : r.slot_id);
+    if (column < 0) continue;
+    const lift = byLift.get(r.exercise_id) ?? { exerciseId: r.exercise_id, name: r.name, kg: columns.map(() => 0), partial: false };
+    byLift.set(r.exercise_id, lift);
+    const base = plannedBaseKg(maxes, r.exercise_id, r.one_rm_kg);
+    if (r.percent === null || base === null) lift.partial = true;
+    else lift.kg[column] += r.reps * plannedWeightKg(base, 100, r.percent, r.step_offset, unit);
+  }
+  const lifts = [...byLift.values()].filter((l) => l.kg.some((v) => v > 0));
+  lifts.sort((a, b) => b.kg.reduce((x, y) => x + y, 0) - a.kg.reduce((x, y) => x + y, 0));
+  return { labels, lifts };
 }

@@ -43,7 +43,7 @@ function addSession(db: TrackedDb, date: string, exercise: string, sets: [number
 // A block whose owned template shares its name with a shared one, with prescription, notes and maxes.
 function addBlockProgram(db: TrackedDb): void {
   const bench = exerciseId(db, 'Bench press');
-  const block = db.run("INSERT INTO program (name, active, next_position, archived, kind, training_max_percent, notes) VALUES ('Block', 0, 0, 0, 'BLOCK', 90, 'Source line')")
+  const block = db.run("INSERT INTO program (name, active, next_position, archived, kind, training_max_percent, notes) VALUES ('Block', 0, 0, 0, 'BLOCK', 100, 'Source line')")
     .lastInsertRowid;
   const tpl = db.run("INSERT INTO workout_template (name, archived, program_id) VALUES ('Push', 0, ?)", [block]).lastInsertRowid;
   const te = db.run("INSERT INTO template_exercise (template_id, exercise_id, position, notes) VALUES (?, ?, 0, 'Then back-off sets')", [
@@ -107,6 +107,13 @@ describe('backup', () => {
       ...settingsBefore, unit: 'KG', weekStart: 'MONDAY', lastBackupAt: null,
     });
     for (const t of TABLES.filter((t) => t !== 'setting')) expect(after[t], t).toEqual(before[t]);
+  });
+
+  it('forces the training max of every program to 100 on import', () => {
+    populate(db);
+    db.run('UPDATE program SET training_max_percent = 90');
+    importBackup(exportBackup());
+    expect(db.all('SELECT training_max_percent FROM program')).toEqual([{ training_max_percent: 100 }, { training_max_percent: 100 }]);
   });
 
   it('records the export time and keeps it through an import', () => {

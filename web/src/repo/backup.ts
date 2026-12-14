@@ -195,6 +195,8 @@ export function importBackup(text: string): BackupSummary {
   const db = getDb();
   db.tx(() => {
     writeRows(db, rows);
+    // A file from before the training max was fixed may carry another percentage.
+    db.run('UPDATE program SET training_max_percent = 100');
     // The app is kg and Monday only; an old backup must not bring lb or another week start back.
     replaceSettings({ ...settings, unit: 'KG', weekStart: 'MONDAY', lastBackupAt: null });
   });

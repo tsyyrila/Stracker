@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { WeightUnit } from '../../db/types';
 import type { TemplateExerciseDetail } from '../../repo/templates';
 import { Icon } from '../common/Icon';
@@ -24,6 +25,8 @@ interface ExerciseBlockProps {
 /** One exercise of a template: header with drag handle, replace and remove, then its sets. */
 export function ExerciseBlock({ te, unit, trainingMaxPercent, expanded, onToggle, onReplace, onRemove }: ExerciseBlockProps) {
   const isolation = te.exercise.type === 'ISOLATION';
+  const [notesOpen, setNotesOpen] = useState(false);
+  const hasNotes = te.templateExercise.notes !== '';
 
   return (
     <div className={styles.block}>
@@ -31,6 +34,11 @@ export function ExerciseBlock({ te, unit, trainingMaxPercent, expanded, onToggle
         <div className={styles.head}>
           <DragGrip />
           <span className={styles.name}>{te.exercise.name}</span>
+          {!hasNotes && (
+            <RowIconButton label="Add note" onClick={() => setNotesOpen(true)}>
+              <Icon name="note-add" size={20} />
+            </RowIconButton>
+          )}
           <RowIconButton label="Replace exercise" onClick={onReplace}>
             <Icon name="arrow-left-right" size={20} />
           </RowIconButton>
@@ -38,7 +46,12 @@ export function ExerciseBlock({ te, unit, trainingMaxPercent, expanded, onToggle
             <Icon name="x" size={20} />
           </RowIconButton>
         </div>
-        <ExerciseNotes templateExerciseId={te.templateExercise.id} value={te.templateExercise.notes} />
+        <ExerciseNotes
+          templateExerciseId={te.templateExercise.id}
+          value={te.templateExercise.notes}
+          open={notesOpen}
+          onOpenChange={setNotesOpen}
+        />
         {isolation ? (
           <IsolationFields te={te} />
         ) : (

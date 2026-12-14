@@ -20,7 +20,6 @@ const exerciseId = (name: string) => listExercises(true).find((e) => e.name === 
 const fixture: LibraryBlock = {
   name: 'Mini',
   kind: 'BLOCK',
-  trainingMaxPercent: 90,
   notes: 'Fixture.',
   maxes: ['Squat'],
   weeks: [
@@ -52,7 +51,7 @@ describe('importProgram', () => {
   it('builds weeks, days, owned templates, sets, notes and settings', () => {
     const id = importProgram(fixture);
     const detail = getProgramDetail(id)!;
-    expect(detail.program).toMatchObject({ name: 'Mini', kind: 'BLOCK', trainingMaxPercent: 90, notes: 'Fixture.' });
+    expect(detail.program).toMatchObject({ name: 'Mini', kind: 'BLOCK', trainingMaxPercent: 100, notes: 'Fixture.' });
     expect(detail.weeks.map((w) => w.title)).toEqual(['Heavy', 'Week 2']);
     expect(detail.slots.map((s) => s.dayName)).toEqual(['Day A', 'Day 1']);
     expect(listTemplateSummaries(true)).toEqual([]);

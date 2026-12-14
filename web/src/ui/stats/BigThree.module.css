@@ -1,44 +1,22 @@
-.dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+.total {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
 }
 
-.none {
-  flex: none;
-  width: 10px;
-}
-
-.d0 {
-  background: var(--accent);
-}
-
-.d1 {
-  background: var(--ok);
-}
-
-.d2 {
-  background: var(--on-surface-variant);
-}
-
-.name {
-  flex: 1;
-  min-width: 0;
-}
-
-.share {
-  width: 4ch;
-  text-align: right;
+.unit {
+  font-size: 13px;
   color: var(--on-surface-variant);
 }
 
-.total {
-  color: var(--accent);
-  font-size: 24px;
-  font-weight: 600;
-}
-
-.totalBlock {
-  margin-top: 16px;
+.caption {
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--on-surface-variant);
 }

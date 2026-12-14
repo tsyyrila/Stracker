@@ -2,7 +2,7 @@ import { getDb } from '../db/connection';
 import type { ProgramKind } from '../db/types';
 import { getExercise } from './library';
 import { addExerciseTo, resolveExercise, type LibraryExercise } from './libraryExercises';
-import { addSlot, createProgram, programMaxes, setProgramMax, setProgramNotes, setTrainingMaxPercent, setWeekName } from './programs';
+import { addSlot, createProgram, programMaxes, setProgramMax, setProgramNotes, setWeekName } from './programs';
 import { createTemplate } from './templates';
 
 interface LibraryDay {
@@ -17,7 +17,6 @@ interface LibraryProgramBase {
 
 export interface LibraryBlock extends LibraryProgramBase {
   kind: 'BLOCK';
-  trainingMaxPercent?: number;
   maxes?: string[];
   weeks: { name?: string; days: LibraryDay[] }[];
 }
@@ -91,7 +90,6 @@ function importRotation(programId: number, file: LibraryRotation): void {
 }
 
 function importBlock(programId: number, file: LibraryBlock): void {
-  if (file.trainingMaxPercent !== undefined) setTrainingMaxPercent(programId, file.trainingMaxPercent);
   file.weeks.forEach((week, w) => {
     if (week.name) setWeekName(programId, w + 1, week.name);
     week.days.forEach((day, d) => {

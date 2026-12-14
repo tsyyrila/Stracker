@@ -22,7 +22,14 @@ let current = parse();
 const listeners = new Set<() => void>();
 
 // history.state.idx counts in-app entries so back() knows whether history.back() stays inside the app.
-if (typeof history.state?.idx !== 'number') history.replaceState({ idx: 0 }, '');
+// history.state.key tells entries apart: a replaced or newly pushed entry never shares one with an earlier entry,
+// so state kept per entry (scroll offsets) cannot land on another screen. Time-based, so it is unique across loads.
+let lastKey = Date.now();
+if (typeof history.state?.idx !== 'number') history.replaceState({ idx: 0, key: ++lastKey }, '');
+
+export function entryKey(): number | undefined {
+  return history.state?.key;
+}
 
 function sync(): void {
   current = parse();
@@ -49,8 +56,8 @@ export function navigate(path: string, opts: { replace?: boolean } = {}): void {
   blurActive();
   const idx: number = history.state?.idx ?? 0;
   const url = '#' + (path.startsWith('/') ? path : '/' + path);
-  if (opts.replace) history.replaceState({ idx }, '', url);
-  else history.pushState({ idx: idx + 1 }, '', url);
+  if (opts.replace) history.replaceState({ idx, key: ++lastKey }, '', url);
+  else history.pushState({ idx: idx + 1, key: ++lastKey }, '', url);
   sync();
 }
 

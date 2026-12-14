@@ -15,6 +15,7 @@ import { BlockPlannedMuscles } from './BlockPlannedMuscles';
 import { BlockWeeks } from './BlockWeeks';
 import { MaxesPanel } from './MaxesPanel';
 import { PlannedMuscles } from './PlannedMuscles';
+import { PlannedTonnage } from './PlannedTonnage';
 import { ProgramDialogs } from './ProgramDialogs';
 import styles from './ProgramDetail.module.css';
 import { ProgramNotes } from './ProgramNotes';
@@ -91,10 +92,11 @@ function ProgramBody({ detail, unit }: ProgramBodyProps) {
         </RuleBlock>
       </div>
       {(isBlock || detail.maxes.length > 0) && (
-        <MaxesPanel programId={program.id} maxes={detail.maxes} trainingMaxPercent={program.trainingMaxPercent} unit={unit} />
+        <MaxesPanel programId={program.id} maxes={detail.maxes} unit={unit} />
       )}
       <ProgramNotes programId={program.id} value={program.notes} />
       {isBlock ? <BlockWeeks detail={detail} /> : <RotationSection detail={detail} />}
+      <PlannedTonnage programId={program.id} />
       {isBlock ? <BlockPlannedMuscles detail={detail} /> : <PlannedMuscles planned={detail.planned} />}
     </>
   );

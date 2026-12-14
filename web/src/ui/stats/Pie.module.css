@@ -1,18 +1,65 @@
+.wrap {
+  position: relative;
+  width: min(68vw, 250px);
+  aspect-ratio: 1;
+  margin: 16px auto 12px;
+}
+
 .pie {
   display: block;
-  width: min(60vw, 200px);
-  height: auto;
-  margin: 16px auto 8px;
+  width: 100%;
+  height: 100%;
+}
+
+.track {
+  fill: none;
+  stroke: var(--outline-variant);
+}
+
+.slice {
+  fill: none;
+  stroke-linecap: round;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  animation: sweep 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.dim {
+  opacity: 0.28;
 }
 
 .s0 {
-  fill: var(--accent);
+  stroke: var(--accent);
 }
 
 .s1 {
-  fill: var(--ok);
+  stroke: color-mix(in srgb, var(--accent) 55%, white);
 }
 
 .s2 {
-  fill: var(--on-surface-variant);
+  stroke: color-mix(in srgb, var(--accent) 55%, black);
+}
+
+.center {
+  position: absolute;
+  inset: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+@keyframes sweep {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slice {
+    animation: none;
+    transition: none;
+  }
 }

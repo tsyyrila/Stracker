@@ -21,6 +21,12 @@ export function E1rmTab({ unit, exercises }: E1rmTabProps) {
 
   const name = exercises.find((e) => e.id === exerciseId)?.name ?? null;
 
+  function showOverview() {
+    setExerciseId(null);
+    setSessionId(null);
+    setPicking(false);
+  }
+
   function pickExercise(id: number) {
     setExerciseId(id);
     setSessionId(null);
@@ -29,7 +35,7 @@ export function E1rmTab({ unit, exercises }: E1rmTabProps) {
 
   return (
     <>
-      <ExerciseSelector name={name} onClick={() => setPicking(true)} />
+      <ExerciseSelector name={name} onClick={() => setPicking(true)} onClear={showOverview} />
       {exerciseId === null ? (
         <BigThree unit={unit} onPick={pickExercise} />
       ) : (
@@ -43,7 +49,13 @@ export function E1rmTab({ unit, exercises }: E1rmTabProps) {
           onSessionChange={setSessionId}
         />
       )}
-      <ExercisePicker open={picking} exercises={exercises} onPick={pickExercise} onClose={() => setPicking(false)} />
+      <ExercisePicker
+        open={picking}
+        exercises={exercises}
+        onPick={pickExercise}
+        onOverview={exerciseId === null ? undefined : showOverview}
+        onClose={() => setPicking(false)}
+      />
     </>
   );
 }

@@ -5,7 +5,7 @@ import { listExercises, setOneRm } from '../../src/repo/library';
 import {
   addDay, addSlot, addWeek, adjustWeekPercent, advance, copyWeek, getPlannedSetsForWeek, listWeekPercentLifts, createProgram, deleteProgram, duplicateProgram, getProgram, getProgramDetail,
   listPrograms, nextTemplateId, removeSlot, removeWeek, reorderSlots, setActive, setNextPosition, setProgramMax,
-  setProgramNotes, setTrainingMaxPercent, setWeekName,
+  setProgramNotes, setWeekName,
 } from '../../src/repo/programs';
 import {
   discard, finish, getHome, getInProgressId, getSession, getTemplatePreview, skip, startFromTemplate,
@@ -51,6 +51,10 @@ function block(name = 'Block') {
   addSlot(programId, t3, 2);
   return { programId, templates: [t1, t2, t3] };
 }
+
+// The app fixes the training max at 100%; the formulas still take a percentage, so these tests set one directly.
+const setTrainingMaxPercent = (programId: number, percent: number) =>
+  db.run('UPDATE program SET training_max_percent = ? WHERE id = ?', [percent, programId]);
 
 const marker = (programId: number) => getProgram(programId)!.nextPosition;
 const maxes = (programId: number) => getProgramDetail(programId)!.maxes.map((m) => [m.exerciseName, m.maxKg]);
@@ -116,13 +120,10 @@ describe('block program structure', () => {
     expect(getProgramDetail(programId)!.weeks.map((w) => w.title)).toEqual(['Week 1', 'Week 2']);
   });
 
-  it('stores notes and a validated training max percentage', () => {
+  it('stores trimmed notes and starts at a training max of 100%', () => {
     const { programId } = block();
     setProgramNotes(programId, '  Source: the author.  ');
-    setTrainingMaxPercent(programId, 90);
-    expect(getProgram(programId)).toMatchObject({ notes: 'Source: the author.', trainingMaxPercent: 90 });
-    expect(() => setTrainingMaxPercent(programId, 0)).toThrow();
-    expect(() => setTrainingMaxPercent(programId, 1001)).toThrow();
+    expect(getProgram(programId)).toMatchObject({ notes: 'Source: the author.', trainingMaxPercent: 100 });
   });
 
   it('removes a day with its owned template and a week with its days, renumbering later weeks', () => {
@@ -661,6 +662,21 @@ describe('copyWeek', () => {
       original.sets.map((x) => ({ ...x, id: 0, templateExerciseId: 0 })),
     );
     expect(copied.sets[0]).toMatchObject({ repsMax: 6, amrap: true, rpeTarget: 8.5, optional: true, stepOffset: -1 });
+  });
+
+  it('renames the copy and the shifted weeks whose titles carry their number', () => {
+    const programId = createProgram('B', 'BLOCK');
+    ['Week 1 – Base', 'Week 2 – Peak', 'Week 3 – Taper', 'Deload'].forEach((name, i) => {
+      addSlot(programId, createTemplate(`T${i}`, programId), i + 1);
+      setWeekName(programId, i + 1, name);
+    });
+    copyWeek(programId, 2);
+    const titles = () => getProgramDetail(programId)!.weeks.map((w) => w.title);
+    expect(titles()).toEqual(['Week 1 – Base', 'Week 2 – Peak', 'Week 3 – Peak (copy)', 'Week 4 – Taper', 'Deload']);
+
+    setWeekName(programId, 3, 'Week 3 – Peak, lighter');
+    removeWeek(programId, 2);
+    expect(titles()).toEqual(['Week 1 – Base', 'Week 2 – Peak, lighter', 'Week 3 – Taper', 'Deload']);
   });
 
   it('leaves an untitled week untitled and keeps the marker on its slot', () => {

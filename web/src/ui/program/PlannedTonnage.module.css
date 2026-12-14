@@ -1,0 +1,55 @@
+.label {
+  padding: 20px 16px 4px;
+}
+
+.root {
+  --series-0: var(--accent);
+  --series-1: #4fc3f7;
+  --series-2: #ffb74d;
+  --series-3: #ba68c8;
+  --series-4: #81c784;
+}
+
+.chart {
+  padding: 4px 16px 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 4px 16px 8px;
+  list-style: none;
+  font-size: 13px;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.note {
+  color: var(--on-surface-variant);
+}
+
+.week {
+  flex: 1;
+  min-width: 0;
+}
+
+.caption {
+  margin: 0;
+  padding: 8px 16px 0;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}

@@ -1,0 +1,93 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: calc(100% - 32px);
+  margin: 0 16px 8px;
+  padding: 10px 12px;
+  border: var(--hairline) solid var(--outline-variant);
+  border-radius: var(--radius);
+  text-align: left;
+  transition: opacity 0.2s, border-color 0.2s;
+}
+
+.card:active {
+  background: var(--surface-variant);
+}
+
+.active {
+  border-color: var(--accent);
+}
+
+.dimmed {
+  opacity: 0.45;
+}
+
+.top,
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--outline);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value {
+  font-weight: 600;
+}
+
+.track {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--outline-variant);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.t0 {
+  background: var(--accent);
+}
+
+.t1 {
+  background: color-mix(in srgb, var(--accent) 55%, white);
+}
+
+.t2 {
+  background: color-mix(in srgb, var(--accent) 55%, black);
+}
+
+.share,
+.ratio {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.share {
+  width: 4ch;
+  text-align: right;
+}
+
+.ratio {
+  min-width: 8ch;
+  text-align: right;
+}
