@@ -61,8 +61,8 @@ export function addExerciseTo(templateId: number, item: LibraryExercise): void {
   const exerciseId = resolveExercise(item.exercise);
   const templateExerciseId = addExercise(templateId, exerciseId);
   if (item.notes) setExerciseNotes(templateExerciseId, item.notes);
-  // Isolation exercises carry no rest.
-  if (item.rest !== undefined && getExercise(exerciseId)?.type !== 'ISOLATION') {
+  // Only compound exercises carry rest.
+  if (item.rest !== undefined && getExercise(exerciseId)?.type === 'COMPOUND') {
     getDb().run('UPDATE template_exercise SET rest_seconds = ? WHERE id = ?', [item.rest, templateExerciseId]);
   }
   fillSets(templateExerciseId, item.sets);

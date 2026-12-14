@@ -82,9 +82,10 @@ function readHistory(
 ): Pick<BackupRows, 'sessions' | 'sessionExercises' | 'sets' | 'bodyweightEntries'> {
   return {
     sessions: selectAll<{
-      id: number; template_id: number | null; started_at: number; finished_at: number | null; local_date: string; notes: string;
+      id: number; template_id: number | null; program_id: number | null; started_at: number; finished_at: number | null;
+      local_date: string; notes: string;
     }>(db, 'workout_session').map((r) => ({
-      id: r.id, templateId: r.template_id, startedAt: r.started_at, finishedAt: r.finished_at,
+      id: r.id, templateId: r.template_id, programId: r.program_id, startedAt: r.started_at, finishedAt: r.finished_at,
       localDate: r.local_date, notes: r.notes,
     })),
     sessionExercises: selectAll<{
@@ -156,8 +157,8 @@ function writeRows(db: Db, rows: BackupRows): void {
   insertAll(db, 'INSERT INTO program_week (program_id, week, name) VALUES (?, ?, ?)', rows.programWeeks,
     (r) => [r.programId, r.week, r.name]);
   insertAll(db,
-    'INSERT INTO workout_session (id, template_id, started_at, finished_at, local_date, notes) VALUES (?, ?, ?, ?, ?, ?)',
-    rows.sessions, (r) => [r.id, r.templateId, r.startedAt, r.finishedAt, r.localDate, r.notes]);
+    'INSERT INTO workout_session (id, template_id, program_id, started_at, finished_at, local_date, notes) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    rows.sessions, (r) => [r.id, r.templateId, r.programId, r.startedAt, r.finishedAt, r.localDate, r.notes]);
   insertAll(db,
     'INSERT INTO session_exercise (id, session_id, exercise_id, position, rest_seconds, notes) VALUES (?, ?, ?, ?, ?, ?)',
     rows.sessionExercises, (r) => [r.id, r.sessionId, r.exerciseId, r.position, r.restSeconds, r.notes]);

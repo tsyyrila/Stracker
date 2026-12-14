@@ -68,3 +68,14 @@ export const SCHEMA_V3: string[] = [upsertSetting('unit', '"KG"'), upsertSetting
 
 // Migration 4: the training max is always 100% (the column stays so the weight formulas are unchanged).
 export const SCHEMA_V4: string[] = ['UPDATE `program` SET `training_max_percent` = 100'];
+
+// Migration 5: a session remembers its program. Old sessions get the program that owns their workout, or the only
+// program the workout sits in.
+export const SCHEMA_V5: string[] = [
+  'ALTER TABLE `workout_session` ADD COLUMN `program_id` INTEGER REFERENCES `program`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL',
+  'CREATE INDEX IF NOT EXISTS `index_workout_session_program_id` ON `workout_session` (`program_id`)',
+  'UPDATE `workout_session` SET `program_id` = COALESCE(' +
+    '(SELECT t.program_id FROM workout_template t WHERE t.id = workout_session.template_id), ' +
+    '(SELECT MIN(s.program_id) FROM program_slot s WHERE s.template_id = workout_session.template_id ' +
+    'GROUP BY s.template_id HAVING COUNT(DISTINCT s.program_id) = 1)) WHERE `template_id` IS NOT NULL',
+];

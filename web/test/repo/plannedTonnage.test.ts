@@ -74,7 +74,7 @@ describe('getPlannedTonnage', () => {
     expect(lifts.reduce((sum, l) => sum + l.kg[0]!, 0)).toBe(11630);
   });
 
-  it('gives a train cycle one point per workout', () => {
+  it('gives a training cycle one point per workout', () => {
     const programId = addFromLibrary('stronglifts-5x5');
     const { labels, lifts } = getPlannedTonnage(programId);
     expect(labels.length).toBeGreaterThan(1);

@@ -12,6 +12,7 @@ import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
 import type { WeekDay } from '../../repo/sessions';
 import { navigate } from '../../router';
+import { programsTab, WORKOUTS_TAB } from '../program/programsTab';
 import { act } from './actions';
 import { ActionSheet } from './ActionSheet';
 import { clockTime, minutesBetween, narrowWeekday, shortDate } from './format';
@@ -39,6 +40,12 @@ export function WorkoutHome() {
     }
     setChosenDay(day);
     setDayOpen(true);
+  }
+
+  // With nothing to choose from, the button leads to where workouts are made.
+  function addWorkout() {
+    programsTab.set(WORKOUTS_TAB);
+    navigate('/programs');
   }
 
   return (
@@ -103,12 +110,11 @@ export function WorkoutHome() {
               </>
             )}
             <div className={styles.others}>
-              <QuietButton
-                className={styles.grow}
-                text="Choose a workout"
-                disabled={home.others.length === 0}
-                onClick={() => setChoosing(true)}
-              />
+              {home.others.length === 0 ? (
+                <QuietButton className={styles.grow} text="No workouts · Add" onClick={addWorkout} />
+              ) : (
+                <QuietButton className={styles.grow} text="Choose a workout" onClick={() => setChoosing(true)} />
+              )}
               <QuietButton className={styles.grow} text="Freestyle" onClick={() => act(api.sessions.startFreestyle())} />
             </div>
             <SearchPicker

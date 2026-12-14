@@ -27,20 +27,20 @@ export function RotationSection({ detail }: RotationSectionProps) {
 
   const pickable = (templates ?? []).map((t) => {
     const positions = detail.slots.filter((s) => s.templateId === t.id).map((s) => s.position + 1);
-    const where = positions.length ? `slot ${positions.join(', ')}` : 'not in train cycle';
+    const where = positions.length ? `slot ${positions.join(', ')}` : 'not in training cycle';
     return { id: t.id, label: t.name, sublabel: `${t.exerciseCount} exercises · ${t.setCount} sets · ${where}` };
   });
 
   return (
     <>
       <div className={styles.section}>
-        <LogLabel text="Train cycle" />
+        <LogLabel text="Training cycle" />
         <button type="button" className={styles.add} onClick={() => setAdding(true)}>
           <Icon name="plus" size={18} /> Add workout
         </button>
       </div>
       {detail.slots.length === 0 ? (
-        <EmptyState text="Add workouts to build the train cycle." />
+        <EmptyState text="Add workouts to build the training cycle." />
       ) : (
         <SortableList
           items={detail.slots}

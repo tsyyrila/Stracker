@@ -275,7 +275,7 @@ export interface ProgramMaxes {
   trainingMaxPercent: number;
   /** Exercise id to program max (null = empty); an exercise without a row is absent. */
   maxes: Map<number, number | null>;
-  /** A block's lifts never fall back to the 1RM; a train cycle's do when they have no max row. */
+  /** A block's lifts never fall back to the 1RM; a training cycle's do when they have no max row. */
   strict: boolean;
 }
 
@@ -345,7 +345,7 @@ export function snapshotMaxesForTemplate(templateId: number): void {
 
 /**
  * The active program whose maxes the template's weights come from: a block when the template is its next day, a
- * train cycle when the template is any of its workouts. Null for a template outside the active program.
+ * training cycle when the template is any of its workouts. Null for a template outside the active program.
  */
 export function activeProgramFor(templateId: number): number | null {
   const db = getDb();
@@ -880,7 +880,7 @@ export interface PlannedTonnageLift {
 }
 
 export interface PlannedTonnage {
-  /** One per week of a block, one per workout of a train cycle. */
+  /** One per week of a block, one per workout of a training cycle. */
   labels: string[];
   /** Compound lifts with any tonnage, most tonnage first. */
   lifts: PlannedTonnageLift[];

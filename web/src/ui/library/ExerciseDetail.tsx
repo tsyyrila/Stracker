@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../db/client';
-import type { ExerciseType, MuscleRole } from '../../db/types';
-import { exerciseTypeLabel } from '../../domain/exerciseType';
+import type { MuscleRole } from '../../db/types';
+import { EXERCISE_TYPES, exerciseTypeLabel } from '../../domain/exerciseType';
 import { groupMuscles } from '../../domain/muscleRegions';
 import { back } from '../../router';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -16,8 +16,6 @@ import { TopBar } from '../common/TopBar';
 import { useFlushOnHide } from '../common/useFlushOnHide';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import styles from './ExerciseDetail.module.css';
-
-const EXERCISE_TYPES: ExerciseType[] = ['COMPOUND', 'ISOLATION'];
 
 const ROLE_LABEL: Record<MuscleRole, string> = { PRIMARY: 'primary', SECONDARY: 'secondary' };
 

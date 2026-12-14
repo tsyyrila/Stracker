@@ -25,7 +25,7 @@ interface SessionDetailProps {
 /** A finished session: summary tiles and a read-only view; the edit button swaps in the session editor without "Last:" lines. */
 export function SessionDetail({ id }: SessionDetailProps) {
   const detail = useLiveQuery(
-    ['workout_session', 'session_exercise', 'set_entry', 'exercise', 'workout_template'],
+    ['workout_session', 'session_exercise', 'set_entry', 'exercise', 'workout_template', 'program'],
     () => api.sessions.getSession(id),
     [id],
   );
@@ -80,6 +80,7 @@ export function SessionDetail({ id }: SessionDetailProps) {
           {detail && stats && (
             <>
               <RuleBlock className={styles.summary}>
+                {detail.programName && <div className={styles.program}>{detail.programName}</div>}
                 <MonoText text={whenLine} color="var(--on-surface-variant)" />
                 <div className={styles.tiles}>
                   <StatTile value={stats.minutes === null ? '–' : String(stats.minutes)} label="minutes" />

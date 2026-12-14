@@ -30,6 +30,7 @@ export function ExerciseBlock({ exercise, unit, previous = [], first, last, onRe
   const [menuSetId, setMenuSetId] = useState<number | null>(null);
   // RPE shows once a set has a value or the chip is switched on; a tap overrides until the card is rebuilt.
   const [rpeChoice, setRpeChoice] = useState<boolean | null>(null);
+  const bodyweight = exercise.type === 'BODYWEIGHT';
   const showRpe = rpeChoice ?? exercise.sets.some((s) => s.rpe !== null);
 
   const menuSetIndex = exercise.sets.findIndex((s) => s.id === menuSetId);
@@ -55,7 +56,7 @@ export function ExerciseBlock({ exercise, unit, previous = [], first, last, onRe
         {exercise.notes && <p className={styles.notes}>{exercise.notes}</p>}
         <div className={styles.labels}>
           <LogLabel text="Set" />
-          <LogLabel text={`Weight (${unitLabel(unit)})`} className={styles.center} />
+          <LogLabel text={`${bodyweight ? 'Added' : 'Weight'} (${unitLabel(unit)})`} className={styles.center} />
           <LogLabel text="Reps" className={styles.center} />
           <span />
         </div>
@@ -66,6 +67,7 @@ export function ExerciseBlock({ exercise, unit, previous = [], first, last, onRe
             index={i}
             unit={unit}
             showRpe={showRpe}
+            bodyweight={bodyweight}
             previous={previous[i]}
             onMenu={() => {
               setMenuSetId(set.id);

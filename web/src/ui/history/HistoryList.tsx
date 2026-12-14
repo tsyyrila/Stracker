@@ -37,7 +37,7 @@ function groupByYear(rows: HistoryRow[]): YearGroup[] {
 /** Finished sessions grouped by year, newest first; years stay collapsed until tapped. */
 export function HistoryList() {
   const rows = useLiveQuery(
-    ['workout_session', 'session_exercise', 'set_entry', 'workout_template'],
+    ['workout_session', 'session_exercise', 'set_entry', 'workout_template', 'program'],
     () => api.sessions.listHistory(),
     [],
   );
@@ -77,6 +77,7 @@ export function HistoryList() {
                         <MonoText text={rowDate(row.localDate)} color="var(--accent)" />
                         <span className={styles.title}>{row.title}</span>
                       </span>
+                      {row.programName && <span className={styles.program}>{row.programName}</span>}
                       {row.notesLine && <span className={styles.notes}>{row.notesLine}</span>}
                     </span>
                     <MonoText

@@ -93,7 +93,7 @@ function withUniqueName<T>(name: string, write: () => T): T {
 }
 
 function isIsolation(db: Db, exerciseId: number): boolean {
-  return db.get<{ type: ExerciseType }>('SELECT type FROM exercise WHERE id = ?', [exerciseId])?.type === 'ISOLATION';
+  return db.get<{ type: ExerciseType }>('SELECT type FROM exercise WHERE id = ?', [exerciseId])?.type !== 'COMPOUND';
 }
 
 function setsOf(db: Db, templateExerciseId: number): TemplateSetDbRow[] {
@@ -206,7 +206,7 @@ function freeCopyName(db: Db, sourceName: string): string {
 // Isolation exercises never carry rest or percentages, so the copy drops them (and the step offset, which needs one).
 function copyExercises(db: Db, source: TemplateDetail, targetTemplateId: number): void {
   for (const te of source.exercises) {
-    const isolation = te.exercise.type === 'ISOLATION';
+    const isolation = te.exercise.type !== 'COMPOUND';
     const teId = db.run(
       'INSERT INTO template_exercise (template_id, exercise_id, position, rest_seconds, notes) VALUES (?, ?, ?, ?, ?)',
       [
@@ -301,21 +301,21 @@ export function normalizeIsolation(templateId: number): void {
   db.tx(() => {
     const dirty = db.get<{ n: number }>(
       'SELECT (SELECT COUNT(*) FROM template_set ts JOIN template_exercise te ON te.id = ts.template_exercise_id ' +
-        'JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ?1 AND e.type = \'ISOLATION\' AND ts.percent_of_1rm IS NOT NULL) + ' +
+        'JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ?1 AND e.type <> \'COMPOUND\' AND ts.percent_of_1rm IS NOT NULL) + ' +
         '(SELECT COUNT(*) FROM template_exercise te JOIN exercise e ON e.id = te.exercise_id ' +
-        'WHERE te.template_id = ?1 AND e.type = \'ISOLATION\' AND te.rest_seconds IS NOT NULL) AS n',
+        'WHERE te.template_id = ?1 AND e.type <> \'COMPOUND\' AND te.rest_seconds IS NOT NULL) AS n',
       [templateId],
     )?.n ?? 0;
     if (dirty === 0) return;
     db.run(
       'UPDATE template_set SET percent_of_1rm = NULL WHERE percent_of_1rm IS NOT NULL AND template_exercise_id IN (' +
         'SELECT te.id FROM template_exercise te JOIN exercise e ON e.id = te.exercise_id ' +
-        "WHERE te.template_id = ? AND e.type = 'ISOLATION')",
+        "WHERE te.template_id = ? AND e.type <> 'COMPOUND')",
       [templateId],
     );
     db.run(
       'UPDATE template_exercise SET rest_seconds = NULL WHERE template_id = ? AND rest_seconds IS NOT NULL ' +
-        "AND exercise_id IN (SELECT id FROM exercise WHERE type = 'ISOLATION')",
+        "AND exercise_id IN (SELECT id FROM exercise WHERE type <> 'COMPOUND')",
       [templateId],
     );
   });

@@ -8,7 +8,7 @@ Stracker is a personal web app for logging strength training: program design, wo
 - A 1RM per exercise, set by the user
 - Workouts (the plans, stored as templates): reusable lists of exercises whose sets each have reps and a percentage
   of 1RM; weights are filled in when a workout is started, and the started workout is fully editable
-- Programs, in two kinds: a train cycle (stored as a rotation), an ordered list of workouts stepped through one at a
+- Programs, in two kinds: a training cycle (stored as a rotation), an ordered list of workouts stepped through one at a
   time, and a block, a fixed layout of weeks and days with its own maxes that is complete after its last day
 - Default programs and default workouts: bundled files that can be added as ordinary, editable programs and workouts
 - Workout logging, from the next workout of the active program, any other workout, or freestyle
@@ -20,8 +20,8 @@ Stracker is a personal web app for logging strength training: program design, wo
 - Settings: highlight color (the app is always kg and Monday-first)
 - Backup export and import, and workout import from CSV
 
-Left out for now: a rest timer, bodyweight and assisted exercises (the bodyweight log is in, but exercises do not
-use it yet), supersets, plate calculator, any language other than English, any server or account.
+Left out for now: a rest timer, assisted exercises (bodyweight exercises log only the added weight and do not read
+the bodyweight log), supersets, plate calculator, any language other than English, any server or account.
 
 ## Technology
 
@@ -64,8 +64,9 @@ Domain        domain/*: pure functions, no database or DOM
   reports an error and the app shows it.
 ## Data model
 
-The schema is three migrations in `db/schema.ts`: migration 1 is the original schema, frozen, migration 3 resets the stored unit and week start to KG and Monday, and migration 2 adds
-block programs, set prescriptions and program-owned templates. `PRAGMA user_version` holds the migration number.
+The schema is five migrations in `db/schema.ts`: migration 1 is the original schema, frozen, migration 2 adds
+block programs, set prescriptions and program-owned templates, migration 3 resets the stored unit and week start to
+KG and Monday, migration 4 fixes the training max at 100% and migration 5 adds the program of a session. `PRAGMA user_version` holds the migration number.
 Migrations are append-only and never drop user data; a database from a newer app is refused.
 
 ```mermaid
@@ -82,6 +83,7 @@ erDiagram
   PROGRAM |o--o{ WORKOUT_TEMPLATE : owns
   WORKOUT_TEMPLATE ||--o{ PROGRAM_SLOT : "placed in"
   WORKOUT_TEMPLATE |o--o{ WORKOUT_SESSION : "started from"
+  PROGRAM |o--o{ WORKOUT_SESSION : "part of"
   WORKOUT_SESSION ||--o{ SESSION_EXERCISE : contains
   EXERCISE ||--o{ SESSION_EXERCISE : "performed as"
   SESSION_EXERCISE ||--o{ SET_ENTRY : has
@@ -96,7 +98,7 @@ erDiagram
     string notes
     real one_rm_kg "nullable"
     bool archived
-    string type "COMPOUND or ISOLATION"
+    string type "COMPOUND, ISOLATION or BODYWEIGHT"
   }
   EXERCISE_MUSCLE {
     long exercise_id PK,FK
@@ -161,6 +163,7 @@ erDiagram
   WORKOUT_SESSION {
     long id PK
     long template_id FK "nullable"
+    long program_id FK "nullable"
     instant started_at
     instant finished_at "null = in progress"
     date local_date
@@ -202,7 +205,7 @@ Settings are key/value rows in a `setting` table, outside the diagram.
 
 ### Rules
 
-- **Names in the UI and in the code differ.** The screens say Train cycle and Workouts; the schema, the repositories
+- **Names in the UI and in the code differ.** The screens say Training cycle and Workouts; the schema, the repositories
   and the rules below say rotation and template (`ROTATION`, `workout_template`). A "workout" in the UI is a template
   row; a started one is a session.
 - **References are by ID, never by name.** Renaming an exercise or muscle costs nothing and history follows.
@@ -226,7 +229,7 @@ Settings are key/value rows in a `setting` table, outside the diagram.
 - **A block has its own maxes.** `PROGRAM_MAX` holds one max per exercise, taken from the exercises' 1RMs when the
   block starts and editable at any time. `training_max_percent` scales them. A block's weights use these maxes,
   never the exercise's 1RM.
-- **A train cycle can have maxes too.** When a rotation has percentage sets, the same panel and table apply: the
+- **A training cycle can have maxes too.** When a rotation has percentage sets, the same panel and table apply: the
   active cycle's workouts use the program max where one is set and the exercise's 1RM where the lift has no max row.
   StrongLifts 5×5 ships with every set at 75% of the max.
 - **One program is active at a time.** `PROGRAM.next_position` marks the next slot. The Workout screen offers that
@@ -241,6 +244,10 @@ Settings are key/value rows in a `setting` table, outside the diagram.
   from pickers but kept. Hard delete is only allowed when nothing references the row.
 - **`WORKOUT_SESSION.template_id` is nullable**: empty for freestyle sessions, set to null if the template is
   deleted.
+- **A session remembers its program.** `WORKOUT_SESSION.program_id` is the active program the workout was started
+  from, or the block that owns the workout; empty for any other workout and set to null if the program is deleted.
+  History shows the program's name with the workout's. Sessions from before migration 5 got the program that owns
+  their workout, or the only program the workout sits in.
 - **A session with no `finished_at` is in progress**, and at most one exists. Every change is written as it is made,
   so closing the app mid-workout loses nothing.
 - **Only completed sets count.** Planned sets exist as rows with `is_completed` false until they are ticked
@@ -251,11 +258,13 @@ Settings are key/value rows in a `setting` table, outside the diagram.
   added.
 - **Starter content.** The first start seeds 15 muscles and 37 common exercises from `seed/library.json`, all
   editable and deletable. The file refers to muscles by name; IDs are assigned on insert.
-- **Every exercise is compound or isolation.** A new exercise, a seeded one, one created by a CSV import and
+- **Every exercise is compound, isolation or bodyweight.** A new exercise, a seeded one, one created by a CSV import and
   one restored from a backup older than format 3 get the type from its name (`guessExerciseType`: names
-  containing curl, raise, extension, fly and similar are isolation). The type is changed in the exercise detail
+  containing curl, raise, extension, fly and similar are isolation, pull-up, chin-up, push-up and dip are bodyweight, unless the name says weighted). The type is changed in the exercise detail
   screen and splits the 1RM list and the library list.
-- **Only compound exercises use 1RM percentages.** An isolation exercise in a template is a number of sets and one
+- **A bodyweight exercise logs the added weight.** Its weight field is empty for plain bodyweight, shown as BW and
+  counted as 0 kg, or holds the kilograms added (`BW +10 kg`). Volume and the estimated 1RM use the added weight only.
+- **Only compound exercises use 1RM percentages.** An isolation or bodyweight exercise in a template is a number of sets and one
   reps value: its template sets have no percentage, enforced in the template repository (older rows are cleaned
   when the template is opened). Its weights are logged in the workout like any other.
 - **Rest times are stored, not used.** `rest_seconds` on template and session exercises and the two rest settings
@@ -275,7 +284,7 @@ is opened instead.
 - **Fallback.** If the exercise has no 1RM or the template set has no percentage, the weight is taken from
   the same set number in the last completed session of that exercise, or its last set if that session had
   fewer; if there is none, it is left empty.
-- **Isolation exercises** never get a weight from a percentage, only from the fallback.
+- **Isolation and bodyweight exercises** never get a weight from a percentage, only from the fallback.
 - **Reps** come from the template set; for a rep range or a max-reps set the planned minimum is kept as `reps_min`.
 - **Previous performance.** Under each set the active workout shows `Last: weight × reps` (and RPE when
   recorded) from the same set number of the last completed session of that exercise.
@@ -374,7 +383,7 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
 ```json
 {
   "format": "stracker-backup",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "exportedAt": "2026-12-12T10:15:00Z",
   "settings": {
     "unit": "KG",
@@ -406,9 +415,9 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
   Android app.
 - Weights are always in kg, instants in UTC ISO 8601, dates as `YYYY-MM-DD`.
 - `schemaVersion` is the format number, `CURRENT_BACKUP_SCHEMA` in `backup/format.ts`, and is separate from the
-  database migration number. The app writes format 4 and reads formats 1 to 4. Format 2 added the rest fields,
-  format 3 the exercise type (older files get it from the exercise name) and format 4 block programs and set
-  prescriptions; fields a file lacks take their defaults. A newer file is refused.
+  database migration number. The app writes format 5 and reads formats 1 to 5. Format 2 added the rest fields,
+  format 3 the exercise type (older files get it from the exercise name), format 4 block programs and set
+  prescriptions and format 5 the bodyweight type and the program of a session (older files get it from the workout); fields a file lacks take their defaults. A newer file is refused.
 - Import replaces all data after a confirmation; it does not merge. The default programs and workouts are not part
   of the data, so an import neither removes nor duplicates them. The file is validated in full (shapes,
   unique names, references, at most one session in progress and one active program) before anything is written, and
@@ -437,7 +446,7 @@ so they do not appear in backups and an import cannot remove them. Adding one cr
 Exercises are matched to the exercise library by name, case-insensitively; an archived match is restored and an
 unknown name creates a new exercise. A name already taken gets a number, as in "Push (2)".
 
-- `seed/programs/*.json`, listed by `repo/programLibrary.ts`: Candito 6 Week Strength and StrongLifts 5×5. A file
+- `seed/programs/*.json`, listed by `repo/programLibrary.ts`: Candito 6 Week Strength, PPLUL and StrongLifts 5×5. A file
   has a `name`, `kind` and optional `notes`. A `BLOCK` file has `weeks` (each with an optional name and its `days`),
   optional `maxes` (exercise names) and `trainingMaxPercent`. A `ROTATION` file has `days` at the top level, each with
   a `label` that names its workout. Either way each day lists `exercises`, whose sets can be written as `count`
@@ -446,7 +455,7 @@ unknown name creates a new exercise. A name already taken gets a number, as in "
 - `seed/workouts/*.json`, listed by `repo/workoutLibrary.ts`: Full body A, Full body B, Lower body, Pull, Push and
   Upper body. A file has a `name` and `exercises` written the same way. Adding one creates a shared workout.
 
-On the Programs screen each list is a collapsed section ("Default programs (2)" on the Train cycle tab, "Default
+On the Programs screen each list is a collapsed section ("Default programs (3)" on the Training cycle tab, "Default
 workouts (6)" on the Workouts tab), collapsed on every visit. Tapping an item opens a sheet with its summary and an
 add button, and adding opens the new program or workout for editing.
 
@@ -455,15 +464,15 @@ add button, and adding opens the new program or workout for editing.
 | Screen | Purpose |
 |---|---|
 | Workout | A strip of the current week with trained days filled, a tap opens that day's workout; offers the next workout of the active program (for a block, "Week 3 · Day 2") with its exercises and sets in a rounded panel, and Skip, a line summarising the last session of that workout, Choose a workout, which lists the others, and freestyle; the started workout has every planned set filled in and is fully editable, with an elapsed-time clock in the top bar; a completed block offers Update 1RMs and Restart |
-| History | Sessions grouped by year, years collapsed until tapped, each row with date, set count and volume; session detail, read-only with minutes, sets and volume tiles, and an edit mode for changing or deleting past sessions |
-| Programs | Two tabs. Train cycle lists the programs (train cycles and blocks) with the active one marked, a + that asks for the kind, and a collapsed Default programs section. Workouts lists the saved workouts with a Show archived chip and a collapsed Default workouts section |
-| Programs – train cycle | Ordered list of workouts with the next one marked; add, remove, reorder; notes; planned sets per muscle for one full cycle |
-| Programs – block | Weeks and days; maxes and training-max percentage; copy a week, raise or lower one lift's percentages for a week; planned sets per muscle for any week; notes; Update 1RMs and Restart once complete |
-| Programs – workouts | Workout editor with exercises and, per set, reps, rep range, percentage of 1RM with the resulting weight shown, max-reps, RPE target and optional flags, the sets folded to a one-line summary until tapped; isolation exercises take only sets and reps; reorder, duplicate |
+| History | Sessions grouped by year, years collapsed until tapped, each row with date, workout, its program when it was part of one, set count and volume; session detail, read-only with minutes, sets and volume tiles, and an edit mode for changing or deleting past sessions |
+| Programs | Two tabs. Training cycle lists the programs (training cycles and blocks) with the active one marked, a + that asks for the kind, and a collapsed Default programs section. Workouts lists the saved workouts with a Show archived chip and a collapsed Default workouts section |
+| Programs – training cycle | Ordered list of workouts with the next one marked; add, remove, reorder; notes; planned sets per muscle for one full cycle; planned tonnage per lift, with lifts switched on and off from the legend |
+| Programs – block | Weeks and days; maxes and training-max percentage; copy a week, raise or lower one lift's percentages for a week; planned sets per muscle for any week; planned tonnage per lift and week, with lifts switched on and off from the legend; notes; Update 1RMs and Restart once complete |
+| Programs – workouts | Workout editor with exercises and, per set, reps, rep range, percentage of 1RM with the resulting weight shown, max-reps, RPE target and optional flags, the sets folded to a one-line summary until tapped; isolation and bodyweight exercises take only sets and reps; reorder, duplicate |
 | Stats – e1RM | Until an exercise is picked, a pie of the squat, bench press and deadlift estimates with their total; pick an exercise (from the compound or the isolation list, or a pie row) and a range for a line graph of best e1RM per session over time |
 | Stats – weekly load | Bars per muscle group for a selected week, with trend over weeks; pressing the week title opens a calendar to jump to any past week; an Exercise mode graphs weekly sets or volume for one exercise and lists the recent weeks with their sets and volume |
 | Stats – bodyweight | Log the weight for today or a picked day; graph with time range and axis scale options; list of entries, tap one to change its weight or day |
-| Library | Exercises, split into compound and isolation, and muscles: create, rename, archive, with archived rows hidden unless Show archived is on; set primary and secondary muscles, notes and the compound or isolation type per exercise |
+| Library | Exercises, split into compound, isolation and bodyweight, and muscles: create, rename, archive, with archived rows hidden unless Show archived is on; set primary and secondary muscles, notes and the type per exercise |
 | Settings | 1RM per exercise, highlight color, backup export and import, CSV import |
 | Settings – 1RM per exercise | Compound / Isolation switch over a searchable exercise list with the 1RM for each, the current estimate beside it, and a button to adopt the estimate; Adopt all and Clear all act on the rows shown |
 

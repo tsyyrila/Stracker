@@ -30,7 +30,7 @@ interface ProgramsHomeProps {
   onTabChange: (tab: number) => void;
 }
 
-/** The program list ("Train cycle" tab) and the workout list ("Workouts" tab). */
+/** The program list ("Training cycle" tab) and the workout list ("Workouts" tab). */
 export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
   const [showArchived, setShowArchived] = useState(false);
   const [choosingKind, setChoosingKind] = useState(false);
@@ -73,7 +73,7 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
           </>
         }
       />
-      <TabRow tabs={['Train cycle', 'Workouts']} selected={tab} onSelect={onTabChange} />
+      <TabRow tabs={['Training cycle', 'Workouts']} selected={tab} onSelect={onTabChange} />
       <div className="screen-body">
         {isRotation ? (
           programs && (
@@ -96,7 +96,7 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
         open={choosingKind}
         title="New program"
         actions={[
-          { label: 'Train cycle: workouts in a loop', onClick: () => startCreating('ROTATION') },
+          { label: 'Training cycle: workouts in a loop', onClick: () => startCreating('ROTATION') },
           { label: 'Block: weeks and days, ends after the last day', onClick: () => startCreating('BLOCK') },
         ]}
         onClose={() => setChoosingKind(false)}
@@ -128,7 +128,7 @@ function programSummary(p: ProgramSummary) {
   }
   return (
     <>
-      <MonoText text={String(p.slotCount)} /> workout{p.slotCount === 1 ? '' : 's'} in train cycle
+      <MonoText text={String(p.slotCount)} /> workout{p.slotCount === 1 ? '' : 's'} in training cycle
     </>
   );
 }

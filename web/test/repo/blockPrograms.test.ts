@@ -503,7 +503,7 @@ describe('weights of a started block day', () => {
   });
 });
 
-describe('weights of a started train cycle workout', () => {
+describe('weights of a started training cycle workout', () => {
   const firstWeight = (templateId: number) => getSession(startFromTemplate(templateId))!.exercises[0].sets[0].weightKg;
 
   /** A cycle with one shared workout holding a 75% squat set; the cycle is the active program when `active`. */
@@ -612,7 +612,7 @@ describe('duplicating a program', () => {
     expect(getProgramDetail(programId)!.slots).toHaveLength(3);
   });
 
-  it('copies the maxes of a train cycle', () => {
+  it('copies the maxes of a training cycle', () => {
     const programId = createProgram('R');
     const t = createTemplate('T');
     addExercise(t, SQUAT());

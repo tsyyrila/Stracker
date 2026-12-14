@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Exercise, ExerciseType } from '../../db/types';
-import { exerciseTypeLabel } from '../../domain/exerciseType';
+import { EXERCISE_TYPES, exerciseTypeLabel } from '../../domain/exerciseType';
 import { LogChip } from '../common/LogChip';
 import { LogChipRow } from '../common/LogChipRow';
 import { LogRow } from '../common/LogRow';
@@ -16,9 +16,7 @@ interface ExercisePickerProps {
   onClose: () => void;
 }
 
-const TYPES: ExerciseType[] = ['COMPOUND', 'ISOLATION'];
-
-/** Exercise picker sheet with an optional overview row, Compound / Isolation / Show archived chips and a searchable list. */
+/** Exercise picker sheet with an optional overview row, type and Show archived chips and a searchable list. */
 export function ExercisePicker({ open, exercises, onPick, onOverview, onClose }: ExercisePickerProps) {
   const [type, setType] = useState<ExerciseType>('COMPOUND');
   const [showArchived, setShowArchived] = useState(false);
@@ -35,7 +33,7 @@ export function ExercisePicker({ open, exercises, onPick, onOverview, onClose }:
         </LogRow>
       )}
       <LogChipRow>
-        {TYPES.map((t) => (
+        {EXERCISE_TYPES.map((t) => (
           <LogChip key={t} text={exerciseTypeLabel(t)} selected={type === t} onClick={() => setType(t)} />
         ))}
         <LogChip text="Show archived" selected={showArchived} onClick={() => setShowArchived(!showArchived)} />

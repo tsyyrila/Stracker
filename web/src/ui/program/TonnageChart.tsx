@@ -1,4 +1,4 @@
-import type { PlannedTonnage } from '../../repo/programs';
+import type { PlannedTonnageLift } from '../../repo/programs';
 import styles from './TonnageChart.module.css';
 
 const W = 340;
@@ -18,14 +18,19 @@ function niceMax(tonnes: number): number {
   return steps.find((s) => s >= tonnes) ?? Math.ceil(tonnes / 100) * 100;
 }
 
+export interface TonnageSeries {
+  lift: PlannedTonnageLift;
+  color: string;
+}
+
 interface TonnageChartProps {
-  data: PlannedTonnage;
+  labels: string[];
+  series: TonnageSeries[];
 }
 
 /** One line per lift, tonnes by week or workout. Plain SVG: uPlot's chart draws a single accent series. */
-export function TonnageChart({ data }: TonnageChartProps) {
-  const { labels, lifts } = data;
-  const top = niceMax(Math.max(...lifts.flatMap((l) => l.kg)) / 1000);
+export function TonnageChart({ labels, series }: TonnageChartProps) {
+  const top = niceMax(Math.max(0, ...series.flatMap((s) => s.lift.kg)) / 1000);
   const x = (i: number) => LEFT + (labels.length === 1 ? (W - LEFT - RIGHT) / 2 : (i * (W - LEFT - RIGHT)) / (labels.length - 1));
   const y = (tonnes: number) => TOP + (1 - tonnes / top) * (H - TOP - BOTTOM);
   const every = Math.ceil(labels.length / MAX_X_LABELS);
@@ -47,8 +52,8 @@ export function TonnageChart({ data }: TonnageChartProps) {
           </text>
         ) : null,
       )}
-      {lifts.map((lift, n) => (
-        <g key={lift.exerciseId} stroke={seriesColor(n)} fill={seriesColor(n)}>
+      {series.map(({ lift, color }) => (
+        <g key={lift.exerciseId} stroke={color} fill={color}>
           <polyline className={styles.line} fill="none" points={lift.kg.map((kg, i) => `${x(i)},${y(kg / 1000)}`).join(' ')} />
           {lift.kg.map((kg, i) => (
             <circle key={i} cx={x(i)} cy={y(kg / 1000)} r={3} stroke="none" />

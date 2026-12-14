@@ -260,3 +260,45 @@ describe('bundled programs and backup import', () => {
     expect(getProgram(id)?.name).toBe('Candito 6 Week Strength');
   });
 });
+
+describe('bundled PPLUL', () => {
+  const MAIN = ['Bench press', 'Squat', 'Seal row', 'Dumbbell shoulder press', 'Deadlift'];
+  const summary = (sets: { reps: number; percentOf1rm: number | null; amrap: boolean }[]) =>
+    sets.map((s) => `${s.reps}${s.amrap ? '+' : ''}@${s.percentOf1rm}`).join(' ');
+
+  it('is listed as four weeks of five days', () => {
+    const info = listLibraryPrograms().find((p) => p.key === 'pplul')!;
+    expect(info).toMatchObject({ name: 'PPLUL', kind: 'BLOCK', weekCount: 4, dayCount: 20 });
+  });
+
+  it('gives the first lift of every day the four-week scheme and leaves the accessories alone', () => {
+    const detail = getProgramDetail(addFromLibrary('pplul'))!;
+    expect(detail.weeks.map((w) => w.title)).toEqual(['Week 1 – Volume', 'Week 2 – Build', 'Week 3 – Intensify', 'Week 4 – Peak']);
+    const scheme = ['8@70 8@70 8@70 8@70', '6@77.5 6@77.5 6@77.5 6@77.5', '4@85 4@85 4@85 4@85 4@85', '1+@90 3@80 3@80'];
+    const accessories: string[] = [];
+    for (const week of detail.weeks) {
+      const slots = detail.slots.filter((s) => s.week === week.week);
+      expect(slots.map((s) => s.dayName)).toEqual(['Push', 'Legs', 'Pull', 'Upper', 'Lower']);
+      const days = slots.map((s) => getTemplateDetail(s.templateId)!.exercises);
+      expect(days.map((d) => d[0].exercise.name)).toEqual(MAIN);
+      for (const d of days) expect(summary(d[0].sets)).toBe(scheme[week.week - 1]);
+      accessories.push(
+        days.map((d) => d.slice(1).filter((e) => e.exercise.name !== 'Weighted pull-up').map((e) => e.exercise.name + ' ' + summary(e.sets)).join('; ')).join(' | '),
+      );
+    }
+    expect(new Set(accessories).size).toBe(1);
+  });
+
+  it('gives the weighted pull-up the same scheme and asks for a max of every percentage lift', () => {
+    const detail = getProgramDetail(addFromLibrary('pplul'))!;
+    const pullUps = detail.slots
+      .filter((s) => s.dayName === 'Upper')
+      .map((s) => getTemplateDetail(s.templateId)!.exercises.find((e) => e.exercise.name === 'Weighted pull-up')!);
+    expect(pullUps.every((p) => p.exercise.type === 'COMPOUND')).toBe(true);
+    expect(pullUps.map((p) => summary(p.sets))).toEqual([
+      '8@70 8@70 8@70 8@70', '6@77.5 6@77.5 6@77.5 6@77.5', '4@85 4@85 4@85 4@85 4@85', '1+@90 3@80 3@80',
+    ]);
+    expect(detail.maxes).toHaveLength(14);
+    expect(detail.maxes.map((m) => m.exerciseName)).toEqual(expect.arrayContaining(MAIN));
+  });
+});

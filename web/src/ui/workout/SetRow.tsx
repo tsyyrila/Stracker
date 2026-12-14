@@ -1,5 +1,6 @@
 import { api } from '../../db/client';
 import type { SetEntry, WeightUnit } from '../../db/types';
+import { isBodyweightOnly } from '../../domain/exerciseType';
 import { parseDecimal } from '../../domain/numbers';
 import { formatNumber, formatWeight, parseWeight, stepKg } from '../../domain/units';
 import { classNames } from '../common/classNames';
@@ -15,13 +16,15 @@ interface SetRowProps {
   index: number;
   unit: WeightUnit;
   showRpe: boolean;
+  /** The weight is what is added to the body: empty or 0 shows as BW. */
+  bodyweight?: boolean;
   /** The "Last:" line. */
   previous?: SetEntry;
   onMenu: () => void;
 }
 
 /** One set of an exercise: number (opens the set menu), weight, reps, optional RPE and the tick button. */
-export function SetRow({ set, index, unit, showRpe, previous, onMenu }: SetRowProps) {
+export function SetRow({ set, index, unit, showRpe, bodyweight = false, previous, onMenu }: SetRowProps) {
   // Returning false makes the field show the stored value again; the stored value is not touched.
   function weightChanged(text: string): boolean {
     if (text.trim() === '') {
@@ -76,11 +79,11 @@ export function SetRow({ set, index, unit, showRpe, previous, onMenu }: SetRowPr
           <MonoText text={set.isWarmup ? 'W' : String(index + 1)} />
         </button>
         <NumberField
-          value={formatWeight(set.weightKg, unit)}
+          value={bodyweight && isBodyweightOnly(set.weightKg) ? '' : formatWeight(set.weightKg, unit)}
           step={stepKg(unit)}
           min={0}
-          placeholder="–"
-          label="Weight"
+          placeholder={bodyweight ? 'BW' : '–'}
+          label={bodyweight ? 'Added weight' : 'Weight'}
           onChange={weightChanged}
         />
         <NumberField
@@ -113,7 +116,7 @@ export function SetRow({ set, index, unit, showRpe, previous, onMenu }: SetRowPr
               onChange={rpeChanged}
             />
           )}
-          {previous && <MonoText text={`Last: ${formatSet(previous, unit)}`} className={styles.last} />}
+          {previous && <MonoText text={`Last: ${formatSet(previous, unit, bodyweight)}`} className={styles.last} />}
         </div>
       )}
     </div>

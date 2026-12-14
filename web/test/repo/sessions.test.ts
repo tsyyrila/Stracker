@@ -105,6 +105,76 @@ describe('starting from a template', () => {
   });
 });
 
+describe('the program of a session', () => {
+  it('records the active program the workout came from, and none otherwise', () => {
+    const push = template('Push', [{ exerciseId: BENCH(), sets: [[5, null]] }]);
+    const pull = template('Pull', [{ exerciseId: CURL(), sets: [[10, null]] }]);
+    const p = program([push]);
+    db.run("UPDATE program SET name = 'PPL' WHERE id = ?", [p]);
+
+    const inProgram = startFromTemplate(push);
+    expect(getSession(inProgram)).toMatchObject({ programName: 'PPL', session: { programId: p } });
+    tickAll(inProgram);
+    finish(inProgram);
+
+    const outside = startFromTemplate(pull);
+    expect(getSession(outside)).toMatchObject({ programName: null, session: { programId: null } });
+    tickAll(outside);
+    finish(outside);
+
+    const free = startFreestyle();
+    addExercise(free, BENCH());
+    finish(free);
+
+    const names = new Map(listHistory().map((r) => [r.id, r.programName]));
+    expect([names.get(inProgram), names.get(outside), names.get(free)]).toEqual(['PPL', null, null]);
+  });
+
+  it('gives a block day its block even when the block is not active', () => {
+    const block = db.run("INSERT INTO program (name, active, next_position, archived, kind) VALUES ('Candito', 0, 0, 0, 'BLOCK')").lastInsertRowid;
+    const day = db.run("INSERT INTO workout_template (name, archived, program_id) VALUES ('Week 1 day 4', 0, ?)", [block]).lastInsertRowid;
+    db.run('INSERT INTO program_slot (program_id, position, template_id, week) VALUES (?, 0, ?, 1)', [block, day]);
+    const id = startFromTemplate(day);
+    finish(id);
+    expect(listHistory()[0]).toMatchObject({ title: 'Week 1 day 4', programName: 'Candito' });
+  });
+
+  it('keeps the session when its program is deleted', () => {
+    const push = template('Push', [{ exerciseId: BENCH(), sets: [[5, null]] }]);
+    const p = program([push]);
+    const id = startFromTemplate(push);
+    tickAll(id);
+    finish(id);
+    db.run('DELETE FROM program WHERE id = ?', [p]);
+    expect(listHistory()[0]).toMatchObject({ id, title: 'Push', programName: null });
+  });
+});
+
+describe('bodyweight exercises', () => {
+  it('start without a percentage weight and without rest, like isolation', () => {
+    const pullUp = BENCH();
+    db.run("UPDATE exercise SET type = 'BODYWEIGHT', one_rm_kg = 100 WHERE id = ?", [pullUp]);
+    const t = template('Pull', [{ exerciseId: pullUp, sets: [[8, 80], [8, 80]] }]);
+    const detail = getSession(startFromTemplate(t))!;
+    expect(detail.exercises[0].type).toBe('BODYWEIGHT');
+    expect(detail.exercises[0].sets.map((s) => s.weightKg)).toEqual([null, null]);
+    expect(db.get('SELECT rest_seconds FROM session_exercise')).toEqual({ rest_seconds: null });
+  });
+
+  it('take the added weight from the last session and count plain bodyweight as 0 kg of volume', () => {
+    const pullUp = BENCH();
+    db.run("UPDATE exercise SET type = 'BODYWEIGHT' WHERE id = ?", [pullUp]);
+    const t = template('Pull', [{ exerciseId: pullUp, sets: [[8, null], [8, null]] }]);
+    const first = startFromTemplate(t);
+    const [a, b] = getSession(first)!.exercises[0].sets;
+    updateSet(a.id, { weightKg: 10, isCompleted: true });
+    updateSet(b.id, { weightKg: 0, isCompleted: true });
+    finish(first);
+    expect(listHistory()[0]).toMatchObject({ sets: 2, volumeKg: 80 });
+    expect(getSession(startFromTemplate(t))!.exercises[0].sets.map((s) => s.weightKg)).toEqual([10, 0]);
+  });
+});
+
 describe('finishing and the rotation', () => {
   it('deletes uncompleted sets and exercises left empty, then marks the session finished', () => {
     const t = template('Push', [

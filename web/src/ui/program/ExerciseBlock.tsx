@@ -24,7 +24,7 @@ interface ExerciseBlockProps {
 
 /** One exercise of a template: header with drag handle, replace and remove, then its sets. */
 export function ExerciseBlock({ te, unit, trainingMaxPercent, expanded, onToggle, onReplace, onRemove }: ExerciseBlockProps) {
-  const isolation = te.exercise.type === 'ISOLATION';
+  const isolation = te.exercise.type !== 'COMPOUND';
   const [notesOpen, setNotesOpen] = useState(false);
   const hasNotes = te.templateExercise.notes !== '';
 

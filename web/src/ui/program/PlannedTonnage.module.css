@@ -17,9 +17,9 @@
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 6px 8px;
   margin: 0;
-  padding: 4px 16px 8px;
+  padding: 6px 16px 8px;
   list-style: none;
   font-size: 13px;
 }
@@ -29,6 +29,27 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  font-size: 13px;
+  text-align: left;
+}
+
+.off {
+  border-style: dashed;
+  color: var(--on-surface-variant);
+  text-decoration: line-through;
+}
+
+.off .swatch {
+  opacity: 0.3;
+}
+
+.all {
+  border-color: transparent;
+  color: var(--accent);
 }
 
 .swatch {

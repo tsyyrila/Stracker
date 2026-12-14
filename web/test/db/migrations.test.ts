@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadSqlite3 } from '../../src/db/connection';
 import { LATEST_VERSION, migrate } from '../../src/db/migrations';
-import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from '../../src/db/schema';
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4 } from '../../src/db/schema';
 import { seed } from '../../src/db/seed';
 import { createDb, type TrackedDb } from '../../src/db/sqlite';
 
@@ -201,5 +201,31 @@ describe('migration 4', () => {
     expect(db.all<{ name: string }>('SELECT name FROM program_week ORDER BY week').map((r) => r.name)).toEqual([
       'Week 1 – Base', 'Week 2 – Peak (copy)', 'Week 3 – Peak', 'Week 4', 'Taper', '',
     ]);
+  });
+});
+
+describe('migration 5', () => {
+  it('gives old sessions the program that owns their workout, or the only program it sits in', async () => {
+    const db = await v1Db();
+    for (const sql of [...SCHEMA_V2, ...SCHEMA_V3, ...SCHEMA_V4]) db.run(sql);
+    db.run('PRAGMA user_version = 4');
+    const session = (templateId: number | null) =>
+      db.run("INSERT INTO workout_session (template_id, started_at, finished_at, local_date, notes) VALUES (?, 1, 2, '2026-12-01', '')", [
+        templateId,
+      ]).lastInsertRowid;
+    const ppl = db.get<{ id: number }>("SELECT id FROM program WHERE name = 'PPL'")!.id;
+    const other = db.run("INSERT INTO program (name, active, next_position, archived) VALUES ('Other', 0, 0, 0)").lastInsertRowid;
+    const block = db.run("INSERT INTO program (name, active, next_position, archived, kind) VALUES ('Block', 0, 0, 0, 'BLOCK')").lastInsertRowid;
+    const owned = db.run("INSERT INTO workout_template (name, archived, program_id) VALUES ('Week 1 day 1', 0, ?)", [block]).lastInsertRowid;
+    const shared = db.run("INSERT INTO workout_template (name, archived) VALUES ('Shared', 0)").lastInsertRowid;
+    for (const p of [ppl, other]) db.run('INSERT INTO program_slot (program_id, position, template_id) VALUES (?, 1, ?)', [p, shared]);
+    const loose = db.run("INSERT INTO workout_template (name, archived) VALUES ('Loose', 0)").lastInsertRowid;
+    const ids = [session(owned), session(shared), session(loose), session(null)];
+
+    expect(migrate(db)).toBe(4);
+    const programOf = (id: number) => db.get<{ program_id: number | null }>('SELECT program_id FROM workout_session WHERE id = ?', [id])!.program_id;
+    // The v1 session was started from Push, which sits only in PPL.
+    expect(db.get('SELECT program_id FROM workout_session ORDER BY id LIMIT 1')).toEqual({ program_id: ppl });
+    expect(ids.map(programOf)).toEqual([block, null, null, null]);
   });
 });

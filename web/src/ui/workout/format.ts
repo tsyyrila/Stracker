@@ -1,5 +1,6 @@
 import type { SetEntry, WeightUnit } from '../../db/types';
 import { dayOfWeek } from '../../domain/dates';
+import { isBodyweightOnly } from '../../domain/exerciseType';
 import { formatNumber, formatVolume, formatWeightWithUnit } from '../../domain/units';
 import type { PreviewExercise, SessionDetail } from '../../repo/sessions';
 import { percentLabel, plannedWeightKg, repsLabel } from '../program/setSummary';
@@ -72,9 +73,15 @@ export function sessionStats(detail: SessionDetail) {
   };
 }
 
-/** "100 kg × 5 · RPE 8" */
-export function formatSet(set: SetEntry, unit: WeightUnit): string {
-  const load = set.weightKg !== null ? `${formatWeightWithUnit(set.weightKg, unit)} × ${set.reps}` : `${set.reps} reps`;
+/** "100 kg × 5 · RPE 8"; for a bodyweight exercise "BW × 8" or "BW +10 kg × 8". */
+export function formatSet(set: SetEntry, unit: WeightUnit, bodyweight = false): string {
+  let load: string;
+  if (bodyweight) {
+    const added = isBodyweightOnly(set.weightKg) ? '' : ` +${formatWeightWithUnit(set.weightKg!, unit)}`;
+    load = `BW${added} × ${set.reps}`;
+  } else {
+    load = set.weightKg !== null ? `${formatWeightWithUnit(set.weightKg, unit)} × ${set.reps}` : `${set.reps} reps`;
+  }
   return set.rpe !== null ? `${load} · RPE ${formatNumber(set.rpe)}` : load;
 }
 

@@ -23,7 +23,7 @@ interface SearchPickerProps {
 /** Sheet with a search field over a list; tapping an item calls `onPick(id)`. Search matches label and sublabel. */
 export function SearchPicker({ open, title, items, onPick, onClose, placeholder = 'Search', header }: SearchPickerProps) {
   return (
-    <Sheet open={open} title={title} onClose={onClose}>
+    <Sheet open={open} title={title} onClose={onClose} pinned>
       <SearchPickerBody items={items} onPick={onPick} placeholder={placeholder} header={header} />
     </Sheet>
   );

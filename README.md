@@ -18,7 +18,7 @@ The screenshots are from a phone-sized screen, with fictional demo data.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/screenshots/workout.png" alt="Workout screen with the week strip and the next workout in the train cycle, its exercises in a rounded panel"></td>
+    <td width="33%"><img src="docs/screenshots/workout.png" alt="Workout screen with the week strip and the next workout in the training cycle, its exercises in a rounded panel"></td>
     <td width="33%"><img src="docs/screenshots/active-workout.png" alt="Active workout with planned sets, warmups, RPE and the previous session's sets"></td>
     <td width="33%"><img src="docs/screenshots/history.png" alt="History list grouped by year"></td>
   </tr>
@@ -36,7 +36,7 @@ The screenshots are from a phone-sized screen, with fictional demo data.
 - **Fully editable.** Change weights and reps, mark warmups, record RPE, and add, remove, replace or reorder
   sets and exercises. Every change is saved as it is made, so closing the app mid-workout loses nothing. An
   elapsed-time clock runs in the top bar.
-- **History.** Past sessions grouped by year, with sets and volume per session. Open one to see its minutes,
+- **History.** Past sessions grouped by year, with sets and volume per session and the program a workout was part of. Open one to see its minutes,
   sets and volume, or to edit or delete it. A session opens as a compact read-only list of the sets done, and the pencil
   in the top bar switches to editing, where delete is.
 
@@ -44,7 +44,7 @@ The screenshots are from a phone-sized screen, with fictional demo data.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/screenshots/program.png" alt="Train cycle with the next workout marked and planned sets per muscle"></td>
+    <td width="33%"><img src="docs/screenshots/program.png" alt="Training cycle with the next workout marked and planned sets per muscle"></td>
     <td width="33%"><img src="docs/screenshots/template.png" alt="Workout editor with sets and percentages of 1RM"></td>
     <td width="33%"><img src="docs/screenshots/one-rm.png" alt="1RM per exercise with the current estimate and an Adopt button"></td>
   </tr>
@@ -55,13 +55,13 @@ The screenshots are from a phone-sized screen, with fictional demo data.
   </tr>
 </table>
 
-- **Train cycles.** A train cycle is an ordered list of workouts stepped through one session at a time, with no
+- **Training cycles.** A training cycle is an ordered list of workouts stepped through one session at a time, with no
   tie to weekdays. Reorder, add or remove workouts, tap one to make it next, and see the planned sets per muscle
-  for one full cycle. The Programs screen has two tabs, Train cycle and Workouts; a saved workout plan is called a
+  for one full cycle. The Programs screen has two tabs, Training cycle and Workouts; a saved workout plan is called a
   workout.
 - **Workouts with percentage-based sets.** Each set of a compound exercise has its own reps and percentage of
-  1RM, so ramping schemes such as 70, 77.5, 80% work, and the resulting weight is shown. Isolation exercises take
-  just sets and reps. Workouts can be duplicated to make variants.
+  1RM, so ramping schemes such as 70, 77.5, 80% work, and the resulting weight is shown. Isolation and bodyweight
+  exercises take just sets and reps; a bodyweight exercise is logged as BW or with the kilograms added. Workouts can be duplicated to make variants.
 - **Set prescriptions.** A set can also carry a rep range (4–6), a max-reps flag, a target RPE, an optional flag
   and a plate-step offset (the percentage's weight, then one plate step up or down). An exercise in a workout can
   carry notes. Starting a workout copies all of it, so editing the workout later never changes history.
@@ -71,7 +71,7 @@ The screenshots are from a phone-sized screen, with fictional demo data.
   training-max percentage and each set's percentage. Copy a week, raise or lower one lift's percentages for a
   week in one step, and see the planned sets per muscle for any week.
 - **Default programs and workouts.** Two collapsed sections list what ships with the app: the programs Candito 6
-  Week Strength (a block) and StrongLifts 5×5 (a train cycle), and six workouts (Full body A and B, Lower body,
+  Week Strength and PPLUL (blocks) and StrongLifts 5×5 (a training cycle), and six workouts (Full body A and B, Lower body,
   Pull, Push, Upper body). Tap one to add an editable copy. They are not stored in your data, so a backup import
   cannot remove them.
 - **1RM per exercise.** Set the 1RM that workout percentages use. Each exercise shows the current estimate from
@@ -114,7 +114,7 @@ The screenshots are from a phone-sized screen, with fictional demo data.
 </table>
 
 - **Exercise and muscle library.** Starts with 15 muscles and 37 common exercises. Create, rename and archive
-  your own, set each exercise as compound or isolation, and tap muscles to mark them primary or secondary.
+  your own, set each exercise as compound, isolation or bodyweight, and tap muscles to mark them primary or secondary.
 - **Settings.** A highlight color from presets or any hex or RGB value;
   buttons, charts and selected states all follow it.
 - **Your data stays yours.** Everything is stored on the device, with no account or server. Export a JSON backup

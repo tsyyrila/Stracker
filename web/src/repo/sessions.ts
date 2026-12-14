@@ -21,12 +21,16 @@ export interface SessionExerciseView {
 export interface SessionDetail {
   session: WorkoutSession;
   templateName: string | null;
+  /** The program the session was started from, while it exists. */
+  programName: string | null;
   exercises: SessionExerciseView[];
 }
 
 export interface HistoryRow {
   id: number;
   title: string;
+  /** The program the workout was part of. */
+  programName: string | null;
   localDate: string;
   sets: number;
   volumeKg: number;
@@ -80,6 +84,7 @@ export type SetPatch = Partial<Pick<SetEntry, 'weightKg' | 'reps' | 'rpe' | 'isW
 interface SessionDbRow {
   id: number;
   template_id: number | null;
+  program_id: number | null;
   started_at: number;
   finished_at: number | null;
   local_date: string;
@@ -121,6 +126,7 @@ const toSet = (r: SetDbRow): SetEntry => ({
 const toSession = (r: SessionDbRow): WorkoutSession => ({
   id: r.id,
   templateId: r.template_id,
+  programId: r.program_id,
   startedAt: r.started_at,
   finishedAt: r.finished_at,
   localDate: r.local_date,
@@ -133,6 +139,9 @@ function loadDetail(row: SessionDbRow): SessionDetail {
   const db = getDb();
   const templateName = row.template_id
     ? (db.get<{ name: string }>('SELECT name FROM workout_template WHERE id = ?', [row.template_id])?.name ?? null)
+    : null;
+  const programName = row.program_id
+    ? (db.get<{ name: string }>('SELECT name FROM program WHERE id = ?', [row.program_id])?.name ?? null)
     : null;
   const exercises = db
     .all<{ id: number; exercise_id: number; name: string; type: ExerciseType; position: number; notes: string }>(
@@ -156,7 +165,7 @@ function loadDetail(row: SessionDbRow): SessionDetail {
     [row.id],
   );
   for (const s of sets) byId.get(s.session_exercise_id)?.sets.push(toSet(s));
-  return { session: toSession(row), templateName, exercises };
+  return { session: toSession(row), templateName, programName, exercises };
 }
 
 // Queries
@@ -216,10 +225,10 @@ export function getPreviousSets(sessionId: number): Record<number, SetEntry[]> {
 
 // Lifecycle
 
-function newSession(templateId: number | null): number {
+function newSession(templateId: number | null, programId: number | null = null): number {
   return getDb().run(
-    "INSERT INTO workout_session (template_id, started_at, finished_at, local_date, notes) VALUES (?, ?, NULL, ?, '')",
-    [templateId, Date.now(), todayLocal()],
+    "INSERT INTO workout_session (template_id, program_id, started_at, finished_at, local_date, notes) VALUES (?, ?, ?, NULL, ?, '')",
+    [templateId, programId, Date.now(), todayLocal()],
   ).lastInsertRowid;
 }
 
@@ -292,7 +301,7 @@ function copyTemplateExercise(
 
 /**
  * Instantiates a template as a new session, or returns the one already in progress. Weights come from the 1RM,
- * except for the next day of the active block and the workouts of the active train cycle, which use the program's maxes.
+ * except for the next day of the active block and the workouts of the active training cycle, which use the program's maxes.
  */
 export function startFromTemplate(templateId: number): number {
   const db = getDb();
@@ -300,16 +309,20 @@ export function startFromTemplate(templateId: number): number {
   return db.tx(() => {
     const existing = inProgressRow();
     if (existing) return existing.id;
-    const template = db.get<{ id: number }>('SELECT id FROM workout_template WHERE id = ?', [templateId]);
-    const sessionId = newSession(template?.id ?? null);
-    if (!template) return sessionId;
+    const template = db.get<{ id: number; program_id: number | null }>(
+      'SELECT id, program_id FROM workout_template WHERE id = ?',
+      [templateId],
+    );
+    if (!template) return newSession(null);
+    const programId = activeProgramFor(templateId);
+    // A block's day belongs to its block even when it is not the next one.
+    const sessionId = newSession(template.id, programId ?? template.program_id);
 
     const exercises = db.all<TemplateExerciseRow>(
       'SELECT te.id, te.exercise_id, te.rest_seconds, te.notes, e.type, e.one_rm_kg FROM template_exercise te ' +
         'JOIN exercise e ON e.id = te.exercise_id WHERE te.template_id = ? ORDER BY te.position',
       [templateId],
     );
-    const programId = activeProgramFor(templateId);
     const program = programId === null ? null : programMaxes(programId);
     exercises.forEach((te, position) => copyTemplateExercise(sessionId, position, te, unit, program));
     return sessionId;
@@ -378,14 +391,14 @@ export function addExercise(sessionId: number, exerciseId: number): number {
   });
 }
 
-/** Swaps the exercise; an isolation exercise drops the rest time. */
+/** Swaps the exercise; only a compound exercise keeps the rest time. */
 export function replaceExercise(sessionExerciseId: number, exerciseId: number): void {
   const db = getDb();
   db.tx(() => {
     const type = db.get<{ type: ExerciseType }>('SELECT type FROM exercise WHERE id = ?', [exerciseId])?.type;
     db.run(
       'UPDATE session_exercise SET exercise_id = ?, rest_seconds = CASE WHEN ? THEN NULL ELSE rest_seconds END WHERE id = ?',
-      [exerciseId, type === 'ISOLATION', sessionExerciseId],
+      [exerciseId, type !== 'COMPOUND', sessionExerciseId],
     );
   });
 }
@@ -503,24 +516,27 @@ export function listHistory(): HistoryRow[] {
     .all<{
       id: number;
       template_name: string | null;
+      program_name: string | null;
       local_date: string;
       notes: string;
       sets: number;
       volume_kg: number;
     }>(
-      `SELECT w.id, t.name AS template_name, w.local_date, w.notes,
+      `SELECT w.id, t.name AS template_name, p.name AS program_name, w.local_date, w.notes,
          (SELECT COUNT(*) FROM set_entry s JOIN session_exercise x ON x.id = s.session_exercise_id
             WHERE x.session_id = w.id AND ${WORK_SETS}) AS sets,
          COALESCE((SELECT SUM(COALESCE(s.weight_kg, 0) * s.reps) FROM set_entry s
             JOIN session_exercise x ON x.id = s.session_exercise_id
             WHERE x.session_id = w.id AND ${WORK_SETS}), 0) AS volume_kg
        FROM workout_session w LEFT JOIN workout_template t ON t.id = w.template_id
+         LEFT JOIN program p ON p.id = w.program_id
        WHERE w.finished_at IS NOT NULL
        ORDER BY w.local_date DESC, w.started_at DESC`,
     )
     .map((r) => ({
       id: r.id,
       title: r.template_name ?? 'Freestyle',
+      programName: r.program_name,
       localDate: r.local_date,
       sets: r.sets,
       volumeKg: r.volume_kg,

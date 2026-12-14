@@ -153,7 +153,7 @@ export function TemplateEditor({ id }: TemplateEditorProps) {
         text={
           owned
             ? 'The day is removed from its program. If it has been logged in history, it is archived instead.'
-            : 'If it has been logged in history, it is archived instead. Otherwise it is deleted and removed from every train cycle.'
+            : 'If it has been logged in history, it is archived instead. Otherwise it is deleted and removed from every training cycle.'
         }
         confirmLabel="Delete"
         danger

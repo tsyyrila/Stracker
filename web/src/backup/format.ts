@@ -6,7 +6,7 @@ import type {
 import { guessExerciseType } from '../domain/exerciseType';
 
 export const BACKUP_FORMAT = 'stracker-backup';
-export const CURRENT_BACKUP_SCHEMA = 4;
+export const CURRENT_BACKUP_SCHEMA = 5;
 
 export type BackupSettings = Omit<Settings, 'lastBackupAt'>;
 
@@ -60,7 +60,7 @@ export interface ParsedBackup {
 const UNITS: WeightUnit[] = ['KG', 'LB'];
 const WEEK_STARTS: WeekStart[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 const FORMULAS: E1rmFormulaId[] = ['EPLEY'];
-const TYPES: ExerciseType[] = ['COMPOUND', 'ISOLATION'];
+const TYPES: ExerciseType[] = ['COMPOUND', 'ISOLATION', 'BODYWEIGHT'];
 const ROLES: MuscleRole[] = ['PRIMARY', 'SECONDARY'];
 const PROGRAM_KINDS: ProgramKind[] = ['ROTATION', 'BLOCK'];
 const HEX = /^#?([0-9a-fA-F]{6})$/;
@@ -215,6 +215,7 @@ const decodeProgramWeek = (o: Obj, p: string): ProgramWeek => ({
 const decodeSession = (o: Obj, p: string): BackupSession => ({
   id: id(o, p),
   templateId: opt(o, 'templateId', p, orNull(asInt), 'must be an integer or null', null),
+  programId: opt(o, 'programId', p, orNull(asInt), 'must be an integer or null', null),
   startedAt: req(o, 'startedAt', p, asInstant, TIMESTAMP),
   finishedAt: opt(o, 'finishedAt', p, orNull(asInstant), 'must be a timestamp or null', null),
   localDate: req(o, 'localDate', p, asDate, DATE_TEXT),
@@ -286,6 +287,20 @@ function upgradeV2ToV3(file: BackupFile): BackupFile {
   };
 }
 
+// Files before schema 5 do not say which program a session belongs to: it gets the program that owns its workout,
+// or the only program the workout sits in.
+function upgradeV4ToV5(file: BackupFile): BackupFile {
+  const owner = new Map(file.templates.map((t) => [t.id, t.programId]));
+  const placedIn = new Map<number, Set<number>>();
+  for (const s of file.programSlots) placedIn.set(s.templateId, (placedIn.get(s.templateId) ?? new Set<number>()).add(s.programId));
+  const programOf = (templateId: number | null): number | null => {
+    if (templateId === null) return null;
+    const programs = placedIn.get(templateId);
+    return owner.get(templateId) ?? (programs?.size === 1 ? [...programs][0] : null);
+  };
+  return { ...file, schemaVersion: 5, sessions: file.sessions.map((s) => ({ ...s, programId: programOf(s.templateId) })) };
+}
+
 // Each schema bump gets a step here, applied in order from the file's version.
 function upgrade(file: BackupFile): BackupFile {
   let f = file;
@@ -294,6 +309,7 @@ function upgrade(file: BackupFile): BackupFile {
   if (f.schemaVersion < 3) f = upgradeV2ToV3(f);
   // v3 -> v4 only added fields and the program maxes list, which have decode defaults.
   if (f.schemaVersion < 4) f = { ...f, schemaVersion: 4 };
+  if (f.schemaVersion < 5) f = upgradeV4ToV5(f);
   return f;
 }
 
@@ -392,6 +408,7 @@ function validateReferences(f: BackupFile, ids: IdSets): void {
   validateProgramWeeks(f, ids);
   for (const r of f.sessions) {
     if (r.templateId !== null && !ids.templates.has(r.templateId)) fail('session template points nowhere');
+    if (r.programId !== null && !ids.programs.has(r.programId)) fail('session program points nowhere');
   }
   for (const r of f.sessionExercises) {
     if (!ids.sessions.has(r.sessionId) || !ids.exercises.has(r.exerciseId)) fail('session exercise points nowhere');

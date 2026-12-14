@@ -1,6 +1,6 @@
 // Rows use the backup JSON field names (camelCase); SQL columns are the Room snake_case names.
 // Instants are epoch milliseconds; dates are 'YYYY-MM-DD' strings.
-export type ExerciseType = 'COMPOUND' | 'ISOLATION';
+export type ExerciseType = 'COMPOUND' | 'ISOLATION' | 'BODYWEIGHT';
 export type MuscleRole = 'PRIMARY' | 'SECONDARY';
 export type ProgramKind = 'ROTATION' | 'BLOCK';
 export type WeightUnit = 'KG' | 'LB';
@@ -26,7 +26,8 @@ export interface ProgramSlot { id: number; programId: number; position: number; 
 // The title of a block's week; a week without a row is shown as "Week N".
 export interface ProgramWeek { programId: number; week: number; name: string }
 export interface ProgramMax { programId: number; exerciseId: number; maxKg: number | null }
-export interface WorkoutSession { id: number; templateId: number | null; startedAt: number; finishedAt: number | null; localDate: string; notes: string }
+// `programId` is the program the session was started from; null for a workout outside any program.
+export interface WorkoutSession { id: number; templateId: number | null; programId: number | null; startedAt: number; finishedAt: number | null; localDate: string; notes: string }
 export interface SessionExercise { id: number; sessionId: number; exerciseId: number; position: number; restSeconds: number | null; notes: string }
 export interface SetEntry {
   id: number; sessionExerciseId: number; position: number; weightKg: number | null; reps: number; rpe: number | null;

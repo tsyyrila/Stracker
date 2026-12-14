@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { classNames } from './classNames';
 import styles from './Sheet.module.css';
 import { useEscapeKey } from './useEscapeKey';
+import { useKeyboardInset } from './useKeyboardInset';
 import { usePresence } from './usePresence';
 
 interface SheetProps {
@@ -10,6 +11,11 @@ interface SheetProps {
   title?: string;
   /** Fills most of the viewport height instead of fitting its content; `children` should flex to fill it. */
   tall?: boolean;
+  /**
+   * Keeps the tall height whatever the content, which then starts at the top: for a searchable list, so few or no
+   * results stay under the search field instead of dropping behind the keyboard.
+   */
+  pinned?: boolean;
   /** Mounted only while the sheet is visible, so state inside `children` resets on every open. */
   children: ReactNode;
 }
@@ -21,15 +27,17 @@ const DISMISS_FLICK_VELOCITY = 0.5; // [px/ms]
 
 /**
  * Bottom sheet with backdrop. Closes on backdrop tap, Escape, or by dragging the handle area down.
- * Content scrolls inside the sheet; the sheet is at most 85% of the viewport high (92% when `tall`).
+ * Content scrolls inside the sheet; the sheet is at most 85% of the viewport high (92% when `tall` or `pinned`).
  */
-export function Sheet({ open, onClose, title, tall = false, children }: SheetProps) {
+export function Sheet({ open, onClose, title, tall = false, pinned = false, children }: SheetProps) {
   const { mounted, leaving, openCount } = usePresence(open, EXIT_MS);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ y: 0, time: 0 });
 
   useEscapeKey(open, onClose);
+  // The keyboard covers the bottom of a pinned sheet; the padding lets the last rows scroll clear of it.
+  const keyboardInset = useKeyboardInset(pinned && mounted);
 
   if (!mounted) return null;
 
@@ -56,7 +64,7 @@ export function Sheet({ open, onClose, title, tall = false, children }: SheetPro
     <>
       <div className={classNames(styles.backdrop, leaving && styles.leaving)} inert={leaving} onClick={onClose} />
       <div
-        className={classNames(styles.sheet, tall && styles.tall, dragging && styles.dragging, leaving && styles.leaving)}
+        className={classNames(styles.sheet, tall && styles.tall, pinned && styles.pinned, dragging && styles.dragging, leaving && styles.leaving)}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -73,7 +81,9 @@ export function Sheet({ open, onClose, title, tall = false, children }: SheetPro
           <div className={styles.handle} />
           {title && <div className={styles.title}>{title}</div>}
         </div>
-        <div key={openCount} className={styles.content}>{children}</div>
+        <div key={openCount} className={styles.content} style={keyboardInset ? { paddingBottom: keyboardInset } : undefined}>
+          {children}
+        </div>
       </div>
     </>
   );

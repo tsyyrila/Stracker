@@ -30,7 +30,7 @@ export function SessionView({ detail, unit }: SessionViewProps) {
                   text={set.isWarmup ? 'W' : String(++working)}
                   className={classNames(styles.num, set.isWarmup && styles.warmup)}
                 />
-                <MonoText text={formatSet(set, unit)} />
+                <MonoText text={formatSet(set, unit, exercise.type === 'BODYWEIGHT')} />
               </div>
             ))}
           </RuleBlock>

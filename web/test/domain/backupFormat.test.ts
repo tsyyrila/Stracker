@@ -82,8 +82,8 @@ const rows: BackupRows = {
   programWeeks: [{ programId: 2, week: 1, name: 'Muscular conditioning' }, { programId: 2, week: 2, name: 'Heavy' }],
   programMaxes: [{ programId: 2, exerciseId: 1, maxKg: 100 }, { programId: 2, exerciseId: 2, maxKg: null }],
   sessions: [
-    { id: 1, templateId: 1, startedAt: 1_767_262_800_123, finishedAt: 1_767_266_400_000, localDate: '2026-01-01', notes: 'good' },
-    { id: 2, templateId: null, startedAt: 1_767_349_200_000, finishedAt: null, localDate: '2026-01-02', notes: '' },
+    { id: 1, templateId: 1, programId: 1, startedAt: 1_767_262_800_123, finishedAt: 1_767_266_400_000, localDate: '2026-01-01', notes: 'good' },
+    { id: 2, templateId: null, programId: null, startedAt: 1_767_349_200_000, finishedAt: null, localDate: '2026-01-02', notes: '' },
   ],
   sessionExercises: [{ id: 1, sessionId: 1, exerciseId: 1, position: 0, restSeconds: null, notes: 'Back-off sets' }],
   sets: [
@@ -112,7 +112,7 @@ describe('backup format', () => {
 
   it('v1 decodes with defaults', () => {
     const f = parseBackup(v1);
-    expect(f.schemaVersion).toBe(4);
+    expect(f.schemaVersion).toBe(5);
     expect(f.settings.defaultRestSeconds).toBe(120);
     expect(f.settings.restTimerEnabled).toBe(true);
     expect(f.templateExercises[0].restSeconds).toBeNull();
@@ -123,9 +123,9 @@ describe('backup format', () => {
     expect(f.templateExercises[0].notes).toBe('');
   });
 
-  it('v3 decodes with the v4 defaults', () => {
+  it('v3 decodes with the later defaults', () => {
     const f = parseBackup(v3);
-    expect(f.schemaVersion).toBe(4);
+    expect(f.schemaVersion).toBe(5);
     expect(f.programs[0]).toMatchObject({ kind: 'ROTATION', trainingMaxPercent: 100, notes: '' });
     expect(f.programSlots[0]).toMatchObject({ week: null, label: null });
     expect(f.templates[0].programId).toBeNull();
@@ -140,8 +140,27 @@ describe('backup format', () => {
 
   it('v2 gets exercise types from names', () => {
     const f = parseBackup(v2);
-    expect(f.schemaVersion).toBe(4);
+    expect(f.schemaVersion).toBe(5);
     expect(f.exercises.map((e) => e.type)).toEqual(['COMPOUND', 'ISOLATION']);
+  });
+
+  it('gives the sessions of a v4 file the program of their workout', () => {
+    const v4 = broken((f) => {
+      f.schemaVersion = 4;
+      f.sessions = [
+        { id: 1, templateId: 1, startedAt: '2026-01-01T10:00:00Z', finishedAt: '2026-01-01T11:00:00Z', localDate: '2026-01-01' },
+        { id: 2, templateId: 2, startedAt: '2026-01-02T10:00:00Z', finishedAt: '2026-01-02T11:00:00Z', localDate: '2026-01-02' },
+        { id: 3, templateId: null, startedAt: '2026-01-03T10:00:00Z', finishedAt: null, localDate: '2026-01-03' },
+      ];
+      f.sessionExercises = [];
+      f.sets = [];
+    });
+    // Template 1 is shared and sits in one program; template 2 is owned by the block.
+    expect(parseBackup(v4).sessions.map((s) => s.programId)).toEqual([1, 2, null]);
+  });
+
+  it('rejects a session whose program is missing', () => {
+    expect(() => parseBackup(broken((f) => (f.sessions[0].programId = 99)))).toThrow(/session program points nowhere/);
   });
 
   it('round trip rows -> file -> rows is unchanged', () => {
@@ -168,7 +187,7 @@ describe('backup format', () => {
   });
 
   it('rejects a newer schema', () => {
-    expect(() => parseBackup(broken((f) => (f.schemaVersion = 5)))).toThrow(/newer app version/);
+    expect(() => parseBackup(broken((f) => (f.schemaVersion = 6)))).toThrow(/newer app version/);
   });
 
   it('rejects wrong format, bad JSON and unknown schema', () => {

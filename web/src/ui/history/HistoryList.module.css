@@ -52,3 +52,10 @@
   font-size: 12px;
   color: var(--on-surface-variant);
 }
+.program {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--accent);
+}

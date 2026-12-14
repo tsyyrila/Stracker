@@ -26,7 +26,8 @@
   animation: slide-in 200ms;
 }
 
-.sheet.tall {
+.sheet.tall,
+.sheet.pinned {
   height: 92dvh;
   max-height: 92dvh;
 }

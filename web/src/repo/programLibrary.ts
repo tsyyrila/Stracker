@@ -21,7 +21,7 @@ export interface LibraryBlock extends LibraryProgramBase {
   weeks: { name?: string; days: LibraryDay[] }[];
 }
 
-/** A train cycle: the days repeat in order; each needs a label, which names its workout. */
+/** A training cycle: the days repeat in order; each needs a label, which names its workout. */
 export interface LibraryRotation extends LibraryProgramBase {
   kind: 'ROTATION';
   days: (LibraryDay & { label: string })[];

@@ -9,3 +9,9 @@
   gap: 8px;
   margin-top: 8px;
 }
+.program {
+  margin-bottom: 2px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+}

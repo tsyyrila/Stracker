@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../db/client';
 import type { ExerciseType } from '../../db/types';
-import { exerciseTypeLabel, guessExerciseType } from '../../domain/exerciseType';
+import { EXERCISE_TYPES, exerciseTypeLabel, guessExerciseType } from '../../domain/exerciseType';
 import { back, navigate } from '../../router';
 import { EmptyState } from '../common/EmptyState';
 import { LogChip } from '../common/LogChip';
@@ -16,8 +16,6 @@ import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { TabRow } from '../program/TabRow';
 import styles from './LibraryHome.module.css';
-
-const EXERCISE_TYPES: ExerciseType[] = ['COMPOUND', 'ISOLATION'];
 
 interface LibraryHomeProps {
   tab: number;
