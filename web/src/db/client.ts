@@ -179,6 +179,7 @@ export const api = {
     'updateSet',
   ]),
   bodyweight: bindModule('bodyweight')(['deleteBodyweight', 'editBodyweight', 'listBodyweight', 'logBodyweight']),
+  progress: bindModule('progress')(['getProgress', 'getSessionAward']),
   stats: bindModule('stats')(['exerciseE1rm', 'exerciseLoad', 'getBigThree', 'muscleLoad', 'oneRmRows', 'setOneRms']),
   backup: bindModule('backup')(['exportBackup', 'importBackup', 'inspectBackup']),
   csvImport: bindModule('csvImport')(['importCsv', 'previewCsv', 'readCsv']),

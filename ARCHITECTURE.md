@@ -16,6 +16,9 @@ Stracker is a personal web app for logging strength training: program design, wo
 - Estimated 1RM graph per exercise, and the squat, bench press and deadlift estimates as a pie with their total
 - Weekly load per muscle group, and weekly figures per exercise
 - Bodyweight log with a graph and selectable time range and axis scale
+- Weekly streak (weeks with training on 4 or more days) and a level from 1 to 100 from XP per workout times the
+  streak multiplier, shown on the Workout tab; both are worked out from the finished sessions, never stored, so
+  editing history, CSV import and backup restore keep them right
 - User-editable exercise library and muscle library, with muscle targeting per exercise
 - Settings: highlight color (the app is always kg and Monday-first)
 - Backup export and import, and workout import from CSV

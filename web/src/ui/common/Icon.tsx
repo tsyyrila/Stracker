@@ -1,6 +1,6 @@
 import {
   Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, BookOpen, Calendar, ChartLine, Check, ChevronDown,
-  ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, Copy, Download, Dumbbell, Ellipsis, GripVertical,
+  ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, Copy, Download, Dumbbell, Ellipsis, Flame, GripVertical,
   History, Info, ListChecks, Maximize2, MessageSquarePlus, Minus, Pencil, Play, Plus, RotateCcw, Search, Settings, Trash2, TrendingUp, Upload, X,
   type LucideIcon,
 } from 'lucide-react';
@@ -11,7 +11,7 @@ const icons = {
   'arrow-up': ArrowUp, library: BookOpen, calendar: Calendar, 'chart-line': ChartLine, check: Check,
   'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight,
   'chevron-up': ChevronUp, circle: Circle, 'circle-check': CircleCheck, copy: Copy, download: Download,
-  dumbbell: Dumbbell, more: Ellipsis, grip: GripVertical, history: History, info: Info,
+  dumbbell: Dumbbell, more: Ellipsis, flame: Flame, grip: GripVertical, history: History, info: Info,
   'list-checks': ListChecks, expand: Maximize2, minus: Minus, 'note-add': MessageSquarePlus, edit: Pencil, play: Play, plus: Plus, restart: RotateCcw, search: Search,
   settings: Settings, trash: Trash2, 'trend-up': TrendingUp, upload: Upload, x: X,
 } satisfies Record<string, LucideIcon>;

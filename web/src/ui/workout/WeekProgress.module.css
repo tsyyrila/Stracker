@@ -1,0 +1,54 @@
+.root {
+  padding: 12px 16px 16px;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--on-surface-faint);
+}
+
+.active {
+  color: var(--accent);
+}
+
+.strip {
+  width: max-content;
+  max-width: 100%;
+}
+
+.goal {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 14px;
+}
+
+.segment {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-variant);
+}
+
+.filled {
+  background: var(--accent);
+}
+
+.level {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.bar {
+  margin-top: 4px;
+}

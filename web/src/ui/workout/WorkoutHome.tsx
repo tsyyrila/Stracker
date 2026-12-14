@@ -19,12 +19,14 @@ import { clockTime, minutesBetween, narrowWeekday, shortDate } from './format';
 import { NextTemplate } from './NextTemplate';
 import { RestartSheet } from './RestartSheet';
 import { UpdateOneRmsSheet } from './UpdateOneRmsSheet';
+import { WeekProgress } from './WeekProgress';
 import styles from './WorkoutHome.module.css';
 
 /** Workout tab without a session in progress: the week strip, the template offered next, other templates, freestyle. */
 export function WorkoutHome() {
   const home = useLiveQuery(['program', 'program_slot', 'workout_template'], () => api.sessions.getHome(), []);
   const week = useLiveQuery(['workout_session', 'workout_template', 'setting'], () => api.sessions.getWeek(), []);
+  const progress = useLiveQuery(['workout_session', 'session_exercise', 'set_entry'], () => api.progress.getProgress(), []);
   const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
   const [choosing, setChoosing] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -52,28 +54,30 @@ export function WorkoutHome() {
     <div className="screen">
       <TopBar title="Workout" actions={<MainActions />} />
       <div className="screen-body">
-        {home && (
+        {home && progress && (
           <>
-            <div className={styles.week}>
-              {(week ?? []).map((day) => {
-                const className = classNames(styles.day, day.trained && styles.trained, day.today && styles.today);
-                return day.trained ? (
-                  <button
-                    key={day.date}
-                    type="button"
-                    className={className}
-                    aria-label={`${day.date}, show workout`}
-                    onClick={() => openDay(day)}
-                  >
-                    {narrowWeekday(day.date)}
-                  </button>
-                ) : (
-                  <span key={day.date} className={className} aria-label={day.date}>
-                    {narrowWeekday(day.date)}
-                  </span>
-                );
-              })}
-            </div>
+            <WeekProgress progress={progress}>
+              <div className={styles.week}>
+                {(week ?? []).map((day) => {
+                  const className = classNames(styles.day, day.trained && styles.trained, day.today && styles.today);
+                  return day.trained ? (
+                    <button
+                      key={day.date}
+                      type="button"
+                      className={className}
+                      aria-label={`${day.date}, show workout`}
+                      onClick={() => openDay(day)}
+                    >
+                      {narrowWeekday(day.date)}
+                    </button>
+                  ) : (
+                    <span key={day.date} className={className} aria-label={day.date}>
+                      {narrowWeekday(day.date)}
+                    </span>
+                  );
+                })}
+              </div>
+            </WeekProgress>
             <ActionSheet
               open={dayOpen}
               title={chosenDay ? shortDate(chosenDay.date) : ''}

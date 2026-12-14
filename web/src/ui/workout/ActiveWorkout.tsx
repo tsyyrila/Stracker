@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from '../../db/types';
 import { classNames } from '../common/classNames';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
+import { showToast } from '../common/toast';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
@@ -11,6 +12,15 @@ import styles from './ActiveWorkout.module.css';
 import { act, commitFocused } from './actions';
 import { ElapsedClock } from './ElapsedClock';
 import { SessionEditor } from './SessionEditor';
+
+/** Finishes the session and toasts the XP it earned, or the new level when it moved. */
+async function finishWithAward(sessionId: number): Promise<void> {
+  await api.sessions.finish(sessionId);
+  const award = await api.progress.getSessionAward(sessionId);
+  if (!award || award.xp === 0) return;
+  const tail = award.leveledUp ? `Level ${award.level}` : `×${award.multiplier.toFixed(1)}`;
+  showToast(`+${award.xp} XP · ${tail}`);
+}
 
 interface ActiveWorkoutProps {
   sessionId: number;
@@ -73,7 +83,7 @@ export function ActiveWorkout({ sessionId }: ActiveWorkoutProps) {
         onConfirm={() => {
           setConfirmFinish(false);
           commitFocused();
-          act(api.sessions.finish(sessionId));
+          act(finishWithAward(sessionId));
         }}
         onCancel={() => setConfirmFinish(false)}
       />
