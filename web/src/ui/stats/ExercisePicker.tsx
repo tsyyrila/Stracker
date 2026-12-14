@@ -32,7 +32,7 @@ export function ExercisePicker({ open, exercises, onPick, onOverview, onClose }:
           <span>Big three (overview)</span>
         </LogRow>
       )}
-      <LogChipRow>
+      <LogChipRow wrap>
         {EXERCISE_TYPES.map((t) => (
           <LogChip key={t} text={exerciseTypeLabel(t)} selected={type === t} onClick={() => setType(t)} />
         ))}

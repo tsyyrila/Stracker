@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
 import { showToast } from '../common/toast';
 import { TopBar } from '../common/TopBar';
+import { celebrate } from '../stats/celebration';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
 import styles from './ActiveWorkout.module.css';
@@ -13,13 +14,19 @@ import { act, commitFocused } from './actions';
 import { ElapsedClock } from './ElapsedClock';
 import { SessionEditor } from './SessionEditor';
 
-/** Finishes the session and toasts the XP it earned, or the new level when it moved. */
+/**
+ * Finishes the session and toasts the XP it earned, or the new level when it moved, then shows a card for each
+ * achievement it unlocked. Only here: imports and restores recalculate achievements without a card.
+ */
 async function finishWithAward(sessionId: number): Promise<void> {
   await api.sessions.finish(sessionId);
   const award = await api.progress.getSessionAward(sessionId);
-  if (!award || award.xp === 0) return;
-  const tail = award.leveledUp ? `Level ${award.level}` : `×${award.multiplier.toFixed(1)}`;
-  showToast(`+${award.xp} XP · ${tail}`);
+  if (!award) return;
+  if (award.xp > 0) {
+    const tail = award.leveledUp ? `Level ${award.level}` : `×${award.multiplier.toFixed(1)}`;
+    showToast(`+${award.xp} XP · ${tail}`);
+  }
+  celebrate(award.achievements.map(({ level, leveledUp, ...achievement }) => ({ achievement, level, leveledUp })));
 }
 
 interface ActiveWorkoutProps {

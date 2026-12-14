@@ -19,6 +19,8 @@ Stracker is a personal web app for logging strength training: program design, wo
 - Weekly streak (weeks with training on 4 or more days) and a level from 1 to 100 from XP per workout times the
   streak multiplier, shown on the Workout tab; both are worked out from the finished sessions, never stored, so
   editing history, CSV import and backup restore keep them right
+- Achievements for 1 to 5 plates a side (60 to 220 kg) on squat, bench press and deadlift, worth XP toward the level,
+  shown as pixel-art tiles on the Stats tab and announced when finishing a workout unlocks one
 - User-editable exercise library and muscle library, with muscle targeting per exercise
 - Settings: highlight color (the app is always kg and Monday-first)
 - Backup export and import, and workout import from CSV
@@ -318,6 +320,24 @@ out of the pie but still listed. A pie shows each lift's share of the total, the
 value and percentage and the total, and a row opens that exercise's graph. With no value for any of the three the tab
 shows a hint instead.
 
+### Achievements
+
+`domain/achievements.ts`, `repo/achievements.ts`, `ui/stats/AchievementsTab.tsx`. Fifteen achievements: Squat, Bench
+press and Deadlift (matched by name, case ignored, variations such as Front squat excluded) at 60, 100, 140, 180 and
+220 kg, the 20 kg bar with 1 to 5 plates of 20 kg a side, in the tiers bronze, silver, gold, titanium and purple.
+
+- **Unlocked** by the first finished session with a completed set of at least one rep at or above the weight. Warmups
+  count: the weight was lifted. The unlock date is that session's date.
+- **XP**: `100 × months × lift factor`, where months is the training an average lift takes (1, 12, 36, 84, 96 for 1 to
+  5 plates) and the factor is 0.75 for deadlift, 1.25 for squat and 2.5 for bench press. Deadlift 75 to 7 200, squat
+  125 to 12 000, bench press 250 to 24 000; 103 050 for all fifteen. It is added to the workout XP without the
+  streak multiplier, so it raises the level.
+- **Derived, never stored**, like streaks and levels: editing history, CSV import and backup restore recalculate them
+  without any announcement.
+- **Announced only on Finish.** `getSessionAward` returns the achievements that were locked without the finished
+  session and are unlocked with it (a backdated session that only moves an unlock date earlier announces nothing),
+  each with the level its XP reaches. Each gets a card over a scrim, closed with a tap, after the workout's XP toast.
+
 ### Weekly load per muscle group
 
 - Each completed non-warmup set counts towards every muscle its exercise targets: 1.0 for a primary muscle, 0.5 for a
@@ -475,6 +495,7 @@ add button, and adding opens the new program or workout for editing.
 | Stats – e1RM | Until an exercise is picked, a pie of the squat, bench press and deadlift estimates with their total; pick an exercise (from the compound or the isolation list, or a pie row) and a range for a line graph of best e1RM per session over time |
 | Stats – weekly load | Bars per muscle group for a selected week, with trend over weeks; pressing the week title opens a calendar to jump to any past week; an Exercise mode graphs weekly sets or volume for one exercise and lists the recent weeks with their sets and volume |
 | Stats – bodyweight | Log the weight for today or a picked day; graph with time range and axis scale options; list of entries, tap one to change its weight or day |
+| Stats – achievements | Unlocked count and XP; one row per lift with its best weight and five tiles (60 to 220 kg) showing the lift in pixel art with that many plates, edged in the tier colour, locked ones dimmed with a dashed edge; a tile tap shows the unlock date or the kilograms to go |
 | Library | Exercises, split into compound, isolation and bodyweight, and muscles: create, rename, archive, with archived rows hidden unless Show archived is on; set primary and secondary muscles, notes and the type per exercise |
 | Settings | 1RM per exercise, highlight color, backup export and import, CSV import |
 | Settings – 1RM per exercise | Compound / Isolation switch over a searchable exercise list with the 1RM for each, the current estimate beside it, and a button to adopt the estimate; Adopt all and Clear all act on the rows shown |

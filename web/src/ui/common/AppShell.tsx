@@ -7,6 +7,7 @@ import { useSettings } from '../hooks/useSettings';
 import { LibraryRoot } from '../library/LibraryRoot';
 import { ProgramRoot } from '../program/ProgramRoot';
 import { SettingsRoot } from '../settings/SettingsRoot';
+import { CelebrationHost } from '../stats/CelebrationHost';
 import { StatsRoot } from '../stats/StatsRoot';
 import { WorkoutRoot } from '../workout/WorkoutRoot';
 import styles from './AppShell.module.css';
@@ -64,6 +65,7 @@ export function AppShell() {
         {Root && <Root key={first} segments={rest} />}
       </main>
       <ToastHost />
+      <CelebrationHost />
       <UpdatePrompt />
       {showNav && (
         <nav className={styles.tabs} aria-label="Main">

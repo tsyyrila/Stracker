@@ -5,6 +5,7 @@ import { Icon } from '../common/Icon';
 import { LogLabel } from '../common/LogLabel';
 import { MiniBar } from '../common/MiniBar';
 import { MonoText } from '../common/MonoText';
+import { grouped } from '../stats/tiers';
 import styles from './WeekProgress.module.css';
 
 interface WeekProgressProps {
@@ -12,8 +13,6 @@ interface WeekProgressProps {
   /** The week strip, placed between the streak line and the goal segments. */
   children: ReactNode;
 }
-
-const grouped = (n: number) => n.toLocaleString('en-US').replace(/,/g, ' ');
 
 /** The week strip framed as the streak goal: days this week and the streak above, goal segments and level below. */
 export function WeekProgress({ progress, children }: WeekProgressProps) {

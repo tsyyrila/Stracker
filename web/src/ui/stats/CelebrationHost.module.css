@@ -1,0 +1,77 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 115;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: var(--scrim);
+  animation: fade-in 160ms;
+}
+
+.card {
+  width: 100%;
+  max-width: 300px;
+  padding: 16px 16px 12px;
+  text-align: center;
+  background: #1c1c1c;
+  border: 2px solid var(--tier);
+  border-radius: 12px;
+  box-shadow: 0 0 40px -8px var(--tier);
+  animation: pop-in 220ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.kicker {
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+
+.frame {
+  margin: 10px auto;
+  width: 200px;
+  padding: 4px;
+  background: #0a0f0b;
+  border-radius: 6px;
+}
+
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.tier {
+  color: var(--tier);
+  font-size: 13px;
+}
+
+.xp {
+  display: block;
+  margin-top: 6px;
+}
+
+.hint {
+  margin-top: 10px;
+  color: var(--on-surface-faint);
+  font-size: 11px;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}

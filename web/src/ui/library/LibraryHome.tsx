@@ -72,7 +72,7 @@ export function LibraryHome({
           }
         />
         <TabRow tabs={['Exercises', 'Muscles']} selected={tab} onSelect={onTabChange} />
-        <LogChipRow>
+        <LogChipRow wrap>
           {tab === 0 &&
             EXERCISE_TYPES.map((t) => (
               <LogChip key={t} text={exerciseTypeLabel(t)} selected={type === t} onClick={() => onTypeChange(t)} />

@@ -97,11 +97,13 @@ function walk(sessions: SessionXpInput[], today: string): Walk {
   return { totalXp, streakWeeks: current.streak, multiplier: current.multiplier, weekDays: current.days, awards };
 }
 
-export function computeProgress(sessions: SessionXpInput[], today: string): Progress {
+/** `bonusXp` is XP earned outside workouts (achievements); the streak multiplier does not apply to it. */
+export function computeProgress(sessions: SessionXpInput[], today: string, bonusXp = 0): Progress {
   const w = walk(sessions, today);
-  const level = levelForXp(w.totalXp);
+  const totalXp = w.totalXp + bonusXp;
+  const level = levelForXp(totalXp);
   return {
-    totalXp: w.totalXp,
+    totalXp,
     level,
     levelStartXp: xpForLevel(level),
     nextLevelXp: level >= MAX_LEVEL ? null : xpForLevel(level + 1),

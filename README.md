@@ -100,6 +100,9 @@ The screenshots are from a phone-sized screen, with fictional demo data.
   weekly sets, volume and the heaviest set for one exercise.
 - **Bodyweight.** Log today's weight or any past day's. The graph shows each entry and a 7-day moving average,
   with the change over the selected range.
+- **Achievements.** One, two, three, four and five plates a side (60 to 220 kg) on squat, bench press and deadlift,
+  shown as pixel-art tiles edged bronze, silver, gold, titanium and purple. Each is worth XP toward the level, more
+  for the lifts and weights that take longer to reach, and finishing a workout that unlocks one shows a card.
 - Every chart offers the same ranges (1 month, 3 months, 6 months, 1 year, all). Statistics are computed from
   the logged sets on the fly, so correcting an old set or a muscle mapping corrects every graph.
 

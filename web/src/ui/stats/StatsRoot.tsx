@@ -6,17 +6,19 @@ import { TopBar } from '../common/TopBar';
 import { createStore, useStore } from '../hooks/useStore';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
+import { AchievementsTab } from './AchievementsTab';
 import { BodyweightTab } from './BodyweightTab';
 import { E1rmTab } from './E1rmTab';
 import styles from './StatsRoot.module.css';
 import { WeeklyLoadTab } from './WeeklyLoadTab';
 
-type Tab = 'e1rm' | 'load' | 'bodyweight';
+type Tab = 'e1rm' | 'load' | 'bodyweight' | 'achievements';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'e1rm', label: 'e1RM' },
   { id: 'load', label: 'Weekly load' },
   { id: 'bodyweight', label: 'Bodyweight' },
+  { id: 'achievements', label: 'Achievements' },
 ];
 
 // Kept across visits to Settings and back, which remount the root.
@@ -49,6 +51,7 @@ export function StatsRoot() {
         {settings && tab === 'e1rm' && <E1rmTab unit={unit} exercises={exercises} />}
         {settings && tab === 'load' && <WeeklyLoadTab unit={unit} weekStart={weekStart} exercises={exercises} />}
         {settings && tab === 'bodyweight' && <BodyweightTab unit={unit} weekStart={weekStart} />}
+        {tab === 'achievements' && <AchievementsTab />}
       </div>
     </div>
   );

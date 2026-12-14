@@ -4,9 +4,13 @@
   border-bottom: var(--hairline) solid var(--outline-variant);
 }
 
+/* Sized to their labels so four fit on a narrow phone. */
 .tab {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: var(--touch);
+  padding: 0 4px;
+  font-size: 14px;
+  white-space: nowrap;
   border-bottom: 2px solid transparent;
   color: var(--on-surface-variant);
   font-weight: 500;

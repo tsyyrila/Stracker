@@ -13,7 +13,8 @@ beforeEach(async () => {
 
 const BENCH = () => listExercises().find((e) => e.name === 'Bench press')!.id;
 
-interface SetSpec { warmup?: boolean; done?: boolean }
+// Below one plate, so these tests see workout XP only.
+interface SetSpec { warmup?: boolean; done?: boolean; kg?: number }
 
 function session(sets: SetSpec[], opts: { finished?: boolean; date?: string } = {}): number {
   const date = opts.date ?? todayLocal();
@@ -27,8 +28,8 @@ function session(sets: SetSpec[], opts: { finished?: boolean; date?: string } = 
   ).lastInsertRowid;
   sets.forEach((x, i) => {
     db.run(
-      'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, is_warmup, is_completed) VALUES (?, ?, 100, 5, ?, ?)',
-      [seId, i, x.warmup ? 1 : 0, x.done === false ? 0 : 1],
+      'INSERT INTO set_entry (session_exercise_id, position, weight_kg, reps, is_warmup, is_completed) VALUES (?, ?, ?, 5, ?, ?)',
+      [seId, i, x.kg ?? 50, x.warmup ? 1 : 0, x.done === false ? 0 : 1],
     );
   });
   return id;
@@ -66,19 +67,37 @@ describe('getProgress', () => {
 describe('getSessionAward', () => {
   it('returns the award for one session', () => {
     const id = session(work(10));
-    expect(getSessionAward(id)).toEqual({ xp: 100, multiplier: 1, level: 2, leveledUp: true });
+    expect(getSessionAward(id)).toEqual({ xp: 100, multiplier: 1, level: 2, leveledUp: true, achievements: [] });
   });
 
   it('reports the level the total reaches and that the session raised it', () => {
     session(work(20));
     const id = session(work(1));
-    expect(getSessionAward(id)).toEqual({ xp: 55, multiplier: 1, level: 3, leveledUp: true });
+    expect(getSessionAward(id)).toEqual({ xp: 55, multiplier: 1, level: 3, leveledUp: true, achievements: [] });
   });
 
   it('reports no level change for a session that earns nothing', () => {
     session(work(10));
     const id = session([{ warmup: true }]);
-    expect(getSessionAward(id)).toEqual({ xp: 0, multiplier: 1, level: 2, leveledUp: false });
+    expect(getSessionAward(id)).toEqual({ xp: 0, multiplier: 1, level: 2, leveledUp: false, achievements: [] });
+  });
+
+  it('adds the achievements the session unlocked, each with the level it reaches', () => {
+    session(work(10));
+    const id = session([{ kg: 100 }]);
+    const award = getSessionAward(id)!;
+    expect(award).toMatchObject({ xp: 55, level: 2, leveledUp: false });
+    expect(award.achievements.map((a) => [a.weightKg, a.xp, a.level, a.leveledUp])).toEqual([
+      [60, 250, 4, true],
+      [100, 3000, 9, true],
+    ]);
+    expect(getProgress().totalXp).toBe(100 + 55 + 250 + 3000);
+  });
+
+  it('lists nothing a later session had already unlocked', () => {
+    session([{ kg: 60 }], { date: '2026-03-02' });
+    const backdated = session([{ kg: 100 }], { date: '2026-03-01' });
+    expect(getSessionAward(backdated)!.achievements.map((a) => a.weightKg)).toEqual([100]);
   });
 
   it('returns null for an unfinished or unknown session', () => {

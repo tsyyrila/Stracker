@@ -9,6 +9,7 @@ export type Repos = {
   sessions: typeof import('../repo/sessions');
   bodyweight: typeof import('../repo/bodyweight');
   progress: typeof import('../repo/progress');
+  achievements: typeof import('../repo/achievements');
   stats: typeof import('../repo/stats');
   backup: typeof import('../repo/backup');
   csvImport: typeof import('../repo/csvImport');

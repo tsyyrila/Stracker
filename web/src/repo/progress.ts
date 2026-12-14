@@ -1,8 +1,10 @@
 import { getDb } from '../db/connection';
 import { todayLocal } from '../domain/dates';
+import { unlockedXp, type Achievement } from '../domain/achievements';
 import {
   computeProgress, levelForXp, sessionAward, type Progress, type SessionXpInput,
 } from '../domain/progress';
+import { getAchievements, getNewAchievements } from './achievements';
 
 function finishedSessions(): SessionXpInput[] {
   return getDb()
@@ -18,16 +20,34 @@ function finishedSessions(): SessionXpInput[] {
 }
 
 export function getProgress(): Progress {
-  return computeProgress(finishedSessions(), todayLocal());
+  return computeProgress(finishedSessions(), todayLocal(), unlockedXp(getAchievements()));
 }
 
-export interface SessionAward { xp: number; multiplier: number; level: number; leveledUp: boolean }
+export interface SessionAward {
+  xp: number;
+  multiplier: number;
+  /** The level after the workout's own XP, before its achievements. */
+  level: number;
+  leveledUp: boolean;
+  /** What the session unlocked, lowest first, each with the level reached once its XP is added. */
+  achievements: (Achievement & { level: number; leveledUp: boolean })[];
+}
 
 export function getSessionAward(sessionId: number): SessionAward | null {
   const sessions = finishedSessions();
   const award = sessionAward(sessions, sessionId);
   if (!award) return null;
-  const { totalXp } = computeProgress(sessions, todayLocal());
-  const level = levelForXp(totalXp);
-  return { ...award, level, leveledUp: level > levelForXp(totalXp - award.xp) };
+  const lifts = getAchievements();
+  const unlocked = getNewAchievements(sessionId);
+  const { totalXp } = computeProgress(sessions, todayLocal(), unlockedXp(lifts));
+  // Walk the toasts in the order they are shown: the workout first, then each achievement.
+  let xp = totalXp - award.xp - unlocked.reduce((sum, a) => sum + a.xp, 0);
+  const step = (gain: number) => {
+    const before = levelForXp(xp);
+    xp += gain;
+    const level = levelForXp(xp);
+    return { level, leveledUp: level > before };
+  };
+  const workout = step(award.xp);
+  return { ...award, ...workout, achievements: unlocked.map((a) => ({ ...a, ...step(a.xp) })) };
 }
