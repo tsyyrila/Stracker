@@ -20,7 +20,7 @@ interface ExerciseBlockProps {
   first: boolean;
   last: boolean;
   onReplace: () => void;
-  /** Folds the exercise once every set is done and lights its rule (the active workout). */
+  /** The active workout: the rule stays grey until every set is done, then lights up and the exercise folds. */
   live?: boolean;
 }
 
@@ -56,7 +56,7 @@ export function ExerciseBlock({ exercise, unit, previous = [], first, last, onRe
 
   return (
     <>
-      <RuleBlock className={styles.block} active={exercise.type === 'COMPOUND'} lit={done}>
+      <RuleBlock className={styles.block} active={!live && exercise.type === 'COMPOUND'} lit={done}>
         <div className={styles.head}>
           {done ? (
             <h2 className={styles.name}>
