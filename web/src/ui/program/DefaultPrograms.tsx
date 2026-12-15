@@ -13,6 +13,8 @@ async function add(key: string) {
 /** The bundled programs; they never live in the database until added. */
 export function DefaultPrograms() {
   const items = useLiveQuery([], () => api.programLibrary.listLibraryPrograms(), []);
+  const progress = useLiveQuery(['workout_session', 'session_exercise', 'set_entry', 'exercise', 'exercise_muscle', 'bodyweight_entry'], () => api.progress.getProgress(), []);
+  const level = progress?.level ?? 1;
   return (
     <DefaultsSection
       title="Default programs"
@@ -20,6 +22,7 @@ export function DefaultPrograms() {
       items={(items ?? []).map((p) => ({
         key: p.key,
         name: p.name,
+        lockedLabel: p.minLevel > level ? `Level ${p.minLevel}` : undefined,
         summary:
           p.kind === 'ROTATION' ? (
             <>

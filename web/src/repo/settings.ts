@@ -1,4 +1,5 @@
 import { getDb } from '../db/connection';
+import { FINISH_IDS, OUTFIT_IDS, THEME_IDS, TITLE_IDS, type FinishId, type OutfitId, type ThemeId, type TitleId } from '../domain/rewards';
 import { DEFAULT_SETTINGS, type Settings, type WeekStart, type WeightUnit } from '../db/types';
 
 const UNITS: WeightUnit[] = ['KG', 'LB'];
@@ -14,13 +15,19 @@ const VALIDATORS: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = 
   e1rmFormula: (v): v is 'EPLEY' => v === 'EPLEY',
   defaultRestSeconds: (v): v is number => isInt(v) && v >= 0,
   restTimerEnabled: (v): v is boolean => typeof v === 'boolean',
+  title: (v): v is TitleId => TITLE_IDS.includes(v as TitleId),
+  outfits: (v): v is OutfitId[] => Array.isArray(v) && v.every((o) => OUTFIT_IDS.includes(o as OutfitId)),
+  finish: (v): v is FinishId | null => v === null || FINISH_IDS.includes(v as FinishId),
+  theme: (v): v is ThemeId => THEME_IDS.includes(v as ThemeId),
   lastBackupAt: (v): v is number | null => v === null || isInt(v),
 };
 
 const KEYS = Object.keys(VALIDATORS) as (keyof Settings)[];
 
 function normalize<K extends keyof Settings>(key: K, value: Settings[K]): Settings[K] {
-  return key === 'highlightColor' ? ((value as string).toUpperCase() as Settings[K]) : value;
+  if (key === 'highlightColor') return (value as string).toUpperCase() as Settings[K];
+  if (key === 'outfits') return [...new Set(value as OutfitId[])] as Settings[K];
+  return value;
 }
 
 function readStored(): Partial<Record<string, unknown>> {

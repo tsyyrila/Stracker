@@ -7,5 +7,18 @@
 
 .fill {
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-fill);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-finish] .fill {
+    background-size: 220% 100%;
+    animation: sheen 6s linear infinite;
+  }
+}
+
+@keyframes sheen {
+  to {
+    background-position: -220% 0;
+  }
 }

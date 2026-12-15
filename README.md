@@ -100,9 +100,14 @@ The screenshots are from a phone-sized screen, with fictional demo data.
   weekly sets, volume and the heaviest set for one exercise.
 - **Bodyweight.** Log today's weight or any past day's. The graph shows each entry and a 7-day moving average,
   with the change over the selected range.
-- **Achievements.** One, two, three, four and five plates a side (60 to 220 kg) on squat, bench press and deadlift,
-  shown as pixel-art tiles edged bronze, silver, gold, titanium and purple. Each is worth XP toward the level, more
-  for the lifts and weights that take longer to reach, and finishing a workout that unlocks one shows a card.
+- **Achievements.** Five weights on each of squat, bench press, deadlift, overhead press and incline bench press
+  (25 in all), shown as pixel-art tiles with the right plates on the bar and edged bronze, silver, gold, titanium and
+  purple. Each is worth XP toward the level, more for the lifts and weights that take longer to reach, and finishing
+  a workout that unlocks one shows a card.
+- **Levels unlock rewards.** Every few levels up to 100 opens a title, an outfit for the squirrel, a metal finish, a theme,
+  a bonus view or an advanced default program, and from level 12 three weekly quests earn bonus XP. The Workout tab
+  names the next reward, and the level road lists them all. Streak freezes protect a streak from a missed week, and
+  lifetime milestones for workouts, sets and tonnage unlock for everyone.
 - Every chart offers the same ranges (1 month, 3 months, 6 months, 1 year, all). Statistics are computed from
   the logged sets on the fly, so correcting an old set or a muscle mapping corrects every graph.
 

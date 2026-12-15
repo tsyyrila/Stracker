@@ -44,6 +44,16 @@ describe('getAchievements', () => {
     expect(unlocked(2)).toEqual([60, 100, 140, 180]);
   });
 
+  it('matches overhead press and incline bench press by name and ignores variations', () => {
+    session('Overhead press', [{ kg: 60 }]);
+    session('Dumbbell shoulder press', [{ kg: 120 }]);
+    session('Incline bench press', [{ kg: 100 }]);
+    session('Incline dumbbell press', [{ kg: 180 }]);
+    expect(getAchievements().map((l) => l.lift)).toEqual(['squat', 'bench', 'deadlift', 'ohp', 'incline']);
+    expect(unlocked(3)).toEqual([40, 60]);
+    expect(unlocked(4)).toEqual([60, 100]);
+  });
+
   it('counts completed sets with reps in finished sessions only', () => {
     session('Squat', [{ kg: 140, done: false }, { kg: 140, reps: 0 }]);
     session('Squat', [{ kg: 140 }], { finished: false });

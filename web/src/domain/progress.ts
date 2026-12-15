@@ -9,6 +9,8 @@ export const XP_PER_SET = 5;
 export const MAX_XP_SETS = 20;
 export const MULTIPLIER_STEP = 0.1;
 export const MAX_MULTIPLIER_WEEKS = 10;
+export const FREEZE_EVERY_WEEKS = 8;
+export const MAX_FREEZES = 2;
 
 export interface SessionXpInput { id: number; localDate: string; workSets: number }
 
@@ -25,6 +27,8 @@ export interface Progress {
   multiplier: number;
   /** Training days so far this week. */
   weekDays: number;
+  /** Streak freezes banked now; a missed finished week spends one instead of breaking the streak. */
+  freezes: number;
 }
 
 export function sessionBaseXp(workSets: number): number {
@@ -55,7 +59,10 @@ interface Walk {
   streakWeeks: number;
   multiplier: number;
   weekDays: number;
+  freezes: number;
   awards: Map<number, { xp: number; multiplier: number }>;
+  /** Workout XP earned before each walked week began; the weekly quests gate on it. */
+  xpBefore: Map<string, number>;
 }
 
 function walk(sessions: SessionXpInput[], today: string): Walk {
@@ -70,15 +77,19 @@ function walk(sessions: SessionXpInput[], today: string): Walk {
   const awards = new Map<number, { xp: number; multiplier: number }>();
   const currentWeek = startOfWeek(today, 'MONDAY');
   const weeks = [...byWeek.keys()].sort();
+  const xpBefore = new Map<string, number>();
   let streak = 0;
+  let sinceEarn = 0;
+  let freezes = 0;
   let totalXp = 0;
   let current = { multiplier: 1, days: 0, streak: 0 };
 
-  if (weeks.length === 0) return { totalXp, streakWeeks: 0, multiplier: 1, weekDays: 0, awards };
+  if (weeks.length === 0) return { totalXp, streakWeeks: 0, multiplier: 1, weekDays: 0, freezes, awards, xpBefore };
 
   const last = weeks[weeks.length - 1] > currentWeek ? weeks[weeks.length - 1] : currentWeek;
   for (let week = weeks[0]; week <= last; week = addWeeks(week, 1)) {
     const multiplier = multiplierFor(streak);
+    xpBefore.set(week, totalXp);
     const days = new Set<string>();
     for (const s of byWeek.get(week) ?? []) {
       const xp = Math.round(sessionBaseXp(s.workSets) * multiplier);
@@ -88,13 +99,27 @@ function walk(sessions: SessionXpInput[], today: string): Walk {
     }
     const qualified = days.size >= STREAK_DAYS;
     if (week === currentWeek) current = { multiplier, days: days.size, streak: streak + (qualified ? 1 : 0) };
-    // The running week never breaks the streak; only a finished week does.
-    if (week < currentWeek) streak = qualified ? streak + 1 : 0;
+    // The running week never breaks the streak or spends a freeze; only a finished week does.
+    if (week < currentWeek) {
+      if (qualified) {
+        streak++;
+        if (++sinceEarn >= FREEZE_EVERY_WEEKS) {
+          freezes = Math.min(MAX_FREEZES, freezes + 1);
+          sinceEarn = 0;
+        }
+      } else if (freezes > 0) {
+        freezes--;
+      } else {
+        // A broken streak restarts the count towards the next freeze.
+        streak = 0;
+        sinceEarn = 0;
+      }
+    }
   }
 
   // A today before every session leaves the current week outside the walk.
   if (currentWeek < weeks[0]) current = { multiplier: 1, days: 0, streak: 0 };
-  return { totalXp, streakWeeks: current.streak, multiplier: current.multiplier, weekDays: current.days, awards };
+  return { totalXp, streakWeeks: current.streak, multiplier: current.multiplier, weekDays: current.days, freezes, awards, xpBefore };
 }
 
 /** `bonusXp` is XP earned outside workouts (achievements); the streak multiplier does not apply to it. */
@@ -110,6 +135,7 @@ export function computeProgress(sessions: SessionXpInput[], today: string, bonus
     streakWeeks: w.streakWeeks,
     multiplier: w.multiplier,
     weekDays: w.weekDays,
+    freezes: w.freezes,
   };
 }
 
@@ -117,4 +143,9 @@ export function computeProgress(sessions: SessionXpInput[], today: string, bonus
 export function sessionAward(sessions: SessionXpInput[], sessionId: number): { xp: number; multiplier: number } | null {
   const last = sessions.reduce((max, s) => (s.localDate > max ? s.localDate : max), sessions[0]?.localDate ?? '');
   return walk(sessions, last || '1970-01-05').awards.get(sessionId) ?? null;
+}
+
+/** Workout-only XP before each week from the first session to the current one; no achievement or quest XP. */
+export function workoutXpBeforeWeeks(sessions: SessionXpInput[], today: string): Map<string, number> {
+  return walk(sessions, today).xpBefore;
 }

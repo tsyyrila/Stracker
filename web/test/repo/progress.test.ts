@@ -55,6 +55,12 @@ describe('getProgress', () => {
     expect(getProgress()).toMatchObject({ totalXp: 0, weekDays: 0 });
   });
 
+  it('banks a freeze after eight qualified weeks', () => {
+    const monday = startOfWeek(todayLocal(), 'MONDAY');
+    for (let w = 1; w <= 8; w++) for (let d = 0; d < 4; d++) session(work(1), { date: addDays(monday, -7 * w + d) });
+    expect(getProgress()).toMatchObject({ streakWeeks: 8, freezes: 1 });
+  });
+
   it('drops the xp of a deleted session', () => {
     session(work(10));
     const second = session(work(10));
@@ -67,26 +73,32 @@ describe('getProgress', () => {
 describe('getSessionAward', () => {
   it('returns the award for one session', () => {
     const id = session(work(10));
-    expect(getSessionAward(id)).toEqual({ xp: 100, multiplier: 1, level: 2, leveledUp: true, achievements: [] });
+    expect(getSessionAward(id)).toEqual({
+      xp: 100, multiplier: 1, level: 2, leveledUp: true, achievements: [], milestones: [], quests: [], levelBefore: 1, levelAfter: 2,
+    });
   });
 
   it('reports the level the total reaches and that the session raised it', () => {
     session(work(20));
     const id = session(work(1));
-    expect(getSessionAward(id)).toEqual({ xp: 55, multiplier: 1, level: 3, leveledUp: true, achievements: [] });
+    expect(getSessionAward(id)).toEqual({
+      xp: 55, multiplier: 1, level: 3, leveledUp: true, achievements: [], milestones: [], quests: [], levelBefore: 2, levelAfter: 3,
+    });
   });
 
   it('reports no level change for a session that earns nothing', () => {
     session(work(10));
     const id = session([{ warmup: true }]);
-    expect(getSessionAward(id)).toEqual({ xp: 0, multiplier: 1, level: 2, leveledUp: false, achievements: [] });
+    expect(getSessionAward(id)).toEqual({
+      xp: 0, multiplier: 1, level: 2, leveledUp: false, achievements: [], milestones: [], quests: [], levelBefore: 2, levelAfter: 2,
+    });
   });
 
   it('adds the achievements the session unlocked, each with the level it reaches', () => {
     session(work(10));
     const id = session([{ kg: 100 }]);
     const award = getSessionAward(id)!;
-    expect(award).toMatchObject({ xp: 55, level: 2, leveledUp: false });
+    expect(award).toMatchObject({ xp: 55, level: 2, leveledUp: false, quests: [], levelBefore: 2, levelAfter: 9 });
     expect(award.achievements.map((a) => [a.weightKg, a.xp, a.level, a.leveledUp])).toEqual([
       [60, 250, 4, true],
       [100, 3000, 9, true],

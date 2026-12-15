@@ -6,7 +6,8 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
 import { showToast } from '../common/toast';
 import { TopBar } from '../common/TopBar';
-import { celebrate } from '../stats/celebration';
+import { rewardsBetween } from '../../domain/rewards';
+import { celebrate, type Celebration } from '../stats/celebration';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
 import styles from './ActiveWorkout.module.css';
@@ -16,7 +17,8 @@ import { SessionEditor } from './SessionEditor';
 
 /**
  * Finishes the session and toasts the XP it earned, or the new level when it moved, then shows a card for each
- * achievement it unlocked. Only here: imports and restores recalculate achievements without a card.
+ * achievement, lifetime milestone and level it unlocked. Only here: imports and restores recalculate achievements
+ * without a card.
  */
 async function finishWithAward(sessionId: number): Promise<void> {
   await api.sessions.finish(sessionId);
@@ -24,9 +26,16 @@ async function finishWithAward(sessionId: number): Promise<void> {
   if (!award) return;
   if (award.xp > 0) {
     const tail = award.leveledUp ? `Level ${award.level}` : `×${award.multiplier.toFixed(1)}`;
-    showToast(`+${award.xp} XP · ${tail}`);
+    const quests = award.quests.reduce((sum, q) => sum + q.xp, 0);
+    showToast(`+${award.xp} XP · ${tail}${quests > 0 ? ` · Quest +${quests}` : ''}`);
   }
-  celebrate(award.achievements.map(({ level, leveledUp, ...achievement }) => ({ achievement, level, leveledUp })));
+  const cards: Celebration[] = [
+    ...award.achievements.map(({ level, leveledUp, ...achievement }): Celebration => ({ kind: 'achievement', achievement, level, leveledUp })),
+    ...award.milestones.map(({ level, leveledUp, ...milestone }): Celebration => ({ kind: 'milestone', milestone, level, leveledUp })),
+  ];
+  const rewards = rewardsBetween(award.levelBefore, award.levelAfter);
+  if (award.levelAfter > award.levelBefore && rewards.length > 0) cards.push({ kind: 'level', level: award.levelAfter, rewards });
+  celebrate(cards);
 }
 
 interface ActiveWorkoutProps {

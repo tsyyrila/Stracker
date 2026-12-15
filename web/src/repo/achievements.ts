@@ -5,7 +5,7 @@ import {
 
 const LIFT_BY_NAME = new Map(LIFTS.map((l) => [l.name.toLowerCase(), l.lift]));
 
-/** Every finished session's heaviest completed set of the big three, oldest first. Warmups count: the bar was lifted. */
+/** Every finished session's heaviest completed set per tracked lift, oldest first. Warmups count: the bar was lifted. */
 function liftSessions() {
   return getDb()
     .all<{ name: string; session_id: number; local_date: string; weight_kg: number }>(

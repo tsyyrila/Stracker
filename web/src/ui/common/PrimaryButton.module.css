@@ -6,7 +6,7 @@
   min-height: 48px;
   padding: 0 20px;
   border-radius: var(--radius);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
   font-weight: 500;
   white-space: nowrap;
@@ -20,4 +20,17 @@
 
 .btn:disabled {
   opacity: 0.38;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-finish] .btn {
+    background-size: 220% 100%;
+    animation: sheen 6s linear infinite;
+  }
+}
+
+@keyframes sheen {
+  to {
+    background-position: -220% 0;
+  }
 }

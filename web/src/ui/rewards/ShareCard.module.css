@@ -1,0 +1,28 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 16px 24px;
+}
+
+.card {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  border: var(--hairline) solid var(--outline-variant);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions > * {
+  flex: 1;
+}
+
+.secondary {
+  min-height: var(--touch);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+}

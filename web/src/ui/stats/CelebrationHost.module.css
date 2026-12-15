@@ -13,9 +13,11 @@
 .card {
   width: 100%;
   max-width: 300px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   padding: 16px 16px 12px;
   text-align: center;
-  background: #1c1c1c;
+  background: var(--surface);
   border: 2px solid var(--tier);
   border-radius: 12px;
   box-shadow: 0 0 40px -8px var(--tier);
@@ -74,4 +76,49 @@
     opacity: 0;
     transform: scale(0.8);
   }
+}
+
+.bigNumber {
+  margin: 8px 0;
+  color: var(--tier);
+  font-size: 56px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.rewards {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reward {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 14px;
+  text-align: left;
+}
+
+.rewardName {
+  min-width: 0;
+}
+
+.action {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  color: var(--tier);
+  font-size: 13px;
+  background: none;
+  border: 1px solid var(--tier);
+  border-radius: var(--radius);
+}
+
+.next {
+  margin-top: 8px;
+  color: var(--on-surface-variant);
+  font-size: 12px;
 }

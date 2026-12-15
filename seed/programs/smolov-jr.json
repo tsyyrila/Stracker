@@ -1,0 +1,213 @@
+{
+  "name": "Smolov Jr.",
+  "kind": "BLOCK",
+  "notes": "A three-week squat specialisation, four days a week (for example Monday, Wednesday, Friday and Saturday): 6 x 6 at 70%, 7 x 5 at 75%, 8 x 4 at 80% and 10 x 3 at 85% of your 1RM. Weeks 2 and 3 repeat the same days with the weight raised by one and two plate steps (+2.5 kg and +5 kg in kg, +5 lb and +10 lb in lb). The original adds 5-10 kg a week to the squat; do that by raising the max before each week if you are fresh. Keep other leg training light and expect the squat to feel heavy. A bench press variant of the same scheme is common; to use it, replace the squat in each day.",
+  "maxes": [
+    "Squat"
+  ],
+  "weeks": [
+    {
+      "name": "Week 1",
+      "days": [
+        {
+          "label": "6 x 6",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 6,
+                  "reps": 6,
+                  "percent": 70
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "7 x 5",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 7,
+                  "reps": 5,
+                  "percent": 75
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "8 x 4",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 8,
+                  "reps": 4,
+                  "percent": 80
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "10 x 3",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 10,
+                  "reps": 3,
+                  "percent": 85
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Week 2 (+2.5 kg)",
+      "days": [
+        {
+          "label": "6 x 6",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 6,
+                  "reps": 6,
+                  "percent": 70,
+                  "stepOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "7 x 5",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 7,
+                  "reps": 5,
+                  "percent": 75,
+                  "stepOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "8 x 4",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 8,
+                  "reps": 4,
+                  "percent": 80,
+                  "stepOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "10 x 3",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 10,
+                  "reps": 3,
+                  "percent": 85,
+                  "stepOffset": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Week 3 (+5 kg)",
+      "days": [
+        {
+          "label": "6 x 6",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 6,
+                  "reps": 6,
+                  "percent": 70,
+                  "stepOffset": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "7 x 5",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 7,
+                  "reps": 5,
+                  "percent": 75,
+                  "stepOffset": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "8 x 4",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 8,
+                  "reps": 4,
+                  "percent": 80,
+                  "stepOffset": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "10 x 3",
+          "exercises": [
+            {
+              "exercise": "Squat",
+              "sets": [
+                {
+                  "count": 10,
+                  "reps": 3,
+                  "percent": 85,
+                  "stepOffset": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

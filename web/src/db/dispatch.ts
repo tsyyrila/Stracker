@@ -7,7 +7,10 @@ import * as workoutLibrary from '../repo/workoutLibrary';
 import * as sessions from '../repo/sessions';
 import * as bodyweight from '../repo/bodyweight';
 import * as progress from '../repo/progress';
+import * as quests from '../repo/quests';
 import * as achievements from '../repo/achievements';
+import * as milestones from '../repo/milestones';
+import * as extras from '../repo/extras';
 import * as stats from '../repo/stats';
 import * as backup from '../repo/backup';
 import * as csvImport from '../repo/csvImport';
@@ -25,7 +28,10 @@ const modules: Record<keyof Repos, object> = {
   sessions,
   bodyweight,
   progress,
+  quests,
   achievements,
+  milestones,
+  extras,
   stats,
   backup,
   csvImport,

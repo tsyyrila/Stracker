@@ -172,8 +172,19 @@ describe('backup format', () => {
     expect(back.rows).toEqual(rows);
     expect(back.settings).toEqual({
       unit: 'LB', highlightColor: DEFAULT_SETTINGS.highlightColor, weekStart: 'MONDAY', e1rmFormula: 'EPLEY',
-      defaultRestSeconds: 90, restTimerEnabled: true,
+      defaultRestSeconds: 90, restTimerEnabled: true, title: 'rookie', outfits: [], finish: null, theme: 'default',
     });
+  });
+
+  it('keeps equipped rewards and accepts an old backup without them', () => {
+    const equipped = { ...settings, title: 'iron' as const, outfits: ['belt' as const, 'crown' as const], finish: 'gold' as const, theme: 'terminal' as const };
+    const back = parseBackup(JSON.stringify(rowsToBackup(rows, equipped)));
+    expect(back.settings).toMatchObject({ title: 'iron', outfits: ['belt', 'crown'], finish: 'gold', theme: 'terminal' });
+    const old = JSON.parse(JSON.stringify(rowsToBackup(rows, settings)));
+    for (const k of ['title', 'outfits', 'finish', 'theme']) delete old.settings[k];
+    expect(parseBackup(JSON.stringify(old)).settings).toMatchObject({ title: 'rookie', outfits: [], finish: null, theme: 'default' });
+    old.settings.theme = 'neon';
+    expect(() => parseBackup(JSON.stringify(old))).toThrow(/Not a valid Stracker backup/);
   });
 
   it('lastBackupAt is not written', () => {

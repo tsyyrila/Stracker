@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import candito from '../../../seed/programs/candito-6-week.json';
 import stronglifts from '../../../seed/programs/stronglifts-5x5.json';
 import { openMemoryDb } from '../../src/db/connection';
@@ -11,7 +11,14 @@ import { discard, getInProgressId, getSession, startFromTemplate } from '../../s
 import { updateSettings } from '../../src/repo/settings';
 import { getTemplateDetail, listTemplateSummaries } from '../../src/repo/templates';
 
+const forced = vi.hoisted(() => ({ level: null as number | null }));
+vi.mock('../../src/repo/progress', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/repo/progress')>();
+  return { ...actual, getProgress: () => (forced.level === null ? actual.getProgress() : { ...actual.getProgress(), level: forced.level }) };
+});
+
 beforeEach(async () => {
+  forced.level = null;
   await openMemoryDb();
 });
 
@@ -300,5 +307,66 @@ describe('bundled PPLUL', () => {
     ]);
     expect(detail.maxes).toHaveLength(14);
     expect(detail.maxes.map((m) => m.exerciseName)).toEqual(expect.arrayContaining(MAIN));
+  });
+});
+
+describe('level-gated programs', () => {
+  const day = (programId: number, week: number | null, index: number) => {
+    const slots = getProgramDetail(programId)!.slots.filter((s) => s.week === week);
+    return getTemplateDetail(slots[index].templateId)!;
+  };
+  const sets = (d: ReturnType<typeof day>, i: number) => d.exercises[i].sets.map((x) => [x.reps, x.percentOf1rm, x.amrap, x.stepOffset]);
+
+  it('lists six programs with their opening levels', () => {
+    const infos = listLibraryPrograms();
+    expect(infos).toHaveLength(6);
+    expect(Object.fromEntries(infos.map((p) => [p.key, p.minLevel]))).toEqual({
+      '531-bbb': 20, 'candito-6-week': 1, pplul: 1, 'smolov-jr': 50, 'stronglifts-5x5': 1, 'texas-method': 30,
+    });
+  });
+
+  it('refuses a locked program below its level and allows it from that level', () => {
+    expect(() => addFromLibrary('531-bbb')).toThrow('Unlocks at level 20');
+    forced.level = 49;
+    expect(() => addFromLibrary('smolov-jr')).toThrow('Unlocks at level 50');
+    expect(listPrograms()).toEqual([]);
+    forced.level = 50;
+    expect(getProgram(addFromLibrary('smolov-jr'))?.name).toBe('Smolov Jr.');
+  });
+
+  it('builds 5/3/1 Boring But Big with plus sets, 5 x 10 at 50% of the training max and assistance', () => {
+    forced.level = 20;
+    const id = addFromLibrary('531-bbb');
+    const detail = getProgramDetail(id)!;
+    expect(detail.weeks).toHaveLength(4);
+    expect(detail.slots).toHaveLength(16);
+    const press = day(id, 3, 0);
+    expect(press.exercises.map((e) => e.exercise.name)).toEqual(['Overhead press', 'Lat pulldown']);
+    expect(sets(press, 0).slice(0, 3)).toEqual([[5, 67.5, false, 0], [3, 76.5, false, 0], [1, 85.5, true, 0]]);
+    expect(sets(press, 0)).toHaveLength(8);
+    expect(sets(press, 0)[7]).toEqual([10, 45, false, 0]);
+    expect(sets(day(id, 4, 3), 0)).toEqual([[5, 36, false, 0], [5, 45, false, 0], [5, 54, false, 0]]);
+    expect(detail.maxes.map((m) => m.exerciseName).sort()).toEqual(['Bench press', 'Deadlift', 'Overhead press', 'Squat']);
+  });
+
+  it('builds the Texas Method as a rotation of volume, recovery and intensity days', () => {
+    forced.level = 30;
+    const detail = getProgramDetail(addFromLibrary('texas-method'))!;
+    expect(detail.program.kind).toBe('ROTATION');
+    expect(detail.slots.map((s) => s.dayName)).toEqual(['Volume day', 'Recovery day', 'Intensity day']);
+    const volume = getTemplateDetail(detail.slots[0].templateId)!;
+    expect(volume.exercises.map((e) => e.exercise.name)).toEqual(['Squat', 'Bench press', 'Deadlift']);
+    expect(sets(volume, 0)).toEqual(Array(5).fill([5, 77.5, false, 0]));
+    expect(sets(volume, 2)).toEqual([[5, 82.5, false, 0]]);
+  });
+
+  it('steps Smolov Jr. up a plate each week', () => {
+    forced.level = 50;
+    const id = addFromLibrary('smolov-jr');
+    expect(getProgramDetail(id)!.slots).toHaveLength(12);
+    const third = day(id, 3, 3);
+    expect(sets(third, 0)).toEqual(Array(10).fill([3, 85, false, 2]));
+    expect(sets(day(id, 1, 0), 0)).toEqual(Array(6).fill([6, 70, false, 0]));
+    expect(sets(day(id, 2, 1), 0)).toEqual(Array(7).fill([5, 75, false, 1]));
   });
 });

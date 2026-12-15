@@ -3,6 +3,7 @@ import type { ProgramKind } from '../db/types';
 import { getExercise } from './library';
 import { addExerciseTo, resolveExercise, type LibraryExercise } from './libraryExercises';
 import { addSlot, createProgram, programMaxes, setProgramMax, setProgramNotes, setWeekName } from './programs';
+import { getProgress } from './progress';
 import { createTemplate } from './templates';
 
 interface LibraryDay {
@@ -35,6 +36,7 @@ export interface LibraryProgramInfo {
   kind: ProgramKind;
   weekCount: number;
   dayCount: number;
+  minLevel: number;
 }
 
 // The files are bundled at build time, like seed/library.json.
@@ -44,19 +46,25 @@ const bundled = Object.entries(files)
   .map(([path, program]) => ({ key: path.slice(path.lastIndexOf('/') + 1).replace(/\.json$/, ''), program }))
   .sort((a, b) => a.program.name.localeCompare(b.program.name));
 
+// Level at which a bundled program opens; any other program is open from level 1.
+const MIN_LEVELS: Record<string, number> = { '531-bbb': 20, 'texas-method': 30, 'smolov-jr': 50 };
+const minLevelOf = (key: string) => MIN_LEVELS[key] ?? 1;
+
 function counts(p: LibraryProgram): { weekCount: number; dayCount: number } {
   if (p.kind === 'ROTATION') return { weekCount: 0, dayCount: p.days.length };
   return { weekCount: p.weeks.length, dayCount: p.weeks.reduce((n, w) => n + w.days.length, 0) };
 }
 
 export function listLibraryPrograms(): LibraryProgramInfo[] {
-  return bundled.map(({ key, program }) => ({ key, name: program.name, kind: program.kind, ...counts(program) }));
+  return bundled.map(({ key, program }) => ({ key, name: program.name, kind: program.kind, ...counts(program), minLevel: minLevelOf(key) }));
 }
 
 /** Builds an ordinary, editable program from a bundled file and returns its id. */
 export function addFromLibrary(key: string): number {
   const entry = bundled.find((b) => b.key === key);
   if (!entry) throw new Error(`Unknown library program ${key}`);
+  const minLevel = minLevelOf(key);
+  if (getProgress().level < minLevel) throw new Error(`Unlocks at level ${minLevel}`);
   return importProgram(entry.program);
 }
 

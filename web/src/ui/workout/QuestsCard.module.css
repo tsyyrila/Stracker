@@ -1,0 +1,68 @@
+.root {
+  margin: 0 16px 12px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius);
+}
+
+.list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 14px;
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--outline);
+  border-radius: 50%;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.progress {
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+
+.xp {
+  min-width: 56px;
+  color: var(--on-surface-faint);
+  font-size: 12px;
+  text-align: right;
+}
+
+.done {
+  color: var(--accent);
+}
+
+.done .mark {
+  border-color: var(--accent);
+}
+
+.done .progress,
+.done .xp {
+  color: var(--accent);
+}
+
+.note {
+  margin: 0 16px 12px;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}

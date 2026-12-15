@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_LEVEL, computeProgress, levelForXp, multiplierFor, sessionAward, sessionBaseXp, xpForLevel,
-  type SessionXpInput,
+  FREEZE_EVERY_WEEKS, MAX_FREEZES, MAX_LEVEL, computeProgress, levelForXp, multiplierFor, sessionAward, sessionBaseXp,
+  workoutXpBeforeWeeks, xpForLevel, type SessionXpInput,
 } from '../../src/domain/progress';
 
 // 2026-01-05 is a Monday.
@@ -138,5 +138,74 @@ describe('training days and streaks', () => {
   it('has no progress without sessions and returns no award for an unknown id', () => {
     expect(computeProgress([], MON)).toMatchObject({ totalXp: 0, level: 1, streakWeeks: 0, multiplier: 1, weekDays: 0 });
     expect(sessionAward([], 1)).toBeNull();
+  });
+});
+
+describe('streak freezes', () => {
+  const weeks = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => qualifiedWeek(from + i)).flat();
+  const short = (week: number) => [0, 1, 2].map((d) => s(day(week, d)));
+
+  it('earns one after 8 qualified weeks', () => {
+    expect(FREEZE_EVERY_WEEKS).toBe(8);
+    expect(computeProgress(weeks(0, 7), day(7, 0)).freezes).toBe(0);
+    const p = computeProgress(weeks(0, 8), day(8, 0));
+    expect(p.freezes).toBe(1);
+    expect(p.streakWeeks).toBe(8);
+  });
+
+  it('banks at most 2', () => {
+    expect(MAX_FREEZES).toBe(2);
+    expect(computeProgress(weeks(0, 16), day(16, 0)).freezes).toBe(2);
+    expect(computeProgress(weeks(0, 32), day(32, 0)).freezes).toBe(2);
+  });
+
+  it('spends one on a short week and leaves the streak as it was', () => {
+    const sessions = [...weeks(0, 8), ...short(8)];
+    const p = computeProgress(sessions, day(9, 0));
+    expect(p.freezes).toBe(0);
+    expect(p.streakWeeks).toBe(8);
+    expect(computeProgress([...sessions, ...qualifiedWeek(9)], day(10, 0)).streakWeeks).toBe(9);
+  });
+
+  it('keeps the multiplier of the streak through a frozen week', () => {
+    const next = s(day(9, 0));
+    const sessions = [...weeks(0, 8), ...short(8), next];
+    expect(sessionAward(sessions, next.id)).toEqual({ xp: 180, multiplier: 1.8 });
+  });
+
+  it('spends one on an empty week, then resets when the freezes run out', () => {
+    const base = weeks(0, 16);
+    const oneEmpty = computeProgress([...base, ...qualifiedWeek(17)], day(18, 0));
+    expect(oneEmpty).toMatchObject({ streakWeeks: 17, freezes: 1 });
+    const threeEmpty = computeProgress([...base, ...qualifiedWeek(19)], day(20, 0));
+    expect(threeEmpty).toMatchObject({ streakWeeks: 1, freezes: 0 });
+  });
+
+  it('never spends one on the running week', () => {
+    const sessions = weeks(0, 8);
+    expect(computeProgress(sessions, day(8, 3))).toMatchObject({ freezes: 1, streakWeeks: 8 });
+    expect(computeProgress([...sessions, ...short(8)], day(8, 6))).toMatchObject({ freezes: 1, streakWeeks: 8 });
+    expect(computeProgress(sessions, day(9, 0))).toMatchObject({ freezes: 0, streakWeeks: 8 });
+  });
+
+  it('restarts the count towards the next freeze when the streak breaks', () => {
+    const sessions = [...weeks(0, 7), ...weeks(8, 15)];
+    expect(computeProgress(sessions, day(15, 0))).toMatchObject({ freezes: 0, streakWeeks: 7 });
+    expect(computeProgress([...sessions, ...qualifiedWeek(15)], day(16, 0)).freezes).toBe(1);
+  });
+
+  it('has none without sessions', () => {
+    expect(computeProgress([], MON).freezes).toBe(0);
+  });
+});
+
+describe('workout xp before each week', () => {
+  it('sums the earlier weeks only, achievement and quest xp left out', () => {
+    const before = workoutXpBeforeWeeks([...qualifiedWeek(0), ...qualifiedWeek(1)], day(2, 0));
+    expect([...before]).toEqual([[day(0, 0), 0], [day(1, 0), 400], [day(2, 0), 840]]);
+  });
+
+  it('is empty without sessions', () => {
+    expect(workoutXpBeforeWeeks([], MON).size).toBe(0);
   });
 });

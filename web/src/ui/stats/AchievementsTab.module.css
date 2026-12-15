@@ -35,7 +35,7 @@
   flex-direction: column;
   align-items: center;
   padding: 4px 2px 5px;
-  background: #1a1a1a;
+  background: var(--surface);
   border: 2px solid var(--tier);
   border-radius: var(--radius);
   box-shadow: inset 0 0 10px -4px var(--tier);
@@ -71,4 +71,26 @@
 
 .locked .kg {
   color: var(--on-surface-faint);
+}
+
+.level {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--touch);
+  margin-top: 8px;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--surface);
+  border: var(--hairline) solid var(--outline-variant);
+  border-radius: var(--radius);
+}
+
+.lifetime {
+  margin: 24px 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
 }

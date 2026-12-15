@@ -30,3 +30,16 @@
   gap: 16px;
   padding: 8px 16px 16px;
 }
+
+.locked {
+  opacity: 0.5;
+}
+
+.lock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}

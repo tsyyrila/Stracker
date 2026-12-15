@@ -1,9 +1,12 @@
+import { DEFAULT_SETTINGS } from '../db/types';
+import type { OutfitId } from '../domain/rewards';
 import type {
   BodyweightEntry, E1rmFormulaId, Exercise, ExerciseMuscle, ExerciseType, MuscleGroup, MuscleRole, Program,
   ProgramKind, ProgramMax, ProgramSlot, ProgramWeek, SessionExercise, SetEntry, Settings, TemplateExercise, TemplateSet, WeekStart, WeightUnit,
   WorkoutSession, WorkoutTemplate,
 } from '../db/types';
 import { guessExerciseType } from '../domain/exerciseType';
+import { FINISH_IDS, OUTFIT_IDS, THEME_IDS, TITLE_IDS } from '../domain/rewards';
 
 export const BACKUP_FORMAT = 'stracker-backup';
 export const CURRENT_BACKUP_SCHEMA = 5;
@@ -94,6 +97,8 @@ const asBool = (v: unknown) => (typeof v === 'boolean' ? v : undefined);
 const asDate = (v: unknown) => (typeof v === 'string' && DATE.test(v) ? v : undefined);
 const asInstant = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : undefined);
 const oneOf = <T extends string>(allowed: T[]) => (v: unknown) => allowed.find((a) => a === v);
+const asOutfits = (v: unknown) =>
+  Array.isArray(v) && v.every((o) => OUTFIT_IDS.includes(o as never)) ? [...new Set(v as OutfitId[])] : undefined;
 const orNull = <T>(read: (v: unknown) => T | undefined) => (v: unknown) => (v === null ? null : read(v));
 
 function list<T>(file: Obj, key: string, row: (o: Obj, path: string) => T): T[] {
@@ -120,6 +125,10 @@ function decodeSettings(v: unknown): BackupSettings {
     e1rmFormula: req(v, 'e1rmFormula', 'settings', oneOf(FORMULAS), 'is not a known formula'),
     defaultRestSeconds: opt(v, 'defaultRestSeconds', 'settings', asInt, 'must be an integer', 120),
     restTimerEnabled: opt(v, 'restTimerEnabled', 'settings', asBool, 'must be true or false', true),
+    title: opt(v, 'title', 'settings', oneOf([...TITLE_IDS]), 'is not a known title', DEFAULT_SETTINGS.title),
+    outfits: opt(v, 'outfits', 'settings', asOutfits, 'must be a list of known outfits', [...DEFAULT_SETTINGS.outfits]),
+    finish: opt(v, 'finish', 'settings', orNull(oneOf([...FINISH_IDS])), 'is not a known finish', DEFAULT_SETTINGS.finish),
+    theme: opt(v, 'theme', 'settings', oneOf([...THEME_IDS]), 'is not a known theme', DEFAULT_SETTINGS.theme),
   };
 }
 
@@ -480,6 +489,10 @@ export function rowsToBackup(
       e1rmFormula: settings.e1rmFormula,
       defaultRestSeconds: settings.defaultRestSeconds,
       restTimerEnabled: settings.restTimerEnabled,
+      title: settings.title,
+      outfits: settings.outfits,
+      finish: settings.finish,
+      theme: settings.theme,
     },
     muscleGroups: rows.muscleGroups,
     exercises: rows.exercises,

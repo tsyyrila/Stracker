@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Icon } from '../common/Icon';
 import { LogRow } from '../common/LogRow';
@@ -9,6 +10,8 @@ export interface DefaultItem {
   key: string;
   name: string;
   summary: ReactNode;
+  /** Shown in place of the add action; the item cannot be added while set. */
+  lockedLabel?: string;
 }
 
 interface DefaultsSectionProps {
@@ -39,12 +42,18 @@ export function DefaultsSection({ title, addLabel, items, onAdd }: DefaultsSecti
       </LogRow>
       {expanded &&
         items.map((item) => (
-          <LogRow key={item.key} onClick={() => pick(item)}>
-            <span className={styles.main}>
+          <LogRow key={item.key} onClick={item.lockedLabel ? undefined : () => pick(item)}>
+            <span className={`${styles.main} ${item.lockedLabel ? styles.locked : ''}`}>
               <span>{item.name}</span>
               <span className={styles.sub}>{item.summary}</span>
             </span>
-            <Icon name="chevron-right" size={18} />
+            {item.lockedLabel ? (
+              <span className={styles.lock}>
+                <Lock size={14} aria-hidden /> {item.lockedLabel}
+              </span>
+            ) : (
+              <Icon name="chevron-right" size={18} />
+            )}
           </LogRow>
         ))}
       <Sheet open={confirming} title={picked?.name} onClose={() => setConfirming(false)}>

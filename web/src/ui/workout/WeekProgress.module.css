@@ -40,7 +40,7 @@
 }
 
 .filled {
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .level {
@@ -49,6 +49,68 @@
   font-weight: 500;
 }
 
+.levelArea {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+
+.avatar {
+  flex: none;
+  background: var(--surface-variant);
+  border-radius: var(--radius);
+}
+
+.levelBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.levelName {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.chip {
+  padding: 0 6px;
+  color: var(--on-surface-variant);
+  font-size: 11px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+}
+
+.freeze {
+  color: var(--on-surface-variant);
+}
+
+.next {
+  color: var(--on-surface-faint);
+  font-size: 11px;
+}
+
 .bar {
   margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-finish] .filled {
+    background-size: 220% 100%;
+    animation: sheen 6s linear infinite;
+  }
+}
+
+@keyframes sheen {
+  to {
+    background-position: -220% 0;
+  }
 }

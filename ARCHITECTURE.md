@@ -19,8 +19,11 @@ Stracker is a personal web app for logging strength training: program design, wo
 - Weekly streak (weeks with training on 4 or more days) and a level from 1 to 100 from XP per workout times the
   streak multiplier, shown on the Workout tab; both are worked out from the finished sessions, never stored, so
   editing history, CSV import and backup restore keep them right
-- Achievements for 1 to 5 plates a side (60 to 220 kg) on squat, bench press and deadlift, worth XP toward the level,
-  shown as pixel-art tiles on the Stats tab and announced when finishing a workout unlocks one
+- Achievements for squat, bench press, deadlift, overhead press and incline bench press (five weights each, 25 in all),
+  worth XP toward the level, shown as pixel-art tiles on the Stats tab and announced when finishing a workout unlocks
+  one
+- Level rewards every few levels from 1 to 100: titles, squirrel outfits, metal finishes, themes, bonus views, advanced
+  default programs and, from level 12, three weekly quests. Streak freezes and lifetime milestones apply to everyone
 - User-editable exercise library and muscle library, with muscle targeting per exercise
 - Settings: highlight color (the app is always kg and Monday-first)
 - Backup export and import, and workout import from CSV
@@ -322,21 +325,94 @@ shows a hint instead.
 
 ### Achievements
 
-`domain/achievements.ts`, `repo/achievements.ts`, `ui/stats/AchievementsTab.tsx`. Fifteen achievements: Squat, Bench
-press and Deadlift (matched by name, case ignored, variations such as Front squat excluded) at 60, 100, 140, 180 and
-220 kg, the 20 kg bar with 1 to 5 plates of 20 kg a side, in the tiers bronze, silver, gold, titanium and purple.
+`domain/achievements.ts`, `repo/achievements.ts`, `ui/stats/AchievementsTab.tsx`. Twenty-five achievements: five
+lifts matched by exercise name, case ignored, so variations such as Front squat or Incline dumbbell press do not count,
+each with five weights in the tiers bronze, silver, gold, titanium and purple:
+
+| Lift | kg |
+|---|---|
+| Squat, Bench press, Deadlift | 60, 100, 140, 180, 220 (the 20 kg bar with 1 to 5 plates of 20 kg a side) |
+| Overhead press | 40, 60, 80, 100, 120 |
+| Incline bench press | 60, 100, 120, 140, 180 |
 
 - **Unlocked** by the first finished session with a completed set of at least one rep at or above the weight. Warmups
   count: the weight was lifted. The unlock date is that session's date.
-- **XP**: `100 × months × lift factor`, where months is the training an average lift takes (1, 12, 36, 84, 96 for 1 to
-  5 plates) and the factor is 0.75 for deadlift, 1.25 for squat and 2.5 for bench press. Deadlift 75 to 7 200, squat
-  125 to 12 000, bench press 250 to 24 000; 103 050 for all fifteen. It is added to the workout XP without the
-  streak multiplier, so it raises the level.
+- **XP**: `100 × months`, where months is the training an average lifter needs to reach the weight, an explicit table
+  per lift in `LIFTS`. Deadlift 75 to 7 200, squat 125 to 12 000, bench press 250 to 24 000, overhead press 200 to
+  22 000, incline bench press 600 to 25 000; 209 450 for all 25. It is added to the workout XP without the streak
+  multiplier, so it raises the level.
+- **Art**: the plates are the real ones for the weight on a 20 kg bar, per side (kg − 20) / 2 taken greedily as 20, 10,
+  5 and 2.5 kg plates (`platesPerSide`), the lighter ones drawn shorter. The card subtitle says "two plates" when a
+  side is whole 20 kg plates and "10 kg a side" otherwise.
 - **Derived, never stored**, like streaks and levels: editing history, CSV import and backup restore recalculate them
   without any announcement.
 - **Announced only on Finish.** `getSessionAward` returns the achievements that were locked without the finished
   session and are unlocked with it (a backdated session that only moves an unlock date earlier announces nothing),
   each with the level its XP reaches. Each gets a card over a scrim, closed with a tap, after the workout's XP toast.
+
+### Rewards
+
+`domain/rewards.ts`, `domain/quests.ts`, `domain/milestones.ts`, `repo/quests.ts`, `repo/milestones.ts`,
+`repo/extras.ts`, `ui/rewards/`. The reward catalog is fixed; each reward opens at its level and stays open.
+
+| Level | Unlocks |
+|---|---|
+| 1 | Rookie title |
+| 3 | Headband |
+| 5 | Regular title |
+| 8 | Bronze finish, wrist wraps |
+| 10 | Training calendar, Lifter title |
+| 12 | Weekly quests, lifting belt |
+| 15 | Silver finish, record timeline |
+| 18 | Knee sleeves |
+| 20 | Share card, 5/3/1 Boring But Big, Iron title |
+| 25 | Gold finish, singlet, year in review |
+| 30 | Terminal theme, Texas Method, Steel title |
+| 35 | Chalk |
+| 40 | Titanium finish |
+| 45 | AMOLED black theme |
+| 50 | Smolov Jr., Titan title |
+| 60 | Gold belt |
+| 75 | Purple finish, Legend title |
+| 90 | Cape |
+| 100 | Crown, Gold on black theme, Flying Squirrel title |
+
+- **Equipped look.** The title, outfits, metal finish and theme are chosen in settings and stored as `title`, `outfits`,
+  `finish` and `theme`. `resolveEquipped` drops any choice the level does not reach and falls back to rookie, no
+  outfit, no finish and the default theme. Of the two belts only one is worn, the last one chosen. The finish colours
+  the level bar, goal segments and buttons; the theme sets the colour variables.
+- **Streak freezes.** Each 8 finished weeks with training on 4 or more days bank a freeze, at most 2. A finished week
+  without that spends a freeze instead of breaking the streak; with none banked the streak resets, and the 8-week count
+  starts again. The running week never spends one. Progress reports the freezes banked.
+- **Weekly quests** open at level 12, counting only the workout XP earned before the week, and only for weeks starting
+  on or after 2026-12-14. Each week has three quests, picked from the pool below by a hash of the week's start date.
+  Their targets come from earlier sets only, so they do not change while the week runs. Progress uses
+  the week's finished sessions and bodyweight entries.
+
+| Quest | Done when | XP |
+|---|---|---|
+| 8 sets for a muscle trained as primary in the previous 4 weeks | 8 or more working sets of its exercises | 150 |
+| Train on a Tuesday to Saturday, by hash | A training day on that weekday | 150 |
+| A lift set at 85% of its best estimated 1RM (Epley, 1 to 12 reps) before the week; the lift is picked from squat, bench press, deadlift and overhead press, and skipped if it has no earlier set | A working set at 85% or more of that | 250 |
+| Train on 5 days | 5 training days | 300 |
+| Working sets, at least 20 or 1.1 times the previous 4 weeks' average | Working sets at or above the target | 200 |
+| Tonnage of 1.1 times the previous 4 weeks' average, rounded to 0.5 t, skipped if that is 0 | Working tonnage at or above the target | 250 |
+| Log your bodyweight 3 times | 3 bodyweight entries dated in the week | 150 |
+
+Quest XP is recomputed from history, so editing a muscle mapping can change past quests; stored 1RMs do not affect it.
+
+- **Milestones** are lifetime totals for everyone, not level rewards: workouts (sessions with a working set), working
+  sets and tonnage (weight × reps of working sets). Each track has five tiers, and each tier is worth 100 XP per month
+  an average lifter needs to reach it:
+
+| Track | Tiers | XP |
+|---|---|---|
+| Workouts | 50, 100, 250, 500, 1 000 | 300, 600, 1 500, 3 000, 6 000 |
+| Sets | 1 000, 5 000, 10 000, 25 000, 50 000 | 400, 1 800, 3 600, 9 000, 18 000 |
+| Tonnage | 100, 1 000, 5 000, 10 000, 20 000 t | 100, 800, 4 000, 7 800, 15 600 |
+
+  A tier unlocks at the finished session where the running total reaches it, and is announced on Finish like an
+  achievement. Milestones are derived, never stored, like achievements.
 
 ### Weekly load per muscle group
 
@@ -414,7 +490,11 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
     "weekStart": "MONDAY",
     "e1rmFormula": "EPLEY",
     "defaultRestSeconds": 120,
-    "restTimerEnabled": true
+    "restTimerEnabled": true,
+    "title": "rookie",
+    "outfits": [],
+    "finish": null,
+    "theme": "default"
   },
   "muscleGroups": [],
   "exercises": [],
@@ -435,7 +515,8 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
 
 - Each array holds the rows of one table, with the same fields and IDs as the database, so references stay
   intact. Archived rows are included. The rest settings are kept only so the file stays compatible with the old
-  Android app.
+  Android app. The reward settings (`title`, `outfits`, `finish`, `theme`) are the equipped look; a file without them
+  takes the defaults.
 - Weights are always in kg, instants in UTC ISO 8601, dates as `YYYY-MM-DD`.
 - `schemaVersion` is the format number, `CURRENT_BACKUP_SCHEMA` in `backup/format.ts`, and is separate from the
   database migration number. The app writes format 5 and reads formats 1 to 5. Format 2 added the rest fields,
@@ -469,7 +550,11 @@ so they do not appear in backups and an import cannot remove them. Adding one cr
 Exercises are matched to the exercise library by name, case-insensitively; an archived match is restored and an
 unknown name creates a new exercise. A name already taken gets a number, as in "Push (2)".
 
-- `seed/programs/*.json`, listed by `repo/programLibrary.ts`: Candito 6 Week Strength, PPLUL and StrongLifts 5×5. A file
+- `seed/programs/*.json`, listed by `repo/programLibrary.ts`: Candito 6 Week Strength, PPLUL, StrongLifts 5×5, 5/3/1
+  Boring But Big, Texas Method and Smolov Jr. The last three open at levels 20, 30 and 50; until then they are listed
+  with "Unlocks at level N" and cannot be added. The 5/3/1 percentages are stored as a share of the 1RM already
+  multiplied by 0.9, because the app's training max is fixed at 100. Texas Method runs volume 5×5 at 77.5%, recovery
+  squat at 62.5% and press at 70%, and intensity 5 at 87.5%. A file
   has a `name`, `kind` and optional `notes`. A `BLOCK` file has `weeks` (each with an optional name and its `days`),
   optional `maxes` (exercise names) and `trainingMaxPercent`. A `ROTATION` file has `days` at the top level, each with
   a `label` that names its workout. Either way each day lists `exercises`, whose sets can be written as `count`
@@ -495,7 +580,13 @@ add button, and adding opens the new program or workout for editing.
 | Stats – e1RM | Until an exercise is picked, a pie of the squat, bench press and deadlift estimates with their total; pick an exercise (from the compound or the isolation list, or a pie row) and a range for a line graph of best e1RM per session over time |
 | Stats – weekly load | Bars per muscle group for a selected week, with trend over weeks; pressing the week title opens a calendar to jump to any past week; an Exercise mode graphs weekly sets or volume for one exercise and lists the recent weeks with their sets and volume |
 | Stats – bodyweight | Log the weight for today or a picked day; graph with time range and axis scale options; list of entries, tap one to change its weight or day |
-| Stats – achievements | Unlocked count and XP; one row per lift with its best weight and five tiles (60 to 220 kg) showing the lift in pixel art with that many plates, edged in the tier colour, locked ones dimmed with a dashed edge; a tile tap shows the unlock date or the kilograms to go |
+| Stats – achievements | Unlocked count (of 25) and XP; one row per lift (squat, bench press, deadlift, overhead press, incline bench press) with its best weight and five tiles showing the lift in pixel art with the plates for the weight, edged in the tier colour, locked ones dimmed with a dashed edge; a tile tap shows the unlock date or the kilograms to go; below them the lifetime milestones for workouts, sets and tonnage |
+| Rewards – level road | The level and XP toward the next, the next reward marked, and every reward by level; a locked reward opens a note with the level it unlocks at |
+| Rewards – wardrobe | Title, outfits, metal finish and theme chosen from what the level has unlocked, previewed on the squirrel |
+| Rewards – share card | A picture of the level, the equipped look and the lifts, to share |
+| Rewards – training calendar | A year of training days as a heatmap (level 10) |
+| Rewards – record timeline | Every time a lift's best went up (level 15) |
+| Rewards – year in review | The training year in numbers (level 25) |
 | Library | Exercises, split into compound, isolation and bodyweight, and muscles: create, rename, archive, with archived rows hidden unless Show archived is on; set primary and secondary muscles, notes and the type per exercise |
 | Settings | 1RM per exercise, highlight color, backup export and import, CSV import |
 | Settings – 1RM per exercise | Compound / Isolation switch over a searchable exercise list with the 1RM for each, the current estimate beside it, and a button to adopt the estimate; Adopt all and Clear all act on the rows shown |

@@ -1,0 +1,118 @@
+{
+  "name": "Texas Method",
+  "kind": "ROTATION",
+  "notes": "A three-day weekly cycle for intermediates: Volume day, Recovery day, Intensity day, with a rest day between each. The volume day builds fatigue with 5 x 5, the recovery day is light, and the intensity day is a single set of 5 that should beat last week's. Percentages are of the 1RM (the original uses your 5RM: volume 90% of it, recovery about 80% of the volume weight, intensity a new 5RM). Set your maxes on this page. When the intensity set goes well, raise the max by 2.5 kg a week on the squat and 1-2.5 kg on the bench press and press; when it stalls, repeat the week. The original has a power clean or chin-ups on some days; the barbell row and lat pulldown stand in for them. Swap the bench press and overhead press between weeks if you like.",
+  "days": [
+    {
+      "label": "Volume day",
+      "exercises": [
+        {
+          "exercise": "Squat",
+          "notes": "Five sets of five, about 90% of your 5RM.",
+          "sets": [
+            {
+              "count": 5,
+              "reps": 5,
+              "percent": 77.5
+            }
+          ]
+        },
+        {
+          "exercise": "Bench press",
+          "sets": [
+            {
+              "count": 5,
+              "reps": 5,
+              "percent": 77.5
+            }
+          ]
+        },
+        {
+          "exercise": "Deadlift",
+          "notes": "One set of five.",
+          "sets": [
+            {
+              "count": 1,
+              "reps": 5,
+              "percent": 82.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Recovery day",
+      "exercises": [
+        {
+          "exercise": "Squat",
+          "notes": "Light: about 80% of the volume-day weight.",
+          "sets": [
+            {
+              "count": 2,
+              "reps": 5,
+              "percent": 62.5
+            }
+          ]
+        },
+        {
+          "exercise": "Overhead press",
+          "sets": [
+            {
+              "count": 3,
+              "reps": 5,
+              "percent": 70
+            }
+          ]
+        },
+        {
+          "exercise": "Lat pulldown",
+          "notes": "Stands in for chin-ups.",
+          "sets": [
+            {
+              "count": 3,
+              "reps": 8,
+              "repsMax": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Intensity day",
+      "exercises": [
+        {
+          "exercise": "Squat",
+          "notes": "One set of five: a new 5RM.",
+          "sets": [
+            {
+              "count": 1,
+              "reps": 5,
+              "percent": 87.5
+            }
+          ]
+        },
+        {
+          "exercise": "Bench press",
+          "notes": "One set of five: a new 5RM.",
+          "sets": [
+            {
+              "count": 1,
+              "reps": 5,
+              "percent": 87.5
+            }
+          ]
+        },
+        {
+          "exercise": "Barbell row",
+          "notes": "Stands in for power cleans.",
+          "sets": [
+            {
+              "count": 3,
+              "reps": 5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

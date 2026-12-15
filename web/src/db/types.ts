@@ -1,5 +1,7 @@
 // Rows use the backup JSON field names (camelCase); SQL columns are the Room snake_case names.
 // Instants are epoch milliseconds; dates are 'YYYY-MM-DD' strings.
+import type { FinishId, OutfitId, ThemeId, TitleId } from '../domain/rewards';
+
 export type ExerciseType = 'COMPOUND' | 'ISOLATION' | 'BODYWEIGHT';
 export type MuscleRole = 'PRIMARY' | 'SECONDARY';
 export type ProgramKind = 'ROTATION' | 'BLOCK';
@@ -44,11 +46,16 @@ export interface Settings {
   e1rmFormula: E1rmFormulaId;
   defaultRestSeconds: number; // kept for backup round-trip, no UI
   restTimerEnabled: boolean;  // kept for backup round-trip, no UI
+  title: TitleId;
+  outfits: OutfitId[];
+  finish: FinishId | null;
+  theme: ThemeId;
   lastBackupAt: number | null; // epoch ms of the last export, web only, not in backups
 }
 export const DEFAULT_SETTINGS: Settings = {
   unit: 'KG', highlightColor: '#1D9E75', weekStart: 'MONDAY', e1rmFormula: 'EPLEY',
-  defaultRestSeconds: 120, restTimerEnabled: true, lastBackupAt: null,
+  defaultRestSeconds: 120, restTimerEnabled: true,
+  title: 'rookie', outfits: [], finish: null, theme: 'default', lastBackupAt: null,
 };
 
 export type TableName =

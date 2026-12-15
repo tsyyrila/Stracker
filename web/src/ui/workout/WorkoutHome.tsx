@@ -19,6 +19,7 @@ import { clockTime, minutesBetween, narrowWeekday, shortDate } from './format';
 import { NextTemplate } from './NextTemplate';
 import { RestartSheet } from './RestartSheet';
 import { UpdateOneRmsSheet } from './UpdateOneRmsSheet';
+import { QuestsCard } from './QuestsCard';
 import { WeekProgress } from './WeekProgress';
 import styles from './WorkoutHome.module.css';
 
@@ -26,7 +27,7 @@ import styles from './WorkoutHome.module.css';
 export function WorkoutHome() {
   const home = useLiveQuery(['program', 'program_slot', 'workout_template'], () => api.sessions.getHome(), []);
   const week = useLiveQuery(['workout_session', 'workout_template', 'setting'], () => api.sessions.getWeek(), []);
-  const progress = useLiveQuery(['workout_session', 'session_exercise', 'set_entry'], () => api.progress.getProgress(), []);
+  const progress = useLiveQuery(['workout_session', 'session_exercise', 'set_entry', 'exercise', 'exercise_muscle', 'bodyweight_entry'], () => api.progress.getProgress(), []);
   const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
   const [choosing, setChoosing] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -78,6 +79,7 @@ export function WorkoutHome() {
                 })}
               </div>
             </WeekProgress>
+            <QuestsCard level={progress.level} />
             <ActionSheet
               open={dayOpen}
               title={chosenDay ? shortDate(chosenDay.date) : ''}
