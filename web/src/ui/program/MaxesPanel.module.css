@@ -14,6 +14,25 @@
   background: var(--surface-variant);
 }
 
+/* A missing max leaves sets without weights, so the panel asks for attention until all are set. */
+.alert {
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  border-left: 3px solid var(--error);
+  padding-left: 13px;
+}
+
+.alertIcon {
+  flex: none;
+  color: var(--error);
+}
+
+.hint {
+  margin: 0;
+  padding: 8px 16px 4px;
+  font-size: 14px;
+  color: var(--on-surface);
+}
+
 .heading {
   flex: 1;
   min-width: 0;
@@ -54,6 +73,7 @@
 
 .flagged input {
   border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
 }
 
 .unit {

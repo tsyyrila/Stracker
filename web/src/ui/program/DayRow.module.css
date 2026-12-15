@@ -31,6 +31,39 @@
   font-weight: 700;
 }
 
+.summary {
+  margin: 0;
+  padding: 6px 0 8px 22px;
+  list-style: none;
+  border-bottom: var(--hairline) solid var(--outline-variant);
+}
+
+.exercise {
+  display: flex;
+  gap: 8px;
+  padding: 3px 8px 3px 0;
+  font-size: 14px;
+}
+
+.exName {
+  flex: 1;
+  min-width: 0;
+}
+
+.sets {
+  flex: none;
+  max-width: 60%;
+  text-align: right;
+  color: var(--on-surface-variant);
+}
+
+.empty {
+  margin: 0;
+  padding: 6px 0 8px 22px;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+}
+
 .makeNext {
   min-height: var(--touch);
   padding: 0 6px;

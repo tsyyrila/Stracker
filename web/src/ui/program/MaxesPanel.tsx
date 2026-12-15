@@ -16,9 +16,10 @@ interface MaxesPanelProps {
   unit: WeightUnit;
 }
 
-/** The one max per compound lift that the program's weights are computed from; folded on every visit. */
+/** The one max per compound lift that the program's weights are computed from; folded on every visit unless one is missing. */
 export function MaxesPanel({ programId, maxes, unit }: MaxesPanelProps) {
-  const [open, setOpen] = useState(false);
+  const missing = maxes.filter((m) => m.maxKg === null).length;
+  const [open, setOpen] = useState(missing > 0);
 
   function commitMax(exerciseId: number, text: string): boolean {
     if (text.trim() === '') {
@@ -33,13 +34,24 @@ export function MaxesPanel({ programId, maxes, unit }: MaxesPanelProps) {
 
   return (
     <>
-      <button type="button" className={styles.head} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className={classNames(styles.head, missing > 0 && styles.alert)}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {missing > 0 && <Icon name="info" size={20} className={styles.alertIcon} />}
         <span className={styles.heading}>
           <span>Maxes</span>
           <MaxesSummary maxes={maxes} unit={unit} />
         </span>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} />
       </button>
+      {open && missing > 0 && (
+        <p className={styles.hint}>
+          Enter your 1RM for each lift below. The program works out every set's weight from these maxes.
+        </p>
+      )}
       {open && maxes.length === 0 && <p className={styles.empty}>Add lifts to the days to set their maxes.</p>}
       {open &&
         maxes.map((m) => (
@@ -76,7 +88,9 @@ function MaxesSummary({ maxes, unit }: MaxesSummaryProps) {
   }
   return (
     <span className={styles.summary}>
-      {maxes.length} {maxes.length === 1 ? 'lift' : 'lifts'}, <span className={styles.missing}>{missing} not set</span>
+      <span className={styles.missing}>
+        {missing} of {maxes.length} {maxes.length === 1 ? 'max' : 'maxes'} not set · tap to enter
+      </span>
     </span>
   );
 }

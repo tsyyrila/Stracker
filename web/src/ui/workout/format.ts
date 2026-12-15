@@ -85,6 +85,39 @@ export function formatSet(set: SetEntry, unit: WeightUnit, bodyweight = false): 
   return set.rpe !== null ? `${load} · RPE ${formatNumber(set.rpe)}` : load;
 }
 
+export interface SetGroup {
+  warmup: boolean;
+  /** "42.5 kg × 8, 8, 4", or "42.5 kg · 3 × 8" when the reps match too. */
+  text: string;
+  /** "RPE 7, 8, –", or null when no set in the group has one. */
+  rpe: string | null;
+}
+
+/** Runs of sets with the same load and kind on one line each, for compact read-only lists. */
+export function groupSets(sets: SetEntry[], unit: WeightUnit, bodyweight = false): SetGroup[] {
+  const runs: SetEntry[][] = [];
+  for (const set of sets) {
+    const run = runs[runs.length - 1];
+    if (run && run[0].isWarmup === set.isWarmup && run[0].weightKg === set.weightKg) run.push(set);
+    else runs.push([set]);
+  }
+  return runs.map((run) => {
+    const { weightKg } = run[0];
+    let load: string | null;
+    if (bodyweight) load = isBodyweightOnly(weightKg) ? 'BW' : `BW +${formatWeightWithUnit(weightKg!, unit)}`;
+    else load = weightKg !== null ? formatWeightWithUnit(weightKg, unit) : null;
+    const reps = run.map((s) => s.reps);
+    const same = run.length > 1 && reps.every((r) => r === reps[0]);
+    let text: string;
+    if (load === null) text = same ? `${run.length} × ${reps[0]} reps` : `${reps.join(', ')} reps`;
+    else text = same ? `${load} · ${run.length} × ${reps[0]}` : `${load} × ${reps.join(', ')}`;
+    const rpe = run.some((s) => s.rpe !== null)
+      ? 'RPE ' + run.map((s) => (s.rpe !== null ? formatNumber(s.rpe) : '–')).join(', ')
+      : null;
+    return { warmup: run[0].isWarmup, text, rpe };
+  });
+}
+
 // "3 × 5 @ 75% +1 · 97.5 kg" when every set is the same, otherwise the sets one by one.
 export function previewSummary(ex: PreviewExercise, unit: WeightUnit): string {
   const sets = ex.sets;

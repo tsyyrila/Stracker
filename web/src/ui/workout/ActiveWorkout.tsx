@@ -82,7 +82,7 @@ export function ActiveWorkout({ sessionId }: ActiveWorkoutProps) {
           {detail && (
             <>
               {detail.exercises.length === 0 && <EmptyState text="No exercises yet" />}
-              <SessionEditor detail={detail} unit={unit} previous={previous ?? {}} />
+              <SessionEditor detail={detail} unit={unit} previous={previous ?? {}} live />
             </>
           )}
         </div>

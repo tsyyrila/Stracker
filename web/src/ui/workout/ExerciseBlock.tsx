@@ -20,10 +20,12 @@ interface ExerciseBlockProps {
   first: boolean;
   last: boolean;
   onReplace: () => void;
+  /** Folds the exercise once every set is done and lights its rule (the active workout). */
+  live?: boolean;
 }
 
 /** One exercise of a session: header with RPE toggle and menu, its sets and the Add set button. */
-export function ExerciseBlock({ exercise, unit, previous = [], first, last, onReplace }: ExerciseBlockProps) {
+export function ExerciseBlock({ exercise, unit, previous = [], first, last, onReplace, live = false }: ExerciseBlockProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [setSheetOpen, setSetSheetOpen] = useState(false);
   // Kept after the set menu closes so the sheet does not change its title while it slides out.
@@ -32,6 +34,15 @@ export function ExerciseBlock({ exercise, unit, previous = [], first, last, onRe
   const [rpeChoice, setRpeChoice] = useState<boolean | null>(null);
   const bodyweight = exercise.type === 'BODYWEIGHT';
   const showRpe = rpeChoice ?? exercise.sets.some((s) => s.rpe !== null);
+  const done = live && exercise.sets.length > 0 && exercise.sets.every((s) => s.isCompleted);
+  // Folds again each time the exercise becomes done; a tap on the name opens it until then.
+  const [opened, setOpened] = useState(false);
+  const [wasDone, setWasDone] = useState(done);
+  if (done !== wasDone) {
+    setWasDone(done);
+    setOpened(false);
+  }
+  const folded = done && !opened;
 
   const menuSetIndex = exercise.sets.findIndex((s) => s.id === menuSetId);
   const menuSet = menuSetIndex >= 0 ? exercise.sets[menuSetIndex] : undefined;
@@ -45,39 +56,55 @@ export function ExerciseBlock({ exercise, unit, previous = [], first, last, onRe
 
   return (
     <>
-      <RuleBlock className={styles.block} active={exercise.type === 'COMPOUND'}>
+      <RuleBlock className={styles.block} active={exercise.type === 'COMPOUND'} lit={done}>
         <div className={styles.head}>
-          <h2 className={styles.name}>{exercise.name}</h2>
-          <LogChip text="RPE" selected={showRpe} onClick={() => setRpeChoice(!showRpe)} />
+          {done ? (
+            <h2 className={styles.name}>
+              <button type="button" className={styles.toggle} aria-expanded={!folded} onClick={() => setOpened(folded)}>
+                <span className={styles.title}>{exercise.name}</span>{' '}
+                <span className={styles.summary}>
+                  {exercise.sets.length} {exercise.sets.length === 1 ? 'set' : 'sets'}
+                </span>
+                <Icon name={folded ? 'chevron-down' : 'chevron-up'} size={20} />
+              </button>
+            </h2>
+          ) : (
+            <h2 className={styles.name}>{exercise.name}</h2>
+          )}
+          {!folded && <LogChip text="RPE" selected={showRpe} onClick={() => setRpeChoice(!showRpe)} />}
           <button type="button" className={styles.more} aria-label="Exercise options" onClick={() => setMenuOpen(true)}>
             <Icon name="more" size={22} />
           </button>
         </div>
-        {exercise.notes && <p className={styles.notes}>{exercise.notes}</p>}
-        <div className={styles.labels}>
-          <LogLabel text="Set" />
-          <LogLabel text={`${bodyweight ? 'Added' : 'Weight'} (${unitLabel(unit)})`} className={styles.center} />
-          <LogLabel text="Reps" className={styles.center} />
-          <span />
+        <div className={folded ? styles.foldedBody : styles.body} inert={folded}>
+          <div className={styles.inner}>
+            {exercise.notes && <p className={styles.notes}>{exercise.notes}</p>}
+            <div className={styles.labels}>
+              <LogLabel text="Set" />
+              <LogLabel text={`${bodyweight ? 'Added' : 'Weight'} (${unitLabel(unit)})`} className={styles.center} />
+              <LogLabel text="Reps" className={styles.center} />
+              <span />
+            </div>
+            {exercise.sets.map((set, i) => (
+              <SetRow
+                key={set.id}
+                set={set}
+                index={i}
+                unit={unit}
+                showRpe={showRpe}
+                bodyweight={bodyweight}
+                previous={previous[i]}
+                onMenu={() => {
+                  setMenuSetId(set.id);
+                  setSetSheetOpen(true);
+                }}
+              />
+            ))}
+            <button type="button" className={styles.add} onClick={() => act(api.sessions.addSet(exercise.id))}>
+              <Icon name="plus" size={18} /> Add set
+            </button>
+          </div>
         </div>
-        {exercise.sets.map((set, i) => (
-          <SetRow
-            key={set.id}
-            set={set}
-            index={i}
-            unit={unit}
-            showRpe={showRpe}
-            bodyweight={bodyweight}
-            previous={previous[i]}
-            onMenu={() => {
-              setMenuSetId(set.id);
-              setSetSheetOpen(true);
-            }}
-          />
-        ))}
-        <button type="button" className={styles.add} onClick={() => act(api.sessions.addSet(exercise.id))}>
-          <Icon name="plus" size={18} /> Add set
-        </button>
       </RuleBlock>
 
       <ActionSheet open={menuOpen} title={exercise.name} actions={exerciseActions} onClose={() => setMenuOpen(false)} />

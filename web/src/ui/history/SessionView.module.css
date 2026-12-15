@@ -29,6 +29,12 @@
   color: var(--accent);
 }
 
+.rpe {
+  display: block;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+
 .warmup {
   color: var(--ok);
 }

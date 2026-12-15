@@ -15,10 +15,12 @@ interface SessionEditorProps {
   unit: WeightUnit;
   /** Exercise id -> "Last:" sets. */
   previous?: Record<number, SetEntry[]>;
+  /** The active workout: finished exercises fold and light up. */
+  live?: boolean;
 }
 
 /** Editor for a session's exercises, sets and notes; every change is written at once. Used for the active workout and for past sessions in History. */
-export function SessionEditor({ detail, unit, previous = {} }: SessionEditorProps) {
+export function SessionEditor({ detail, unit, previous = {}, live = false }: SessionEditorProps) {
   const library = useLiveQuery(['exercise'], () => api.library.listExercises(), []);
   const items = (library ?? []).map((e) => ({ id: e.id, label: e.name }));
   const [adding, setAdding] = useState(false);
@@ -35,6 +37,7 @@ export function SessionEditor({ detail, unit, previous = {} }: SessionEditorProp
           first={i === 0}
           last={i === detail.exercises.length - 1}
           onReplace={() => setReplacing(exercise.id)}
+          live={live}
         />
       ))}
 

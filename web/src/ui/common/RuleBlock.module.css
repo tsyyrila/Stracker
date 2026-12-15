@@ -7,3 +7,9 @@
 .active {
   border-left-color: var(--accent);
 }
+
+.lit {
+  border-left-color: var(--accent);
+  box-shadow: -6px 0 10px -6px var(--accent);
+  transition: box-shadow 300ms ease, border-color 300ms ease;
+}

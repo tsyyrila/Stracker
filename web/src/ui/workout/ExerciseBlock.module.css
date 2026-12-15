@@ -18,6 +18,47 @@
   font-weight: 500;
 }
 
+.toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+/* Grid rows animate the height between folded and open. */
+.body,
+.foldedBody {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 250ms ease;
+}
+
+.foldedBody {
+  grid-template-rows: 0fr;
+}
+
+.inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .more {
   display: inline-flex;
   align-items: center;
