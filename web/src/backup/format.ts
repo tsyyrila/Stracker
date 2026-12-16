@@ -9,7 +9,7 @@ import { guessExerciseType } from '../domain/exerciseType';
 import { FINISH_IDS, OUTFIT_IDS, THEME_IDS, TITLE_IDS } from '../domain/rewards';
 
 export const BACKUP_FORMAT = 'stracker-backup';
-export const CURRENT_BACKUP_SCHEMA = 6;
+export const CURRENT_BACKUP_SCHEMA = 7;
 
 export type BackupSettings = Omit<Settings, 'lastBackupAt'>;
 
@@ -240,6 +240,8 @@ const decodeSession = (o: Obj, p: string): BackupSession => ({
   finishedAt: opt(o, 'finishedAt', p, orNull(asInstant), 'must be a timestamp or null', null),
   localDate: req(o, 'localDate', p, asDate, DATE_TEXT),
   notes: opt(o, 'notes', p, asStr, TEXT, ''),
+  title: opt(o, 'title', p, orNull(asStr), 'must be text or null', null),
+  programName: opt(o, 'programName', p, orNull(asStr), 'must be text or null', null),
 });
 
 const decodeSessionExercise = (o: Obj, p: string): SessionExercise => ({
@@ -322,6 +324,22 @@ function upgradeV4ToV5(file: BackupFile): BackupFile {
   return { ...file, schemaVersion: 5, sessions: file.sessions.map((s) => ({ ...s, programId: programOf(s.templateId) })) };
 }
 
+// Files before schema 7 do not copy the names into the session: it takes them from the workout and program it
+// refers to, as migration 7 does.
+function upgradeV6ToV7(file: BackupFile): BackupFile {
+  const templates = new Map(file.templates.map((t) => [t.id, t.name]));
+  const programs = new Map(file.programs.map((p) => [p.id, p.name]));
+  return {
+    ...file,
+    schemaVersion: 7,
+    sessions: file.sessions.map((s) => ({
+      ...s,
+      title: s.templateId === null ? null : (templates.get(s.templateId) ?? null),
+      programName: s.programId === null ? null : (programs.get(s.programId) ?? null),
+    })),
+  };
+}
+
 // Each schema bump gets a step here, applied in order from the file's version.
 function upgrade(file: BackupFile): BackupFile {
   let f = file;
@@ -333,6 +351,7 @@ function upgrade(file: BackupFile): BackupFile {
   if (f.schemaVersion < 5) f = upgradeV4ToV5(f);
   // v5 -> v6 only added the sick days list, which decodes to empty.
   if (f.schemaVersion < 6) f = { ...f, schemaVersion: 6 };
+  if (f.schemaVersion < 7) f = upgradeV6ToV7(f);
   return f;
 }
 

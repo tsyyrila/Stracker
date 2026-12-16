@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadSqlite3 } from '../../src/db/connection';
 import { LATEST_VERSION, migrate } from '../../src/db/migrations';
-import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4 } from '../../src/db/schema';
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6 } from '../../src/db/schema';
 import { seed } from '../../src/db/seed';
 import { createDb, type TrackedDb } from '../../src/db/sqlite';
 
@@ -227,5 +227,29 @@ describe('migration 5', () => {
     // The v1 session was started from Push, which sits only in PPL.
     expect(db.get('SELECT program_id FROM workout_session ORDER BY id LIMIT 1')).toEqual({ program_id: ppl });
     expect(ids.map(programOf)).toEqual([block, null, null, null]);
+  });
+});
+
+describe('migration 7', () => {
+  it('copies the names of the workout and program a session still links to', async () => {
+    const db = await v1Db();
+    for (const sql of [...SCHEMA_V2, ...SCHEMA_V3, ...SCHEMA_V4, ...SCHEMA_V5, ...SCHEMA_V6]) db.run(sql);
+    db.run('PRAGMA user_version = 6');
+    const ppl = db.get<{ id: number }>("SELECT id FROM program WHERE name = 'PPL'")!.id;
+    const push = db.get<{ id: number }>("SELECT id FROM workout_template WHERE name = 'Push'")!.id;
+    const session = (templateId: number | null, programId: number | null) =>
+      db.run(
+        "INSERT INTO workout_session (template_id, program_id, started_at, finished_at, local_date, notes) VALUES (?, ?, 1, 2, '2026-12-01', '')",
+        [templateId, programId],
+      ).lastInsertRowid;
+    const ids = [session(push, ppl), session(push, null), session(null, null)];
+
+    expect(migrate(db)).toBe(6);
+    const names = (id: number) => db.get('SELECT title, program_name FROM workout_session WHERE id = ?', [id]);
+    expect(ids.map(names)).toEqual([
+      { title: 'Push', program_name: 'PPL' },
+      { title: 'Push', program_name: null },
+      { title: null, program_name: null },
+    ]);
   });
 });

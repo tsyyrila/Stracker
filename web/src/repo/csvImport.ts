@@ -149,8 +149,8 @@ export function importCsv(text: string, mapping: CsvMapping): number {
       const [y, m, d] = session.date.split('-').map(Number);
       const at = new Date(y, m - 1, d, 12).getTime();
       const sessionId = db.run(
-        'INSERT INTO workout_session (template_id, started_at, finished_at, local_date, notes) VALUES (NULL, ?, ?, ?, ?)',
-        [at, at, session.date, session.notes],
+        'INSERT INTO workout_session (template_id, started_at, finished_at, local_date, notes, title) VALUES (NULL, ?, ?, ?, ?, ?)',
+        [at, at, session.date, session.notes, session.workout || null],
       ).lastInsertRowid;
       session.exercises.forEach((ex, position) => {
         const id = exerciseId(plan, ex.name, mapping) ?? created.get(ex.name.toLowerCase())!;

@@ -74,10 +74,11 @@ Domain        domain/*: pure functions, no database or DOM
   reports an error and the app shows it.
 ## Data model
 
-The schema is six migrations in `db/schema.ts`: migration 1 is the original schema, frozen, migration 2 adds
+The schema is seven migrations in `db/schema.ts`: migration 1 is the original schema, frozen, migration 2 adds
 block programs, set prescriptions and program-owned templates, migration 3 resets the stored unit and week start to
-KG and Monday, migration 4 fixes the training max at 100%, migration 5 adds the program of a session and migration 6
-adds the `sick_day` table. `PRAGMA user_version` holds the migration number.
+KG and Monday, migration 4 fixes the training max at 100%, migration 5 adds the program of a session, migration 6
+adds the `sick_day` table and migration 7 copies the workout and program names into the session.
+`PRAGMA user_version` holds the migration number.
 Migrations are append-only and never drop user data; a database from a newer app is refused.
 
 ```mermaid
@@ -179,6 +180,8 @@ erDiagram
     instant finished_at "null = in progress"
     date local_date
     string notes
+    string title "nullable, workout name at start"
+    string program_name "nullable, program name at start"
   }
   SESSION_EXERCISE {
     long id PK
@@ -258,8 +261,12 @@ date (`local_date`, the primary key), also outside it and with no foreign keys.
   deleted.
 - **A session remembers its program.** `WORKOUT_SESSION.program_id` is the active program the workout was started
   from, or the block that owns the workout; empty for any other workout and set to null if the program is deleted.
-  History shows the program's name with the workout's. Sessions from before migration 5 got the program that owns
-  their workout, or the only program the workout sits in.
+  Sessions from before migration 5 got the program that owns their workout, or the only program the workout sits in.
+- **A session keeps its names.** Starting a workout copies the workout's name to `title` and the program's name to
+  `program_name`. History, the week strip and the session detail show these, never the live names, so renaming or
+  deleting a workout or program (a block's own days go with it) leaves past sessions as they were. `title` is empty
+  for freestyle. Migration 7 filled both from the links that still existed; a session whose workout was already
+  deleted stays Freestyle. The links stay for what needs the live rows, such as the last session of a workout.
 - **A session with no `finished_at` is in progress**, and at most one exists. Every change is written as it is made,
   so closing the app mid-workout loses nothing.
 - **Only completed sets count.** Planned sets exist as rows with `is_completed` false until they are ticked
@@ -504,7 +511,7 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
 ```json
 {
   "format": "stracker-backup",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "exportedAt": "2026-12-12T10:15:00Z",
   "settings": {
     "unit": "KG",
@@ -542,11 +549,12 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
   takes the defaults.
 - Weights are always in kg, instants in UTC ISO 8601, dates as `YYYY-MM-DD`.
 - `schemaVersion` is the format number, `CURRENT_BACKUP_SCHEMA` in `backup/format.ts`, and is separate from the
-  database migration number. The app writes format 6 and reads formats 1 to 6. Format 2 added the rest fields,
+  database migration number. The app writes format 7 and reads formats 1 to 7. Format 2 added the rest fields,
   format 3 the exercise type (older files get it from the exercise name), format 4 block programs and set
-  prescriptions, format 5 the bodyweight type and the program of a session (older files get it from the workout) and
-  format 6 the sick days, a list of dates (older files have none); fields a file lacks take their defaults. A newer
-  file is refused.
+  prescriptions, format 5 the bodyweight type and the program of a session (older files get it from the workout),
+  format 6 the sick days, a list of dates (older files have none), and format 7 the session's `title` and
+  `programName` (older files get them from the workout and program in the file); fields a file lacks take their
+  defaults. A newer file is refused.
 - Import replaces all data after a confirmation; it does not merge. The default programs and workouts are not part
   of the data, so an import neither removes nor duplicates them. The file is validated in full (shapes,
   unique names, references, at most one session in progress and one active program) before anything is written, and
@@ -561,8 +569,8 @@ existing data.
   `unit`, `reps`, `rpe`, `warmup`, `note`.
 - The separator (`;`, `,` or tab) is detected from the header. Decimal comma and decimal point are both
   accepted, and dates as `YYYY-MM-DD` or `D.M.YYYY`, so a file saved from Excel with Finnish settings works.
-- Rows group into finished sessions by date and workout name. A row without reps is not a set; its text is
-  kept in the session notes, as are the notes of the sets.
+- Rows group into finished sessions by date and workout name; the workout name becomes the session's title. A row
+  without reps is not a set; its text is kept in the session notes, as are the notes of the sets.
 - Exercises match by name. Unknown names are shown in a preview where each is created as a new exercise or
   mapped to an existing one. Nothing is written before the preview is confirmed, and the import runs in one
   transaction.

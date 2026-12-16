@@ -82,3 +82,13 @@ export const SCHEMA_V5: string[] = [
 
 // Migration 6: sick days, one row per marked date; each counts as a training day towards a week's streak goal.
 export const SCHEMA_V6: string[] = ['CREATE TABLE IF NOT EXISTS `sick_day` (`local_date` TEXT PRIMARY KEY NOT NULL)'];
+
+// Migration 7: a session keeps the names of its workout and program, so deleting or renaming them never changes
+// history. Existing sessions take the names their links still reach; a link already lost stays freestyle.
+export const SCHEMA_V7: string[] = [
+  'ALTER TABLE `workout_session` ADD COLUMN `title` TEXT',
+  'ALTER TABLE `workout_session` ADD COLUMN `program_name` TEXT',
+  'UPDATE `workout_session` SET ' +
+    '`title` = (SELECT t.name FROM workout_template t WHERE t.id = workout_session.template_id), ' +
+    '`program_name` = (SELECT p.name FROM program p WHERE p.id = workout_session.program_id)',
+];

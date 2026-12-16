@@ -76,8 +76,8 @@ export interface LastWorkoutXp extends SessionAward {
 /** The XP change of the most recently finished workout, for the Workout tab. */
 export function getLastWorkoutXp(): LastWorkoutXp | null {
   const last = getDb().get<{ id: number; local_date: string; name: string | null }>(
-    `SELECT w.id, w.local_date, t.name
-       FROM workout_session w LEFT JOIN workout_template t ON t.id = w.template_id
+    `SELECT w.id, w.local_date, w.title AS name
+       FROM workout_session w
       WHERE w.finished_at IS NOT NULL
       ORDER BY w.finished_at DESC, w.id DESC
       LIMIT 1`,

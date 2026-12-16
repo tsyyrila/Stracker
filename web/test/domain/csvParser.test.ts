@@ -54,7 +54,8 @@ describe('csv parser', () => {
     const s = r.sessions[0];
     expect(s.exercises.map((e) => e.name)).toEqual(['Squat']);
     expect(s.exercises[0].sets).toHaveLength(3);
-    expect(s.notes).toBe('Legs\nSquat: belted\nCalf raise: 80 kg reps not logged\nSquat: top set');
+    expect(s.workout).toBe('Legs');
+    expect(s.notes).toBe('Squat: belted\nCalf raise: 80 kg reps not logged\nSquat: top set');
     expect(r.noteRows).toHaveLength(1);
     expect(r.noteRows[0].line).toBe(4);
   });
@@ -95,7 +96,8 @@ describe('csv parser', () => {
     const first = r.sessions[0];
     expect(first.exercises.map((e) => e.name)).toEqual(['Squat', 'Row']);
     expect(first.exercises[0].sets.map((s) => s.reps)).toEqual([5, 3]);
-    expect(r.sessions[1].notes).toBe('Session 2');
+    expect(r.sessions[1].workout).toBe('Session 2');
+    expect(r.sessions[1].notes).toBe('');
     expect(first.notes).toBe('');
     expect(first.exercises[0].sets[0].weightKg).toBeNull();
   });

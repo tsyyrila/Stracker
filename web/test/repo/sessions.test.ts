@@ -146,7 +146,28 @@ describe('the program of a session', () => {
     tickAll(id);
     finish(id);
     db.run('DELETE FROM program WHERE id = ?', [p]);
-    expect(listHistory()[0]).toMatchObject({ id, title: 'Push', programName: null });
+    expect(listHistory()[0]).toMatchObject({ id, title: 'Push', programName: 'P' });
+  });
+
+  it('keeps the names of a block day when the block and its days are deleted', () => {
+    const block = db.run("INSERT INTO program (name, active, next_position, archived, kind) VALUES ('Candito', 0, 0, 0, 'BLOCK')").lastInsertRowid;
+    const day = db.run("INSERT INTO workout_template (name, archived, program_id) VALUES ('Week 1 day 4', 0, ?)", [block]).lastInsertRowid;
+    db.run('INSERT INTO program_slot (program_id, position, template_id, week) VALUES (?, 0, ?, 1)', [block, day]);
+    const id = startFromTemplate(day);
+    finish(id);
+    db.run('DELETE FROM program WHERE id = ?', [block]);
+    expect(db.get('SELECT template_id, program_id FROM workout_session WHERE id = ?', [id])).toEqual({ template_id: null, program_id: null });
+    expect(listHistory()[0]).toMatchObject({ id, title: 'Week 1 day 4', programName: 'Candito' });
+    expect(getSession(id)).toMatchObject({ templateName: 'Week 1 day 4', programName: 'Candito' });
+    expect(getWeek().flatMap((d) => d.sessions).map((s) => s.title)).toEqual(['Week 1 day 4']);
+  });
+
+  it('keeps the name a workout had when it was done', () => {
+    const push = template('Push', [{ exerciseId: BENCH(), sets: [[5, null]] }]);
+    const id = startFromTemplate(push);
+    finish(id);
+    db.run("UPDATE workout_template SET name = 'Push A' WHERE id = ?", [push]);
+    expect(listHistory()[0]).toMatchObject({ id, title: 'Push' });
   });
 });
 

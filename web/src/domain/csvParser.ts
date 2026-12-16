@@ -146,7 +146,6 @@ function group(rows: Row[]): { sessions: CsvSession[]; noteRows: CsvNoteRow[] } 
     const first = sessionRows[0];
     const exercises = new Map<string, CsvExercise>();
     const noteLines = new Set<string>();
-    if (first.workout !== '') noteLines.add(first.workout);
     for (const row of sessionRows) {
       if (row.reps === null) {
         const text = [row.weightText, row.note === '' ? null : row.note].filter((s) => s !== null).join(' ');

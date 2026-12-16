@@ -82,8 +82,8 @@ const rows: BackupRows = {
   programWeeks: [{ programId: 2, week: 1, name: 'Muscular conditioning' }, { programId: 2, week: 2, name: 'Heavy' }],
   programMaxes: [{ programId: 2, exerciseId: 1, maxKg: 100 }, { programId: 2, exerciseId: 2, maxKg: null }],
   sessions: [
-    { id: 1, templateId: 1, programId: 1, startedAt: 1_767_262_800_123, finishedAt: 1_767_266_400_000, localDate: '2026-01-01', notes: 'good' },
-    { id: 2, templateId: null, programId: null, startedAt: 1_767_349_200_000, finishedAt: null, localDate: '2026-01-02', notes: '' },
+    { id: 1, templateId: 1, programId: 1, startedAt: 1_767_262_800_123, finishedAt: 1_767_266_400_000, localDate: '2026-01-01', notes: 'good', title: 'Push', programName: 'PPL' },
+    { id: 2, templateId: null, programId: null, startedAt: 1_767_349_200_000, finishedAt: null, localDate: '2026-01-02', notes: '', title: null, programName: null },
   ],
   sessionExercises: [{ id: 1, sessionId: 1, exerciseId: 1, position: 0, restSeconds: null, notes: 'Back-off sets' }],
   sets: [
@@ -113,7 +113,7 @@ describe('backup format', () => {
 
   it('v1 decodes with defaults', () => {
     const f = parseBackup(v1);
-    expect(f.schemaVersion).toBe(6);
+    expect(f.schemaVersion).toBe(7);
     expect(f.settings.defaultRestSeconds).toBe(120);
     expect(f.settings.restTimerEnabled).toBe(true);
     expect(f.templateExercises[0].restSeconds).toBeNull();
@@ -126,7 +126,7 @@ describe('backup format', () => {
 
   it('v3 decodes with the later defaults', () => {
     const f = parseBackup(v3);
-    expect(f.schemaVersion).toBe(6);
+    expect(f.schemaVersion).toBe(7);
     expect(f.programs[0]).toMatchObject({ kind: 'ROTATION', trainingMaxPercent: 100, notes: '' });
     expect(f.programSlots[0]).toMatchObject({ week: null, label: null });
     expect(f.templates[0].programId).toBeNull();
@@ -141,7 +141,7 @@ describe('backup format', () => {
 
   it('v2 gets exercise types from names', () => {
     const f = parseBackup(v2);
-    expect(f.schemaVersion).toBe(6);
+    expect(f.schemaVersion).toBe(7);
     expect(f.exercises.map((e) => e.type)).toEqual(['COMPOUND', 'ISOLATION']);
   });
 
@@ -199,7 +199,7 @@ describe('backup format', () => {
   });
 
   it('rejects a newer schema', () => {
-    expect(() => parseBackup(broken((f) => (f.schemaVersion = 7)))).toThrow(/newer app version/);
+    expect(() => parseBackup(broken((f) => (f.schemaVersion = 8)))).toThrow(/newer app version/);
   });
 
   it('rejects wrong format, bad JSON and unknown schema', () => {
@@ -227,6 +227,25 @@ describe('backup format', () => {
 
   it('gives a file before schema 6 no sick days', () => {
     expect(parseBackup(v3).sickDays).toEqual([]);
+  });
+
+  it('gives the sessions of a file before schema 7 the names of their workout and program', () => {
+    const v6 = broken((f) => {
+      f.schemaVersion = 6;
+      for (const s of f.sessions) {
+        delete s.title;
+        delete s.programName;
+      }
+    });
+    expect(parseBackup(v6).sessions.map((s) => [s.title, s.programName])).toEqual([['Push', 'PPL'], [null, null]]);
+  });
+
+  it('keeps the names a schema 7 session copied, even when its workout is gone', () => {
+    const f = parseBackup(broken((x) => {
+      x.sessions[0].templateId = null;
+      x.sessions[0].programId = null;
+    }));
+    expect(f.sessions[0]).toMatchObject({ title: 'Push', programName: 'PPL' });
   });
 
   it('names the path of a bad field', () => {

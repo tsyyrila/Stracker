@@ -263,7 +263,7 @@ export function setActive(id: number): void {
   });
 }
 
-/** History never refers to a program, so it is always deleted outright; its owned templates go with it. */
+/** Deleted outright with its owned templates; sessions keep the names they copied when they started. */
 export function deleteProgram(id: number): RemoveResult {
   getDb().run('DELETE FROM program WHERE id = ?', [id]);
   return 'deleted';

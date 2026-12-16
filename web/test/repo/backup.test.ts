@@ -161,7 +161,7 @@ describe('backup', () => {
   it('round-trips the block program fields', () => {
     populate(db);
     const file = parseBackup(exportBackup());
-    expect(file.schemaVersion).toBe(6);
+    expect(file.schemaVersion).toBe(7);
     expect(file.programMaxes).toHaveLength(2);
     expect(file.programWeeks).toEqual([{ programId: expect.any(Number), week: 1, name: 'Muscular conditioning' }]);
     expect(file.programs.find((p) => p.kind === 'BLOCK')).toMatchObject({ notes: 'Source line' });

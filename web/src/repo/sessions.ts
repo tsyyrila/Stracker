@@ -20,8 +20,9 @@ export interface SessionExerciseView {
 
 export interface SessionDetail {
   session: WorkoutSession;
+  /** The workout's name when the session started; null for freestyle. */
   templateName: string | null;
-  /** The program the session was started from, while it exists. */
+  /** The program's name when the session started. */
   programName: string | null;
   exercises: SessionExerciseView[];
 }
@@ -91,6 +92,8 @@ interface SessionDbRow {
   finished_at: number | null;
   local_date: string;
   notes: string;
+  title: string | null;
+  program_name: string | null;
 }
 
 interface SetDbRow {
@@ -133,18 +136,14 @@ const toSession = (r: SessionDbRow): WorkoutSession => ({
   finishedAt: r.finished_at,
   localDate: r.local_date,
   notes: r.notes,
+  title: r.title,
+  programName: r.program_name,
 });
 
 const WORK_SETS = 's.is_completed = 1 AND s.is_warmup = 0';
 
 function loadDetail(row: SessionDbRow): SessionDetail {
   const db = getDb();
-  const templateName = row.template_id
-    ? (db.get<{ name: string }>('SELECT name FROM workout_template WHERE id = ?', [row.template_id])?.name ?? null)
-    : null;
-  const programName = row.program_id
-    ? (db.get<{ name: string }>('SELECT name FROM program WHERE id = ?', [row.program_id])?.name ?? null)
-    : null;
   const exercises = db
     .all<{ id: number; exercise_id: number; name: string; type: ExerciseType; position: number; notes: string }>(
       'SELECT x.id, x.exercise_id, e.name, e.type, x.position, x.notes FROM session_exercise x ' +
@@ -167,7 +166,7 @@ function loadDetail(row: SessionDbRow): SessionDetail {
     [row.id],
   );
   for (const s of sets) byId.get(s.session_exercise_id)?.sets.push(toSet(s));
-  return { session: toSession(row), templateName, programName, exercises };
+  return { session: toSession(row), templateName: row.title, programName: row.program_name, exercises };
 }
 
 // Queries
@@ -227,10 +226,19 @@ export function getPreviousSets(sessionId: number): Record<number, SetEntry[]> {
 
 // Lifecycle
 
+// The names are copied, so history keeps them when the workout or program is renamed or deleted.
 function newSession(templateId: number | null, programId: number | null = null): number {
-  return getDb().run(
-    "INSERT INTO workout_session (template_id, program_id, started_at, finished_at, local_date, notes) VALUES (?, ?, ?, NULL, ?, '')",
-    [templateId, programId, Date.now(), todayLocal()],
+  const db = getDb();
+  const title = templateId === null
+    ? null
+    : (db.get<{ name: string }>('SELECT name FROM workout_template WHERE id = ?', [templateId])?.name ?? null);
+  const programName = programId === null
+    ? null
+    : (db.get<{ name: string }>('SELECT name FROM program WHERE id = ?', [programId])?.name ?? null);
+  return db.run(
+    'INSERT INTO workout_session (template_id, program_id, started_at, finished_at, local_date, notes, title, program_name) ' +
+      "VALUES (?, ?, ?, NULL, ?, '', ?, ?)",
+    [templateId, programId, Date.now(), todayLocal(), title, programName],
   ).lastInsertRowid;
 }
 
@@ -524,14 +532,13 @@ export function listHistory(): HistoryRow[] {
       sets: number;
       volume_kg: number;
     }>(
-      `SELECT w.id, t.name AS template_name, p.name AS program_name, w.local_date, w.notes,
+      `SELECT w.id, w.title AS template_name, w.program_name, w.local_date, w.notes,
          (SELECT COUNT(*) FROM set_entry s JOIN session_exercise x ON x.id = s.session_exercise_id
             WHERE x.session_id = w.id AND ${WORK_SETS}) AS sets,
          COALESCE((SELECT SUM(COALESCE(s.weight_kg, 0) * s.reps) FROM set_entry s
             JOIN session_exercise x ON x.id = s.session_exercise_id
             WHERE x.session_id = w.id AND ${WORK_SETS}), 0) AS volume_kg
-       FROM workout_session w LEFT JOIN workout_template t ON t.id = w.template_id
-         LEFT JOIN program p ON p.id = w.program_id
+       FROM workout_session w
        WHERE w.finished_at IS NOT NULL
        ORDER BY w.local_date DESC, w.started_at DESC`,
     )
@@ -630,8 +637,8 @@ export function getWeek(): WeekDay[] {
   const start = startOfWeek(today, getSettings().weekStart);
   const byDate = new Map<string, WeekSession[]>();
   const rows = getDb().all<{ id: number; local_date: string; started_at: number; finished_at: number; name: string | null }>(
-    `SELECT w.id, w.local_date, w.started_at, w.finished_at, t.name
-       FROM workout_session w LEFT JOIN workout_template t ON t.id = w.template_id
+    `SELECT w.id, w.local_date, w.started_at, w.finished_at, w.title AS name
+       FROM workout_session w
       WHERE w.finished_at IS NOT NULL AND w.local_date BETWEEN ? AND ?
       ORDER BY w.started_at, w.id`,
     [start, addDays(start, 6)],

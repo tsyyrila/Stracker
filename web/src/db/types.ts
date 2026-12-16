@@ -29,7 +29,14 @@ export interface ProgramSlot { id: number; programId: number; position: number; 
 export interface ProgramWeek { programId: number; week: number; name: string }
 export interface ProgramMax { programId: number; exerciseId: number; maxKg: number | null }
 // `programId` is the program the session was started from; null for a workout outside any program.
-export interface WorkoutSession { id: number; templateId: number | null; programId: number | null; startedAt: number; finishedAt: number | null; localDate: string; notes: string }
+export interface WorkoutSession {
+  id: number; templateId: number | null; programId: number | null; startedAt: number; finishedAt: number | null; localDate: string;
+  notes: string;
+  /** The workout's name when the session started; null for freestyle. */
+  title: string | null;
+  /** The program's name when the session started. */
+  programName: string | null;
+}
 export interface SessionExercise { id: number; sessionId: number; exerciseId: number; position: number; restSeconds: number | null; notes: string }
 export interface SetEntry {
   id: number; sessionExerciseId: number; position: number; weightKg: number | null; reps: number; rpe: number | null;
