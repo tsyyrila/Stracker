@@ -17,8 +17,9 @@ export function DefaultPrograms() {
   const level = progress?.level ?? 1;
   return (
     <DefaultsSection
-      title="Default programs"
-      addLabel="Add to my programs"
+      title="Program templates"
+      noun="programs"
+      addLabel="Add a copy to my programs"
       items={(items ?? []).map((p) => ({
         key: p.key,
         name: p.name,

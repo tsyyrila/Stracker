@@ -59,7 +59,7 @@ export function NextTemplate({ template, programName, blockLabel, position, slot
         />
         <QuietButton text="Skip" onClick={() => act(api.sessions.skip())} />
       </div>
-      {last && <MonoText text={lastSessionLine(template.name, last, unit)} className={styles.lastSession} />}
+      {last && <MonoText text={lastSessionLine(template.name, last)} className={styles.lastSession} />}
     </>
   );
 }

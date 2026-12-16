@@ -70,10 +70,11 @@ The screenshots are from a phone-sized screen, with fictional demo data.
   weights come from its own maxes, taken from the 1RMs when the block starts and editable at any time, a
   training-max percentage and each set's percentage. Copy a week, raise or lower one lift's percentages for a
   week in one step, and see the planned sets per muscle for any week.
-- **Default programs and workouts.** Two collapsed sections list what ships with the app: the programs Candito 6
-  Week Strength and PPLUL (blocks) and StrongLifts 5×5 (a training cycle), and six workouts (Full body A and B, Lower body,
-  Pull, Push, Upper body). Tap one to add an editable copy. They are not stored in your data, so a backup import
-  cannot remove them.
+- **Program and workout templates.** Your own programs and workouts are listed first; below them two collapsed
+  template sections list what ships with the app: the programs Candito 6 Week Strength and PPLUL (blocks) and
+  StrongLifts 5×5 (a training cycle), and six workouts (Full body A and B, Lower body, Pull, Push, Upper body). Tap one
+  to add your own editable copy; the template itself never changes. They are not stored in your data, so a backup
+  import cannot remove them.
 - **1RM per exercise.** Set the 1RM that workout percentages use. Each exercise shows the current estimate from
   your training beside it, ready to adopt one at a time or all at once.
 
@@ -95,8 +96,9 @@ The screenshots are from a phone-sized screen, with fictional demo data.
 - **Estimated 1RM.** Until an exercise is picked, the e1RM tab shows squat, bench press and deadlift as a pie
   with their total. Pick an exercise for a graph of its best estimated 1RM per session (Epley formula), with the
   sessions behind it listed below. Warmups and sets above 12 reps are left out.
-- **Weekly load.** Weighted sets and volume per muscle group for any week: a set counts fully for its primary
-  muscles and half for secondary ones. Step through weeks or jump to one from a calendar. Exercise mode graphs
+- **Weekly load.** Weighted sets and volume for any week, first for Chest, Back, Legs and Arms, then per muscle
+  in a tapped group or all muscles: a set counts fully for its primary muscles and half for secondary ones. Volume
+  is always in tonnes. Step through weeks or jump to one from a calendar. Exercise mode graphs
   weekly sets, volume and the heaviest set for one exercise.
 - **Bodyweight.** Log today's weight or any past day's. The graph shows each entry and a 7-day moving average,
   with the change over the selected range.

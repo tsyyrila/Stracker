@@ -4,7 +4,8 @@ import { rangeStartDate, type ChartRange } from '../domain/chartRange';
 import { addDays, addWeeks, daysBetween } from '../domain/dates';
 import { bestE1rm, e1rmFormulaOf, e1rmPoints, type E1rmPoint, type E1rmSetInput } from '../domain/e1rm';
 import { exerciseWeekly, type ExerciseWeek } from '../domain/exerciseWeekly';
-import { weeklyLoad, weekStartOf, type LoadSetInput, type MuscleTarget } from '../domain/weeklyLoad';
+import { LOAD_GROUPS, loadGroupOf } from '../domain/muscleRegions';
+import { perGroup, perMuscle, setsByWeek, weekStartOf, type LoadSetInput, type MuscleTarget } from '../domain/weeklyLoad';
 import { listAllMappings, listExercises, listMuscles } from './library';
 import { getSettings } from './settings';
 
@@ -18,15 +19,27 @@ export interface CompletedSetRow {
 }
 
 export interface MuscleBar { muscleId: number; name: string; sets: number; volumeKg: number }
+export interface GroupBar { label: string; sets: number; volumeKg: number; muscleIds: number[] }
 export interface TrendWeek { weekStart: string; sets: number }
+
+/** What the weekly load trend adds up: one muscle, one group, the four groups, or every muscle. */
+export type LoadTrendOf =
+  | { kind: 'muscle'; muscleId: number }
+  | { kind: 'group'; group: string }
+  | { kind: 'groups' }
+  | { kind: 'muscles' };
 
 export interface MuscleLoadView {
   weekStart: string;
   isCurrentWeek: boolean;
   firstYear: number;
+  /** The four load groups in order, empty ones included. */
+  groups: GroupBar[];
+  /** Every muscle trained this week, most sets first. */
   bars: MuscleBar[];
-  /** Weighted sets per week, oldest first, for the picked muscle or all muscles together. */
+  /** Weighted sets per week, oldest first, for what `trendOf` names. */
   trend: TrendWeek[];
+  /** The muscle's name when the trend is of one muscle. */
   trendMuscle: string | null;
 }
 
@@ -122,7 +135,7 @@ export function exerciseLoad(exerciseId: number, range: ChartRange, today: strin
   return { weeks: exerciseWeekly(inputs, getSettings().weekStart, from, today), hasAnyData: true };
 }
 
-export function muscleLoad(date: string, range: ChartRange, trendMuscleId: number | null, today: string): MuscleLoadView {
+export function muscleLoad(date: string, range: ChartRange, trendOf: LoadTrendOf, today: string): MuscleLoadView {
   const weekStart = getSettings().weekStart;
   const week = weekStartOf(date, weekStart);
   const oldest = getDb().get<{ d: string | null }>(
@@ -131,35 +144,51 @@ export function muscleLoad(date: string, range: ChartRange, trendMuscleId: numbe
   const candidate = rangeStartDate(range, week) ?? oldest ?? week;
   const from = weekStartOf(candidate > week ? week : candidate, weekStart);
 
-  const sets = setsInRange(from, addDays(week, 6)).map(toLoadInput);
-  const weeks = new Map(weeklyLoad(sets, muscleTargets(), weekStart).map((w) => [w.weekStart, w.muscles]));
-  const names = new Map(listMuscles(true).map((m) => [m.id, m.name]));
+  const byWeek = setsByWeek(setsInRange(from, addDays(week, 6)).map(toLoadInput), weekStart);
+  const targets = muscleTargets();
+  const allMuscles = listMuscles(true);
+  const names = new Map(allMuscles.map((m) => [m.id, m.name]));
+  const groupOf = loadGroupOf(allMuscles);
+  const thisWeek = byWeek.get(week) ?? [];
 
-  const bars = [...(weeks.get(week)?.values() ?? [])]
+  const bars = [...perMuscle(thisWeek, targets).values()]
     .map((m) => ({ muscleId: m.muscleId, name: names.get(m.muscleId) ?? '?', sets: m.weightedSets, volumeKg: m.volumeKg }))
     .sort((a, b) => b.sets - a.sets);
+  const groupLoads = perGroup(thisWeek, targets, groupOf);
+  const groups = LOAD_GROUPS.map(({ label }) => ({
+    label,
+    sets: groupLoads.get(label)?.weightedSets ?? 0,
+    volumeKg: groupLoads.get(label)?.volumeKg ?? 0,
+    muscleIds: allMuscles.filter((m) => groupOf.get(m.id) === label).map((m) => m.id),
+  }));
 
+  const weekValue = (sets: LoadSetInput[]): number => {
+    switch (trendOf.kind) {
+      case 'muscle':
+        return perMuscle(sets, targets).get(trendOf.muscleId)?.weightedSets ?? 0;
+      case 'muscles':
+        return [...perMuscle(sets, targets).values()].reduce((sum, m) => sum + m.weightedSets, 0);
+      case 'group':
+        return perGroup(sets, targets, groupOf).get(trendOf.group)?.weightedSets ?? 0;
+      case 'groups':
+        return [...perGroup(sets, targets, groupOf).values()].reduce((sum, g) => sum + g.weightedSets, 0);
+    }
+  };
   const trend: TrendWeek[] = [];
   const count = Math.round(daysBetween(from, week) / 7) + 1;
   for (let i = 0; i < count; i++) {
     const w = addWeeks(from, i);
-    const muscles = weeks.get(w);
-    let value = 0;
-    if (muscles) {
-      for (const m of muscles.values()) {
-        if (trendMuscleId === null || m.muscleId === trendMuscleId) value += m.weightedSets;
-      }
-    }
-    trend.push({ weekStart: w, sets: value });
+    trend.push({ weekStart: w, sets: weekValue(byWeek.get(w) ?? []) });
   }
 
   return {
     weekStart: week,
     isCurrentWeek: week >= weekStartOf(today, weekStart),
     firstYear: Number((oldest ?? today).slice(0, 4)),
+    groups,
     bars,
     trend,
-    trendMuscle: trendMuscleId === null ? null : (names.get(trendMuscleId) ?? null),
+    trendMuscle: trendOf.kind === 'muscle' ? (names.get(trendOf.muscleId) ?? null) : null,
   };
 }
 

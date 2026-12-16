@@ -46,6 +46,33 @@
   min-width: 0;
 }
 
+.more {
+  flex: none;
+  color: var(--on-surface-variant);
+}
+
+.all {
+  flex: 1;
+  color: var(--on-surface-variant);
+}
+
+.caption {
+  margin: 0;
+  padding: 8px 16px 0;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--touch);
+  padding: 0 16px 0 10px;
+  color: var(--accent);
+  font-weight: 500;
+}
+
 .picked {
   color: var(--accent);
   font-weight: 600;

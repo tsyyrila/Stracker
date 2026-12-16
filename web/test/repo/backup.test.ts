@@ -265,7 +265,7 @@ describe('stats', () => {
   it('computes the weekly load for the picked week and the trend', () => {
     populate(db);
     updateSettings({ weekStart: 'MONDAY' });
-    const view = muscleLoad('2026-11-04', 'THREE_MONTHS', null, '2026-12-13');
+    const view = muscleLoad('2026-11-04', 'THREE_MONTHS', { kind: 'muscles' }, '2026-12-13');
     expect(view.weekStart).toBe('2026-11-02');
     expect(view.isCurrentWeek).toBe(false);
     expect(view.firstYear).toBe(2026);
@@ -273,7 +273,7 @@ describe('stats', () => {
     expect(chest.sets).toBe(2);
     expect(chest.volumeKg).toBe(80 * 5 + 82.5 * 5);
     expect(view.trend.at(-1)).toEqual({ weekStart: '2026-11-02', sets: view.bars.reduce((n, b) => n + b.sets, 0) });
-    const chestTrend = muscleLoad('2026-11-04', 'ALL', chest.muscleId, '2026-12-13');
+    const chestTrend = muscleLoad('2026-11-04', 'ALL', { kind: 'muscle', muscleId: chest.muscleId }, '2026-12-13');
     expect(chestTrend.trendMuscle).toBe('Chest');
     expect(chestTrend.trend).toEqual([{ weekStart: '2026-11-02', sets: 2 }]);
   });

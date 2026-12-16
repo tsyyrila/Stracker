@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { api } from '../../db/client';
-import type { Exercise, WeightUnit } from '../../db/types';
+import type { Exercise } from '../../db/types';
 import type { ChartRange } from '../../domain/chartRange';
 import { todayLocal } from '../../domain/dates';
-import { formatNumber, formatVolume, toDisplay } from '../../domain/units';
+import { formatNumber, formatVolume } from '../../domain/units';
 import { EmptyState } from '../common/EmptyState';
 import { LogChip } from '../common/LogChip';
 import { LogChipRow } from '../common/LogChipRow';
@@ -19,7 +19,6 @@ import { RangeChips } from './RangeChips';
 import { SectionHeader } from './SectionHeader';
 
 interface ExerciseLoadProps {
-  unit: WeightUnit;
   /** Archived ones included. */
   exercises: Exercise[];
 }
@@ -30,7 +29,6 @@ const TABLES = ['setting', 'set_entry', 'session_exercise', 'workout_session'] a
 
 interface ExerciseLoadResultsProps {
   exerciseId: number;
-  unit: WeightUnit;
   range: ChartRange;
   onRangeChange: (range: ChartRange) => void;
   metric: Metric;
@@ -38,7 +36,7 @@ interface ExerciseLoadResultsProps {
 }
 
 /** Chart and recent weeks of one exercise. Give it a `key` of the exercise id. */
-function ExerciseLoadResults({ exerciseId, unit, range, onRangeChange, metric, onMetricChange }: ExerciseLoadResultsProps) {
+function ExerciseLoadResults({ exerciseId, range, onRangeChange, metric, onMetricChange }: ExerciseLoadResultsProps) {
   const view = useLiveQuery(TABLES, () => api.stats.exerciseLoad(exerciseId, range, todayLocal()), [exerciseId, range]);
   if (!view) return null;
   if (!view.hasAnyData) return <EmptyState text="No completed working sets of this exercise yet." />;
@@ -54,11 +52,11 @@ function ExerciseLoadResults({ exerciseId, unit, range, onRangeChange, metric, o
       <div className={styles.chart}>
         <Chart
           x={view.weeks.map((w) => epochDay(w.weekStart))}
-          series={[{ kind: 'line', y: view.weeks.map((w) => (metric === 'sets' ? w.sets : toDisplay(w.volumeKg, unit))) }]}
+          series={[{ kind: 'line', y: view.weeks.map((w) => (metric === 'sets' ? w.sets : w.volumeKg / 1000)) }]}
           xLabel={(v) => formatShort(dateOfEpochDay(v))}
-          yLabel={formatNumber}
+          yLabel={metric === 'sets' ? formatNumber : (v) => `${formatNumber(v)} t`}
           integerY={metric === 'sets'}
-          label={metric === 'sets' ? 'Sets per week' : 'Volume per week'}
+          label={metric === 'sets' ? 'Sets per week' : 'Volume per week, tonnes'}
         />
       </div>
       <RangeChips range={range} onPick={onRangeChange} />
@@ -67,7 +65,7 @@ function ExerciseLoadResults({ exerciseId, unit, range, onRangeChange, metric, o
         <LogRow key={w.weekStart}>
           <MonoText text={formatRowDate(w.weekStart)} />
           <MonoText text={w.sets === 1 ? '1 set' : `${w.sets} sets`} className={styles.sets} />
-          <MonoText text={formatVolume(w.volumeKg, unit)} className={styles.volume} />
+          <MonoText text={formatVolume(w.volumeKg)} className={styles.volume} />
         </LogRow>
       ))}
     </>
@@ -75,7 +73,7 @@ function ExerciseLoadResults({ exerciseId, unit, range, onRangeChange, metric, o
 }
 
 /** Weekly sets or volume of one exercise over a range, with a list of the recent weeks. */
-export function ExerciseLoad({ unit, exercises }: ExerciseLoadProps) {
+export function ExerciseLoad({ exercises }: ExerciseLoadProps) {
   const [exerciseId, setExerciseId] = useState<number | null>(null);
   const [range, setRange] = useState<ChartRange>('THREE_MONTHS');
   const [metric, setMetric] = useState<Metric>('sets');
@@ -97,7 +95,6 @@ export function ExerciseLoad({ unit, exercises }: ExerciseLoadProps) {
         <ExerciseLoadResults
           key={exerciseId}
           exerciseId={exerciseId}
-          unit={unit}
           range={range}
           onRangeChange={setRange}
           metric={metric}

@@ -1,4 +1,4 @@
-interface MuscleRegion {
+export interface MuscleRegion {
   label: string;
   /** Lower-case muscle names in display order. */
   names: string[];
@@ -16,6 +16,27 @@ export const MUSCLE_REGIONS: MuscleRegion[] = [
   { label: 'Core', names: ['abs'] },
   { label: 'Legs', names: ['quads', 'hamstrings', 'glutes', 'calves'] },
 ];
+
+/**
+ * The four groups the weekly load opens with. The pushing delts sit with the chest and the rear delts with the back;
+ * abs and muscles added by the user belong to no group and show only under All muscles.
+ */
+export const LOAD_GROUPS: MuscleRegion[] = [
+  { label: 'Chest', names: ['chest', 'front delts', 'side delts'] },
+  { label: 'Back', names: ['lats', 'upper back', 'lower back', 'rear delts'] },
+  { label: 'Legs', names: ['quads', 'hamstrings', 'glutes', 'calves'] },
+  { label: 'Arms', names: ['biceps', 'triceps', 'forearms'] },
+];
+
+/** Muscle id to the label of its load group; muscles in no group are left out. */
+export function loadGroupOf(muscles: { id: number; name: string }[]): Map<number, string> {
+  const result = new Map<number, string>();
+  for (const m of muscles) {
+    const group = LOAD_GROUPS.find((g) => g.names.includes(m.name.toLowerCase()));
+    if (group) result.set(m.id, group.label);
+  }
+  return result;
+}
 
 const OTHER_LABEL = 'Other';
 

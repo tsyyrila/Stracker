@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exerciseWeekly } from '../../src/domain/exerciseWeekly';
-import { plannedSets, weeklyLoad, weekStartOf, type LoadSetInput, type MuscleTarget } from '../../src/domain/weeklyLoad';
+import { perGroup, plannedSets, weeklyLoad, weekStartOf, type LoadSetInput, type MuscleTarget } from '../../src/domain/weeklyLoad';
 
 const muscles = new Map<number, MuscleTarget[]>([
   [1, [{ muscleId: 10, primary: true }, { muscleId: 20, primary: false }]],
@@ -98,5 +98,25 @@ describe('exerciseWeekly', () => {
 
   it('reversed range is empty', () => {
     expect(exerciseWeekly([], 'MONDAY', '2026-12-12', '2026-12-01')).toEqual([]);
+  });
+});
+
+describe('perGroup', () => {
+  // Muscles 10 and 20 in group A, 30 in group B; 40 in no group.
+  const groupOf = new Map([[10, 'A'], [20, 'A'], [30, 'B']]);
+  const targets = new Map<number, MuscleTarget[]>([
+    [1, [{ muscleId: 10, primary: true }, { muscleId: 20, primary: false }, { muscleId: 30, primary: false }]],
+    [2, [{ muscleId: 20, primary: false }, { muscleId: 40, primary: true }]],
+  ]);
+
+  it('counts a set once per group at its highest factor there', () => {
+    const groups = perGroup([load('2026-12-07', 1, 100, 5), load('2026-12-07', 2, 20, 10)], targets, groupOf);
+    expect(groups.get('A')).toEqual({ weightedSets: 1.5, volumeKg: 500 + 100 });
+    expect(groups.get('B')).toEqual({ weightedSets: 0.5, volumeKg: 250 });
+    expect(groups.size).toBe(2);
+  });
+
+  it('leaves out warmups', () => {
+    expect(perGroup([load('2026-12-07', 1, 100, 5, true)], targets, groupOf).size).toBe(0);
   });
 });

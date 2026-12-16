@@ -49,7 +49,7 @@ export function StatsRoot() {
       </div>
       <div className="screen-body">
         {settings && tab === 'e1rm' && <E1rmTab unit={unit} exercises={exercises} />}
-        {settings && tab === 'load' && <WeeklyLoadTab unit={unit} weekStart={weekStart} exercises={exercises} />}
+        {settings && tab === 'load' && <WeeklyLoadTab weekStart={weekStart} exercises={exercises} />}
         {settings && tab === 'bodyweight' && <BodyweightTab unit={unit} weekStart={weekStart} />}
         {tab === 'achievements' && <AchievementsTab />}
       </div>

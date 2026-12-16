@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupMuscles } from '../../src/domain/muscleRegions';
+import { groupMuscles, LOAD_GROUPS, loadGroupOf } from '../../src/domain/muscleRegions';
 
 const named = (...names: string[]) => names.map((name, id) => ({ id, name }));
 const namesOf = (group: { muscles: { name: string }[] }) => group.muscles.map((m) => m.name);
@@ -27,5 +27,23 @@ describe('groupMuscles', () => {
   it('drops empty groups', () => {
     expect(groupMuscles([])).toEqual([]);
     expect(groupMuscles(named('Glutes')).map((g) => g.label)).toEqual(['Legs']);
+  });
+});
+
+describe('loadGroupOf', () => {
+  it('puts every seeded muscle but abs in one of Chest, Back, Legs and Arms', () => {
+    expect(LOAD_GROUPS.map((g) => g.label)).toEqual(['Chest', 'Back', 'Legs', 'Arms']);
+    const seeded = named(
+      'Chest', 'Lats', 'Upper back', 'Lower back', 'Front delts', 'Side delts', 'Rear delts', 'Biceps', 'Triceps',
+      'Forearms', 'Abs', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Neck',
+    );
+    const groupOf = loadGroupOf(seeded);
+    const of = (name: string) => groupOf.get(seeded.find((m) => m.name === name)!.id);
+    expect(['Chest', 'Front delts', 'Side delts'].map(of)).toEqual(['Chest', 'Chest', 'Chest']);
+    expect(['Lats', 'Upper back', 'Lower back', 'Rear delts'].map(of)).toEqual(['Back', 'Back', 'Back', 'Back']);
+    expect(['Quads', 'Hamstrings', 'Glutes', 'Calves'].map(of)).toEqual(['Legs', 'Legs', 'Legs', 'Legs']);
+    expect(['Biceps', 'Triceps', 'Forearms'].map(of)).toEqual(['Arms', 'Arms', 'Arms']);
+    expect(of('Abs')).toBeUndefined();
+    expect(of('Neck')).toBeUndefined();
   });
 });

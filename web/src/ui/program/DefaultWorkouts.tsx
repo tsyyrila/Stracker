@@ -15,8 +15,9 @@ export function DefaultWorkouts() {
   const items = useLiveQuery([], () => api.workoutLibrary.listLibraryWorkouts(), []);
   return (
     <DefaultsSection
-      title="Default workouts"
-      addLabel="Add to my workouts"
+      title="Workout templates"
+      noun="workouts"
+      addLabel="Add a copy to my workouts"
       items={(items ?? []).map((w) => ({
         key: w.key,
         name: w.name,

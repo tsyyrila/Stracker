@@ -138,12 +138,11 @@ export function previewSummary(ex: PreviewExercise, unit: WeightUnit): string {
 export function lastSessionLine(
   templateName: string,
   s: { localDate: string; startedAt: number; finishedAt: number; volumeKg: number },
-  unit: WeightUnit,
 ): string {
   const parts = [`Last ${templateName}`, shortDate(s.localDate)];
   const minutes = minutesBetween(s.startedAt, s.finishedAt);
   if (minutes !== null) parts.push(formatMinutes(minutes));
-  if (s.volumeKg > 0) parts.push(formatVolume(s.volumeKg, unit));
+  if (s.volumeKg > 0) parts.push(formatVolume(s.volumeKg));
   return parts.join(' · ');
 }
 

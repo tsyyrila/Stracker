@@ -85,7 +85,7 @@ export function SessionDetail({ id }: SessionDetailProps) {
                 <div className={styles.tiles}>
                   <StatTile value={stats.minutes === null ? '–' : String(stats.minutes)} label="minutes" />
                   <StatTile value={String(stats.sets)} label="sets" />
-                  <StatTile value={formatVolume(stats.volumeKg, unit)} label="volume" />
+                  <StatTile value={formatVolume(stats.volumeKg)} label="volume" />
                 </div>
               </RuleBlock>
               {editing ? <SessionEditor detail={detail} unit={unit} /> : <SessionView detail={detail} unit={unit} />}

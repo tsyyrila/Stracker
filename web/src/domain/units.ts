@@ -57,13 +57,13 @@ export function formatWeightWithUnit(kg: number, unit: WeightUnit): string {
   return `${formatWeight(kg, unit)} ${unitLabel(unit)}`;
 }
 
-// "850 kg" below a thousand, "9.8 t" from 1000 kg; in pounds "1850 lb" and "21.6k lb".
-// Pounds switch at the same mass as kilograms, so a volume reads the same way in either unit.
-export function formatVolume(kg: number, unit: WeightUnit = 'KG'): string {
-  const display = toDisplay(kg, unit);
-  if (kg < 1000) return `${roundHalfUp(display, 0)} ${unitLabel(unit)}`;
-  const thousands = roundHalfUp(display / 1000, 1).toFixed(1);
-  return unit === 'KG' ? `${thousands} t` : `${thousands}k lb`;
+// Always tonnes, whatever the weight unit: "0.45 t" under a tonne, "9.8 t" from one; a sliver under 5 kg is "<0.01 t".
+export function formatVolume(kg: number): string {
+  if (kg <= 0) return '0 t';
+  if (kg < 5) return '<0.01 t';
+  const small = roundHalfUp(kg / 1000, 2);
+  if (small < 1) return `${small.toFixed(2)} t`;
+  return `${roundHalfUp(kg / 1000, 1).toFixed(1)} t`;
 }
 
 const NUMBER_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;

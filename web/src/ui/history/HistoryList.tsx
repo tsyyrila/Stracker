@@ -1,5 +1,4 @@
 import { api } from '../../db/client';
-import { DEFAULT_SETTINGS } from '../../db/types';
 import { formatVolume } from '../../domain/units';
 import type { HistoryRow } from '../../repo/sessions';
 import { navigate } from '../../router';
@@ -11,7 +10,6 @@ import { MonoText } from '../common/MonoText';
 import { RuleBlock } from '../common/RuleBlock';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
-import { useSettings } from '../hooks/useSettings';
 import { useStore } from '../hooks/useStore';
 import { rowDate, setsLabel } from '../workout/format';
 import styles from './HistoryList.module.css';
@@ -41,7 +39,6 @@ export function HistoryList() {
     () => api.sessions.listHistory(),
     [],
   );
-  const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
   const open = useStore(openYears);
 
   return (
@@ -81,7 +78,7 @@ export function HistoryList() {
                       {row.notesLine && <span className={styles.notes}>{row.notesLine}</span>}
                     </span>
                     <MonoText
-                      text={`${setsLabel(row.sets)} · ${formatVolume(row.volumeKg, unit)}`}
+                      text={`${setsLabel(row.sets)} · ${formatVolume(row.volumeKg)}`}
                       className={styles.stats}
                     />
                   </LogRow>

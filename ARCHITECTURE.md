@@ -10,7 +10,7 @@ Stracker is a personal web app for logging strength training: program design, wo
   of 1RM; weights are filled in when a workout is started, and the started workout is fully editable
 - Programs, in two kinds: a training cycle (stored as a rotation), an ordered list of workouts stepped through one at a
   time, and a block, a fixed layout of weeks and days with its own maxes that is complete after its last day
-- Default programs and default workouts: bundled files that can be added as ordinary, editable programs and workouts
+- Default programs and default workouts (shown as program and workout templates): bundled files that can be added as ordinary, editable programs and workouts
 - Workout logging, from the next workout of the active program, any other workout, or freestyle
 - Workout history, editable
 - Estimated 1RM graph per exercise, and the squat, bench press and deadlift estimates as a pie with their total
@@ -451,6 +451,13 @@ Quest XP is recomputed from history, so editing a muscle mapping can change past
   (`weight × reps × weight factor`).
 - Weeks are grouped by `local_date` and start on the week start setting (always Monday in the UI).
 - Muscle mapping changes are retroactive: past weeks are recalculated with the current mapping.
+- The screen opens on four groups, defined by muscle name in `domain/muscleRegions.ts` (`LOAD_GROUPS`): Chest (chest,
+  front delts, side delts), Back (lats, upper back, lower back, rear delts), Legs (quads, hamstrings, glutes, calves)
+  and Arms (biceps, triceps, forearms). Abs and muscles the user adds belong to no group and show only under All
+  muscles.
+- A set counts once per group, at the highest factor among the group's muscles its exercise targets
+  (`perGroup` in `domain/weeklyLoad.ts`): a bench press set is 1 chest set, not 1.5 for chest and front delts. A
+  group's figure is therefore at most the sum of its muscles' figures.
 
 ### Weekly figures per exercise
 
@@ -472,7 +479,8 @@ Quest XP is recomputed from history, so editing a muscle mapping can change past
 - Weights, including bodyweight, are stored in kg as decimals. The app shows and accepts kg only; the `unit`
   setting stays in code and the database but has no control, and migration 3 and backup import force KG.
 - Increment buttons step 2.5 kg.
-- Volume is shown in kg below a thousand and in tonnes from there.
+- Volume and tonnage are always shown in tonnes, whatever the weight unit: two decimals under a tonne (`0.45 t`),
+  one from there (`9.8 t`), and `<0.01 t` for a sliver under 5 kg (`formatVolume` in `domain/units.ts`).
 
 ## Time
 
@@ -596,8 +604,9 @@ unknown name creates a new exercise. A name already taken gets a number, as in "
 - `seed/workouts/*.json`, listed by `repo/workoutLibrary.ts`: Full body A, Full body B, Lower body, Pull, Push and
   Upper body. A file has a `name` and `exercises` written the same way. Adding one creates a shared workout.
 
-On the Programs screen each list is a collapsed section ("Default programs (3)" on the Training cycle tab, "Default
-workouts (6)" on the Workouts tab), collapsed on every visit. Tapping an item opens a sheet with its summary and an
+On the Programs screen the user's own list sits under "Your programs" or "Your workouts", and the bundled ones below it
+under "Program templates" or "Workout templates", a collapsed "Show 6 templates" row captioned "Add one to get your own
+editable copy", collapsed on every visit. Tapping an item opens a sheet with its summary and an
 add button, and adding opens the new program or workout for editing.
 
 ## Screens
@@ -606,12 +615,12 @@ add button, and adding opens the new program or workout for editing.
 |---|---|
 | Workout | A strip of the current week with trained days filled, a tap opens that day's workout and a tap on a day without training marks or clears a sick day; the last workout's XP, from the total before to the total after; offers the next workout of the active program (for a block, "Week 3 · Day 2") with its exercises and sets in a rounded panel, and Skip, a line summarising the last session of that workout, Choose a workout, which lists the others, and freestyle; the started workout has every planned set filled in and is fully editable, with an elapsed-time clock in the top bar; a completed block offers Update 1RMs and Restart |
 | History | Sessions grouped by year, years collapsed until tapped, each row with date, workout, its program when it was part of one, set count and volume; session detail, read-only with minutes, sets and volume tiles, and an edit mode for changing or deleting past sessions |
-| Programs | Two tabs. Training cycle lists the programs (training cycles and blocks) with the active one marked, a + that asks for the kind, and a collapsed Default programs section. Workouts lists the saved workouts with a Show archived chip and a collapsed Default workouts section |
-| Programs – training cycle | Ordered list of workouts with the next one marked; add, remove, reorder; notes; planned sets per muscle for one full cycle; planned tonnage per lift, with lifts switched on and off from the legend |
-| Programs – block | Weeks and days; maxes and training-max percentage; copy a week, raise or lower one lift's percentages for a week; planned sets per muscle for any week; planned tonnage per lift and week, with lifts switched on and off from the legend; notes; Update 1RMs and Restart once complete |
+| Programs | Two tabs. Training cycle lists Your programs (training cycles and blocks) with the active one marked, a + that asks for the kind, and below them the collapsed Program templates, each added as an editable copy. Workouts lists Your workouts with a Show archived chip and the collapsed Workout templates |
+| Programs – training cycle | Ordered list of workouts with the next one marked; add, remove, reorder; notes; planned sets per muscle for one full cycle; planned tonnage per lift and workout as a line chart, each lift a chip that hides or shows its line |
+| Programs – block | Weeks and days; maxes and training-max percentage; copy a week, raise or lower one lift's percentages for a week; planned sets per muscle for any week; planned tonnage per lift and week as a line chart, each lift a chip that hides or shows its line; notes; Update 1RMs and Restart once complete |
 | Programs – workouts | Workout editor with exercises and, per set, reps, rep range, percentage of 1RM with the resulting weight shown, max-reps, RPE target and optional flags, the sets folded to a one-line summary until tapped; isolation and bodyweight exercises take only sets and reps; reorder, duplicate |
 | Stats – e1RM | Until an exercise is picked, a pie of the squat, bench press and deadlift estimates with their total; pick an exercise (from the compound or the isolation list, or a pie row) and a range for a line graph of best e1RM per session over time |
-| Stats – weekly load | Bars per muscle group for a selected week, with trend over weeks; pressing the week title opens a calendar to jump to any past week; an Exercise mode graphs weekly sets or volume for one exercise and lists the recent weeks with their sets and volume |
+| Stats – weekly load | Bars for Chest, Back, Legs and Arms for a selected week, each opening its muscles, and All muscles for every muscle; a trend over weeks of all groups, the opened group or a tapped muscle; pressing the week title opens a calendar to jump to any past week; an Exercise mode graphs weekly sets or volume for one exercise and lists the recent weeks with their sets and volume |
 | Stats – bodyweight | Log the weight for today or a picked day; graph with time range and axis scale options; list of entries, tap one to change its weight or day |
 | Stats – achievements | Unlocked count (of 25) and XP; one row per lift (squat, bench press, deadlift, overhead press, incline bench press) with its best weight and five tiles showing the lift in pixel art with the plates for the weight, edged in the tier colour, locked ones dimmed with a dashed edge; a tile tap shows the unlock date or the kilograms to go; below them the lifetime milestones for workouts, sets and tonnage |
 | Rewards – level road | The level and XP toward the next, the next reward marked, and every reward by level; a locked reward opens a note with the level it unlocks at |

@@ -46,24 +46,21 @@ describe('units', () => {
 });
 
 describe('formatVolume', () => {
-  it('kilograms below a thousand are whole kilograms', () => {
-    expect(formatVolume(0, 'KG')).toBe('0 kg');
-    expect(formatVolume(850, 'KG')).toBe('850 kg');
-    expect(formatVolume(850)).toBe('850 kg');
+  it('is always tonnes, with two decimals under a tonne', () => {
+    expect(formatVolume(0)).toBe('0 t');
+    expect(formatVolume(450)).toBe('0.45 t');
+    expect(formatVolume(55)).toBe('0.06 t');
+    expect(formatVolume(994)).toBe('0.99 t');
   });
 
-  it('kilograms from a thousand are tonnes with one decimal', () => {
-    expect(formatVolume(1000, 'KG')).toBe('1.0 t');
-    expect(formatVolume(9840, 'KG')).toBe('9.8 t');
+  it('has one decimal from a tonne', () => {
+    expect(formatVolume(995)).toBe('1.0 t');
+    expect(formatVolume(1000)).toBe('1.0 t');
+    expect(formatVolume(9840)).toBe('9.8 t');
+    expect(formatVolume(12_350)).toBe('12.4 t');
   });
 
-  it('pounds below a thousand kilograms are whole pounds', () => {
-    expect(formatVolume(0, 'LB')).toBe('0 lb');
-    expect(formatVolume(850, 'LB')).toBe('1874 lb');
-  });
-
-  it('pounds from a thousand kilograms are thousands of pounds', () => {
-    expect(formatVolume(1000, 'LB')).toBe('2.2k lb');
-    expect(formatVolume(9840, 'LB')).toBe('21.7k lb');
+  it('shows a volume under 5 kg as less than a hundredth', () => {
+    expect(formatVolume(4)).toBe('<0.01 t');
   });
 });

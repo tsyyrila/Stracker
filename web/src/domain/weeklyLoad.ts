@@ -14,6 +14,7 @@ export interface LoadSetInput {
 
 export interface MuscleLoad { muscleId: number; weightedSets: number; volumeKg: number }
 export interface WeekLoad { weekStart: string; muscles: Map<number, MuscleLoad> }
+export interface GroupLoad { weightedSets: number; volumeKg: number }
 export interface PlannedExercise { exerciseId: number; setCount: number }
 
 export const PRIMARY_FACTOR = 1;
@@ -51,8 +52,36 @@ export function perMuscle(sets: LoadSetInput[], muscles: Map<number, MuscleTarge
   return result;
 }
 
-// Weeks ordered oldest first; only weeks with at least one counted set appear.
-export function weeklyLoad(sets: LoadSetInput[], muscles: Map<number, MuscleTarget[]>, weekStart: WeekStart): WeekLoad[] {
+/**
+ * Load per muscle group (Chest, Back and so on). A set counts once per group, at the highest factor among the
+ * group's muscles its exercise targets: a bench press set is one chest set, not 1.5 for chest and front delts.
+ */
+export function perGroup(
+  sets: LoadSetInput[],
+  muscles: Map<number, MuscleTarget[]>,
+  groupOf: Map<number, string>,
+): Map<string, GroupLoad> {
+  const result = new Map<string, GroupLoad>();
+  for (const set of sets) {
+    if (!counts(set)) continue;
+    const factors = new Map<string, number>();
+    for (const t of muscles.get(set.exerciseId) ?? []) {
+      const group = groupOf.get(t.muscleId);
+      if (group !== undefined) factors.set(group, Math.max(factors.get(group) ?? 0, muscleFactor(t)));
+    }
+    const volume = setVolume(set);
+    for (const [group, f] of factors) {
+      const cur = result.get(group) ?? { weightedSets: 0, volumeKg: 0 };
+      cur.weightedSets += f;
+      cur.volumeKg += volume * f;
+      result.set(group, cur);
+    }
+  }
+  return result;
+}
+
+/** Counted sets by the start of their week. */
+export function setsByWeek(sets: LoadSetInput[], weekStart: WeekStart): Map<string, LoadSetInput[]> {
   const byWeek = new Map<string, LoadSetInput[]>();
   for (const s of sets) {
     if (!counts(s)) continue;
@@ -61,6 +90,12 @@ export function weeklyLoad(sets: LoadSetInput[], muscles: Map<number, MuscleTarg
     if (list) list.push(s);
     else byWeek.set(week, [s]);
   }
+  return byWeek;
+}
+
+// Weeks ordered oldest first; only weeks with at least one counted set appear.
+export function weeklyLoad(sets: LoadSetInput[], muscles: Map<number, MuscleTarget[]>, weekStart: WeekStart): WeekLoad[] {
+  const byWeek = setsByWeek(sets, weekStart);
   return [...byWeek.keys()].sort().map((week) => ({ weekStart: week, muscles: perMuscle(byWeek.get(week)!, muscles) }));
 }
 

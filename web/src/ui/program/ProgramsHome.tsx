@@ -18,6 +18,7 @@ import { TopAction } from '../common/TopAction';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { ActionSheet } from '../workout/ActionSheet';
+import { SectionHeader } from '../stats/SectionHeader';
 import { DefaultPrograms } from './DefaultPrograms';
 import { DefaultWorkouts } from './DefaultWorkouts';
 import styles from './ProgramsHome.module.css';
@@ -78,12 +79,14 @@ export function ProgramsHome({ tab, onTabChange }: ProgramsHomeProps) {
         {isRotation ? (
           programs && (
             <>
+              <SectionHeader text="Your programs" />
               <ProgramList programs={programs} />
               <DefaultPrograms />
             </>
           )
         ) : (
           <>
+            <SectionHeader text="Your workouts" />
             <LogChipRow>
               <LogChip text="Show archived" selected={showArchived} onClick={() => setShowArchived(!showArchived)} />
             </LogChipRow>
@@ -135,7 +138,7 @@ function programSummary(p: ProgramSummary) {
 
 function ProgramList({ programs }: ProgramListProps) {
   if (programs.length === 0) {
-    return <EmptyState text="No programs yet. Create one with + or add a default program below." />;
+    return <EmptyState text="No programs yet. Create one with + or add a copy of a template below." />;
   }
   return (
     <>
@@ -163,7 +166,7 @@ interface TemplateListProps {
 }
 
 function TemplateList({ templates }: TemplateListProps) {
-  if (templates.length === 0) return <EmptyState text="No workouts yet. Create one with + or add a default workout below." />;
+  if (templates.length === 0) return <EmptyState text="No workouts yet. Create one with + or add a copy of a template below." />;
   return (
     <>
       {templates.map((t) => (
