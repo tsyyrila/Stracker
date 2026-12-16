@@ -146,8 +146,18 @@ describe('sick days', () => {
     expect(listSickDays()).toEqual([today]);
     setSickDay(today, false);
     expect(listSickDays()).toEqual([]);
-    expect(() => setSickDay(addDays(today, 1), true)).toThrow('future');
     expect(() => setSickDay('2026-02-30', true)).toThrow('Invalid date');
+  });
+
+  it('marks a future day, but not a day with a finished workout', () => {
+    const tomorrow = addDays(todayLocal(), 1);
+    setSickDay(tomorrow, true);
+    expect(listSickDays()).toEqual([tomorrow]);
+    session(work(3));
+    expect(() => setSickDay(todayLocal(), true)).toThrow('has a workout');
+    session(work(3), { date: addDays(todayLocal(), -1), finished: false });
+    setSickDay(addDays(todayLocal(), -1), true);
+    expect(listSickDays()).toHaveLength(2);
   });
 
   it('keeps the streak through a week of sick days without lengthening it', () => {

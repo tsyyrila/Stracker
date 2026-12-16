@@ -9,6 +9,8 @@ interface CalendarSheetProps {
   value: string;
   /** Latest pickable date; later days are disabled. */
   max: string;
+  /** Date outlined as today; defaults to `max`. */
+  today?: string;
   /** Earliest pickable date. */
   min?: string;
   /** Default 'MONDAY'. */

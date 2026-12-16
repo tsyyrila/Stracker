@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { todayLocal } from '../../domain/dates';
+import { addDays, todayLocal } from '../../domain/dates';
 import { api } from '../../db/client';
 import { DEFAULT_SETTINGS } from '../../db/types';
 import { classNames } from '../common/classNames';
@@ -30,6 +30,9 @@ import styles from './WorkoutHome.module.css';
 const PROGRESS_TABLES = [
   'workout_session', 'session_exercise', 'set_entry', 'exercise', 'exercise_muscle', 'bodyweight_entry', 'sick_day',
 ] as const;
+
+/** How far ahead the calendar lets a sick day be marked. */
+const SICK_DAYS_AHEAD = 365;
 
 /** Workout tab without a session in progress: the week strip, the template offered next, other templates, freestyle. */
 export function WorkoutHome() {
@@ -101,7 +104,7 @@ export function WorkoutHome() {
                     >
                       {narrowWeekday(day.date)}
                     </button>
-                  ) : !day.future ? (
+                  ) : (
                     <button
                       key={day.date}
                       type="button"
@@ -111,10 +114,6 @@ export function WorkoutHome() {
                     >
                       {narrowWeekday(day.date)}
                     </button>
-                  ) : (
-                    <span key={day.date} className={className} aria-label={day.date}>
-                      {narrowWeekday(day.date)}
-                    </span>
                   );
                 })}
               </div>
@@ -136,7 +135,8 @@ export function WorkoutHome() {
               open={pickingSickDay}
               title="Mark or clear a sick day"
               value={todayLocal()}
-              max={todayLocal()}
+              today={todayLocal()}
+              max={addDays(todayLocal(), SICK_DAYS_AHEAD)}
               onPick={(date) => void pickSickDay(date)}
               onClose={() => setPickingSickDay(false)}
             />

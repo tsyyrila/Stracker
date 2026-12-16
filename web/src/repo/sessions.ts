@@ -77,8 +77,6 @@ export interface WeekDay {
   today: boolean;
   /** Marked as a sick day. */
   sick: boolean;
-  /** After today. */
-  future: boolean;
   /** Finished sessions of the day, oldest first. */
   sessions: WeekSession[];
 }
@@ -651,6 +649,6 @@ export function getWeek(): WeekDay[] {
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(start, i);
     const sessions = byDate.get(date) ?? [];
-    return { date, trained: sessions.length > 0, today: date === today, sick: sick.has(date), future: date > today, sessions };
+    return { date, trained: sessions.length > 0, today: date === today, sick: sick.has(date), sessions };
   });
 }

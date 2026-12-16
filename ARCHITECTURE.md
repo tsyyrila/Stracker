@@ -388,13 +388,14 @@ each with five weights in the tiers bronze, silver, gold, titanium and purple:
 - **Streak freezes.** Each 8 finished weeks with training on 4 or more days bank a freeze, at most 2. A finished week
   without that spends a freeze instead of breaking the streak; with none banked the streak resets, and the 8-week count
   starts again. The running week never spends one. Progress reports the freezes banked.
-- **Sick days.** A date marked as a sick day (`repo/sickDays.ts`, today or earlier) counts as one training day toward
-  the week's 4; a sick day on a date that also has training counts once. A finished week that reaches 4 only with
-  sick days, even 4 of them, keeps the streak as it was: it does not add a week, does not spend a freeze and does not
-  count toward the next one. A week with 4 training days counts as usual whatever sick days it has. The running week
-  adds to the streak only on training days. Progress reports this week's sick days, the Workout tab stripes them in
-  the week strip and the goal segments, and a tap on a day without training marks or clears it ("Another day…" opens
-  a calendar for earlier weeks). Sick days change no XP directly, only the streak multiplier of later weeks.
+- **Sick days.** A date marked as a sick day (`repo/sickDays.ts`, past or future, never a day with a finished
+  workout) counts as one training day toward the week's 4; a sick day on a date that later gets a workout counts once.
+  A finished week that reaches 4 only with sick days, even 4 of them, keeps the streak as it was: it does not add a
+  week, does not spend a freeze and does not count toward the next one. A week with 4 training days counts as usual
+  whatever sick days it has. The running week adds to the streak only on training days. Progress reports this week's
+  sick days, the Workout tab stripes them in the week strip and the goal segments, and a tap on any day without a
+  workout marks or clears it ("Another day…" opens a calendar for other weeks, up to a year ahead). Sick days change
+  no XP directly, only the streak multiplier of later weeks.
 - **Last workout XP.** Under the level, the Workout tab shows the most recently finished workout: the XP it earned in
   all (workout, achievements, milestones and quests, as on Finish), the total XP before and after it, any level change,
   and the week's multiplier (`getLastWorkoutXp` in `repo/progress.ts`). "Before" is the current total less what the

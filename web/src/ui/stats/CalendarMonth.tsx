@@ -9,6 +9,7 @@ import { monthTitle } from './format';
 interface CalendarMonthProps {
   value: string;
   max: string;
+  today?: string;
   min?: string;
   weekStart?: WeekStart;
   shortcut?: string;
@@ -31,7 +32,7 @@ function monthCells(year: number, month: number, firstWeekday: number): (string 
 }
 
 /** Calendar body: month navigation, day grid and the optional shortcut. Starts on the month of `value`. */
-export function CalendarMonth({ value, max, min, weekStart = 'MONDAY', shortcut, onPick, onClose }: CalendarMonthProps) {
+export function CalendarMonth({ value, max, today = max, min, weekStart = 'MONDAY', shortcut, onPick, onClose }: CalendarMonthProps) {
   const [year, setYear] = useState(Number(value.slice(0, 4)));
   const [month, setMonth] = useState(Number(value.slice(5, 7)));
 
@@ -76,7 +77,7 @@ export function CalendarMonth({ value, max, min, weekStart = 'MONDAY', shortcut,
             <button
               key={i}
               type="button"
-              className={classNames('mono', styles.day, selected && styles.selected, date === max && styles.today)}
+              className={classNames('mono', styles.day, selected && styles.selected, date === today && styles.today)}
               disabled={blocked}
               onClick={() => pick(date)}
             >

@@ -108,7 +108,7 @@ The screenshots are from a phone-sized screen, with fictional demo data.
   a bonus view or an advanced default program, and from level 12 three weekly quests earn bonus XP. The Workout tab
   names the next reward, and the level road lists them all. Streak freezes protect a streak from a missed week, and
   lifetime milestones for workouts, sets and tonnage unlock for everyone.
-- **Sick days.** Tap a day without training on the Workout tab to mark it as a sick day. Each sick day counts as one
+- **Sick days.** Tap any day without a workout on the Workout tab, past or future, to mark it as a sick day. Each sick day counts as one
   training day toward the week's four, so a week made up with them keeps the streak, but only a week of real
   training lengthens it. The Workout tab also shows what the last workout earned: the XP gained and the total before
   and after.
