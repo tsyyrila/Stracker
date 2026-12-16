@@ -24,7 +24,7 @@ const VIEWS: Record<ViewId, () => ReactNode> = {
 /** Routes under /rewards: the level road, the wardrobe and the bonus views, each behind its level. */
 export function RewardsRoot({ segments }: RewardsRootProps) {
   const progress = useLiveQuery(
-    ['workout_session', 'set_entry', 'session_exercise', 'exercise', 'bodyweight_entry'],
+    ['workout_session', 'set_entry', 'session_exercise', 'exercise', 'bodyweight_entry', 'sick_day'],
     () => api.progress.getProgress(),
     [],
   );

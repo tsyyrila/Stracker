@@ -1,6 +1,6 @@
 import type { Db } from './sqlite';
 import { renumberWeekTitle } from '../domain/weekTitle';
-import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5 } from './schema';
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6 } from './schema';
 
 interface Migration {
   version: number;
@@ -38,6 +38,12 @@ export const MIGRATIONS: Migration[] = [
     version: 5,
     up(db) {
       for (const sql of SCHEMA_V5) db.run(sql);
+    },
+  },
+  {
+    version: 6,
+    up(db) {
+      for (const sql of SCHEMA_V6) db.run(sql);
     },
   },
 ];

@@ -114,3 +114,12 @@
     background-position: -220% 0;
   }
 }
+
+/* A sick day stands in for a training day but is not one, so it is striped rather than filled. */
+.sick {
+  background: repeating-linear-gradient(-45deg, var(--on-surface-faint) 0 3px, transparent 3px 6px);
+}
+
+.sickText {
+  color: var(--on-surface-faint);
+}

@@ -8,6 +8,7 @@ export type Repos = {
   workoutLibrary: typeof import('../repo/workoutLibrary');
   sessions: typeof import('../repo/sessions');
   bodyweight: typeof import('../repo/bodyweight');
+  sickDays: typeof import('../repo/sickDays');
   progress: typeof import('../repo/progress');
   quests: typeof import('../repo/quests');
   achievements: typeof import('../repo/achievements');

@@ -21,12 +21,14 @@ export interface Progress {
   levelStartXp: number;
   /** Null at the top level. */
   nextLevelXp: number | null;
-  /** Includes the current week if it already qualifies. */
+  /** Includes the current week if it already qualifies on training days alone. */
   streakWeeks: number;
   /** The current week's multiplier. */
   multiplier: number;
   /** Training days so far this week. */
   weekDays: number;
+  /** Sick days marked this week on days without training. */
+  weekSickDays: number;
   /** Streak freezes banked now; a missed finished week spends one instead of breaking the streak. */
   freezes: number;
 }
@@ -59,20 +61,29 @@ interface Walk {
   streakWeeks: number;
   multiplier: number;
   weekDays: number;
+  weekSickDays: number;
   freezes: number;
   awards: Map<number, { xp: number; multiplier: number }>;
   /** Workout XP earned before each walked week began; the weekly quests gate on it. */
   xpBefore: Map<string, number>;
 }
 
-function walk(sessions: SessionXpInput[], today: string): Walk {
-  const byWeek = new Map<string, SessionXpInput[]>();
-  for (const s of sessions) {
-    const week = startOfWeek(s.localDate, 'MONDAY');
+function groupByWeek<T>(items: T[], dateOf: (item: T) => string): Map<string, T[]> {
+  const byWeek = new Map<string, T[]>();
+  for (const item of items) {
+    const week = startOfWeek(dateOf(item), 'MONDAY');
     const list = byWeek.get(week);
-    if (list) list.push(s);
-    else byWeek.set(week, [s]);
+    if (list) list.push(item);
+    else byWeek.set(week, [item]);
   }
+  return byWeek;
+}
+
+function walk(sessions: SessionXpInput[], today: string, sickDays: string[]): Walk {
+  const byWeek = groupByWeek(sessions, (s) => s.localDate);
+  const sickByWeek = groupByWeek(sickDays, (d) => d);
+  const sickIn = (week: string, trained: Set<string>) =>
+    new Set((sickByWeek.get(week) ?? []).filter((d) => !trained.has(d))).size;
 
   const awards = new Map<number, { xp: number; multiplier: number }>();
   const currentWeek = startOfWeek(today, 'MONDAY');
@@ -82,9 +93,12 @@ function walk(sessions: SessionXpInput[], today: string): Walk {
   let sinceEarn = 0;
   let freezes = 0;
   let totalXp = 0;
-  let current = { multiplier: 1, days: 0, streak: 0 };
+  // A today before every session leaves the current week outside the walk.
+  let current = { multiplier: 1, days: 0, sick: sickIn(currentWeek, new Set()), streak: 0 };
 
-  if (weeks.length === 0) return { totalXp, streakWeeks: 0, multiplier: 1, weekDays: 0, freezes, awards, xpBefore };
+  if (weeks.length === 0) {
+    return { totalXp, streakWeeks: 0, multiplier: 1, weekDays: 0, weekSickDays: current.sick, freezes, awards, xpBefore };
+  }
 
   const last = weeks[weeks.length - 1] > currentWeek ? weeks[weeks.length - 1] : currentWeek;
   for (let week = weeks[0]; week <= last; week = addWeeks(week, 1)) {
@@ -97,10 +111,13 @@ function walk(sessions: SessionXpInput[], today: string): Walk {
       totalXp += xp;
       if (s.workSets > 0) days.add(s.localDate);
     }
+    const sick = sickIn(week, days);
     const qualified = days.size >= STREAK_DAYS;
-    if (week === currentWeek) current = { multiplier, days: days.size, streak: streak + (qualified ? 1 : 0) };
+    // Sick days stand in for the missing training days: the week keeps the streak but does not add to it.
+    const held = !qualified && days.size + sick >= STREAK_DAYS;
+    if (week === currentWeek) current = { multiplier, days: days.size, sick, streak: streak + (qualified ? 1 : 0) };
     // The running week never breaks the streak or spends a freeze; only a finished week does.
-    if (week < currentWeek) {
+    if (week < currentWeek && !held) {
       if (qualified) {
         streak++;
         if (++sinceEarn >= FREEZE_EVERY_WEEKS) {
@@ -117,14 +134,19 @@ function walk(sessions: SessionXpInput[], today: string): Walk {
     }
   }
 
-  // A today before every session leaves the current week outside the walk.
-  if (currentWeek < weeks[0]) current = { multiplier: 1, days: 0, streak: 0 };
-  return { totalXp, streakWeeks: current.streak, multiplier: current.multiplier, weekDays: current.days, freezes, awards, xpBefore };
+  return {
+    totalXp, streakWeeks: current.streak, multiplier: current.multiplier, weekDays: current.days,
+    weekSickDays: current.sick, freezes, awards, xpBefore,
+  };
 }
 
-/** `bonusXp` is XP earned outside workouts (achievements); the streak multiplier does not apply to it. */
-export function computeProgress(sessions: SessionXpInput[], today: string, bonusXp = 0): Progress {
-  const w = walk(sessions, today);
+/**
+ * `bonusXp` is XP earned outside workouts (achievements); the streak multiplier does not apply to it. `sickDays` are
+ * the dates marked as sick: each counts as a training day towards a week's goal, so a week made up with them keeps
+ * the streak, but only a week of real training days lengthens it.
+ */
+export function computeProgress(sessions: SessionXpInput[], today: string, bonusXp = 0, sickDays: string[] = []): Progress {
+  const w = walk(sessions, today, sickDays);
   const totalXp = w.totalXp + bonusXp;
   const level = levelForXp(totalXp);
   return {
@@ -135,17 +157,20 @@ export function computeProgress(sessions: SessionXpInput[], today: string, bonus
     streakWeeks: w.streakWeeks,
     multiplier: w.multiplier,
     weekDays: w.weekDays,
+    weekSickDays: w.weekSickDays,
     freezes: w.freezes,
   };
 }
 
 /** The XP one session earned, with the multiplier its week had. */
-export function sessionAward(sessions: SessionXpInput[], sessionId: number): { xp: number; multiplier: number } | null {
+export function sessionAward(
+  sessions: SessionXpInput[], sessionId: number, sickDays: string[] = [],
+): { xp: number; multiplier: number } | null {
   const last = sessions.reduce((max, s) => (s.localDate > max ? s.localDate : max), sessions[0]?.localDate ?? '');
-  return walk(sessions, last || '1970-01-05').awards.get(sessionId) ?? null;
+  return walk(sessions, last || '1970-01-05', sickDays).awards.get(sessionId) ?? null;
 }
 
 /** Workout-only XP before each week from the first session to the current one; no achievement or quest XP. */
-export function workoutXpBeforeWeeks(sessions: SessionXpInput[], today: string): Map<string, number> {
-  return walk(sessions, today).xpBefore;
+export function workoutXpBeforeWeeks(sessions: SessionXpInput[], today: string, sickDays: string[] = []): Map<string, number> {
+  return walk(sessions, today, sickDays).xpBefore;
 }

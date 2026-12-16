@@ -79,3 +79,6 @@ export const SCHEMA_V5: string[] = [
     '(SELECT MIN(s.program_id) FROM program_slot s WHERE s.template_id = workout_session.template_id ' +
     'GROUP BY s.template_id HAVING COUNT(DISTINCT s.program_id) = 1)) WHERE `template_id` IS NOT NULL',
 ];
+
+// Migration 6: sick days, one row per marked date; each counts as a training day towards a week's streak goal.
+export const SCHEMA_V6: string[] = ['CREATE TABLE IF NOT EXISTS `sick_day` (`local_date` TEXT PRIMARY KEY NOT NULL)'];

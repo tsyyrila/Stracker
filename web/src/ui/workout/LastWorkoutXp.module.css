@@ -1,0 +1,37 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(100% - 32px);
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius);
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gain {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.totals {
+  font-size: 13px;
+}
+
+.detail {
+  color: var(--on-surface-faint);
+  font-size: 11px;
+}

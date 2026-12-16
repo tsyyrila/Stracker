@@ -54,3 +54,10 @@ button.day::after {
 .grow {
   flex: 1;
 }
+
+/* A sick day stands in for a training day, so it is marked but not filled like one. */
+.sick {
+  background: repeating-linear-gradient(-45deg, var(--surface-variant) 0 4px, transparent 4px 8px);
+  border: 1px dashed var(--on-surface-faint);
+  color: var(--on-surface-variant);
+}

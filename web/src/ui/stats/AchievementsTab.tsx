@@ -31,7 +31,7 @@ export function AchievementsTab() {
     [],
   );
   const progress = useLiveQuery(
-    ['workout_session', 'set_entry', 'session_exercise', 'exercise', 'bodyweight_entry'],
+    ['workout_session', 'set_entry', 'session_exercise', 'exercise', 'bodyweight_entry', 'sick_day'],
     () => api.progress.getProgress(),
     [],
   );

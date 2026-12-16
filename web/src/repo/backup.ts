@@ -79,7 +79,7 @@ function readPlans(
 
 function readHistory(
   db: Db,
-): Pick<BackupRows, 'sessions' | 'sessionExercises' | 'sets' | 'bodyweightEntries'> {
+): Pick<BackupRows, 'sessions' | 'sessionExercises' | 'sets' | 'bodyweightEntries' | 'sickDays'> {
   return {
     sessions: selectAll<{
       id: number; template_id: number | null; program_id: number | null; started_at: number; finished_at: number | null;
@@ -109,6 +109,7 @@ function readHistory(
     }>(db, 'bodyweight_entry').map((r) => ({
       id: r.id, localDate: r.local_date, measuredAt: r.measured_at, weightKg: r.weight_kg, note: r.note,
     })),
+    sickDays: selectAll<{ local_date: string }>(db, 'sick_day', 'local_date').map((r) => r.local_date),
   };
 }
 
@@ -119,7 +120,7 @@ function readRows(db: Db): BackupRows {
 // Children before parents so restrict foreign keys never fire.
 const DELETE_ORDER = [
   'set_entry', 'session_exercise', 'workout_session', 'program_max', 'program_week', 'program_slot', 'template_set', 'template_exercise',
-  'workout_template', 'program', 'exercise_muscle', 'exercise', 'muscle_group', 'bodyweight_entry',
+  'workout_template', 'program', 'exercise_muscle', 'exercise', 'muscle_group', 'bodyweight_entry', 'sick_day',
 ];
 
 function insertAll<T>(db: Db, sql: string, rows: T[], params: (r: T) => unknown[]): void {
@@ -170,6 +171,7 @@ function writeRows(db: Db, rows: BackupRows): void {
       r.amrap, r.rpeTarget, r.optional, r.repsMin]);
   insertAll(db, 'INSERT INTO bodyweight_entry (id, local_date, measured_at, weight_kg, note) VALUES (?, ?, ?, ?, ?)',
     rows.bodyweightEntries, (r) => [r.id, r.localDate, r.measuredAt, r.weightKg, r.note]);
+  insertAll(db, 'INSERT INTO sick_day (local_date) VALUES (?)', rows.sickDays, (d) => [d]);
 }
 
 /** The backup file as JSON text, built in one transaction; records the export time in the settings. */

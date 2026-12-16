@@ -4,7 +4,8 @@ import type { TrackedDb } from '../../src/db/sqlite';
 import { addDays, startOfWeek, todayLocal } from '../../src/domain/dates';
 import { exportBackup, importBackup } from '../../src/repo/backup';
 import { listExercises } from '../../src/repo/library';
-import { getProgress, getSessionAward } from '../../src/repo/progress';
+import { getLastWorkoutXp, getProgress, getSessionAward } from '../../src/repo/progress';
+import { listSickDays, setSickDay } from '../../src/repo/sickDays';
 
 let db: TrackedDb;
 beforeEach(async () => {
@@ -74,7 +75,7 @@ describe('getSessionAward', () => {
   it('returns the award for one session', () => {
     const id = session(work(10));
     expect(getSessionAward(id)).toEqual({
-      xp: 100, multiplier: 1, level: 2, leveledUp: true, achievements: [], milestones: [], quests: [], levelBefore: 1, levelAfter: 2,
+      xp: 100, multiplier: 1, level: 2, leveledUp: true, achievements: [], milestones: [], quests: [], levelBefore: 1, levelAfter: 2, xpBefore: 0, xpAfter: 100,
     });
   });
 
@@ -82,7 +83,7 @@ describe('getSessionAward', () => {
     session(work(20));
     const id = session(work(1));
     expect(getSessionAward(id)).toEqual({
-      xp: 55, multiplier: 1, level: 3, leveledUp: true, achievements: [], milestones: [], quests: [], levelBefore: 2, levelAfter: 3,
+      xp: 55, multiplier: 1, level: 3, leveledUp: true, achievements: [], milestones: [], quests: [], levelBefore: 2, levelAfter: 3, xpBefore: 150, xpAfter: 205,
     });
   });
 
@@ -90,7 +91,7 @@ describe('getSessionAward', () => {
     session(work(10));
     const id = session([{ warmup: true }]);
     expect(getSessionAward(id)).toEqual({
-      xp: 0, multiplier: 1, level: 2, leveledUp: false, achievements: [], milestones: [], quests: [], levelBefore: 2, levelAfter: 2,
+      xp: 0, multiplier: 1, level: 2, leveledUp: false, achievements: [], milestones: [], quests: [], levelBefore: 2, levelAfter: 2, xpBefore: 100, xpAfter: 100,
     });
   });
 
@@ -132,5 +133,56 @@ describe('backup restore', () => {
     expect(getProgress().totalXp).toBe(0);
     importBackup(text);
     expect(getProgress()).toEqual(before);
+  });
+});
+
+describe('sick days', () => {
+  const monday = () => startOfWeek(todayLocal(), 'MONDAY');
+
+  it('marks, lists and clears a day; a future day is refused', () => {
+    const today = todayLocal();
+    setSickDay(today, true);
+    setSickDay(today, true);
+    expect(listSickDays()).toEqual([today]);
+    setSickDay(today, false);
+    expect(listSickDays()).toEqual([]);
+    expect(() => setSickDay(addDays(today, 1), true)).toThrow('future');
+    expect(() => setSickDay('2026-02-30', true)).toThrow('Invalid date');
+  });
+
+  it('keeps the streak through a week of sick days without lengthening it', () => {
+    for (let w = 2; w <= 3; w++) for (let d = 0; d < 4; d++) session(work(1), { date: addDays(monday(), -7 * w + d) });
+    expect(getProgress().streakWeeks).toBe(0);
+    for (let d = 0; d < 4; d++) setSickDay(addDays(monday(), -7 + d), true);
+    expect(getProgress().streakWeeks).toBe(2);
+  });
+
+  it('reports this week\'s sick days', () => {
+    setSickDay(todayLocal(), true);
+    expect(getProgress().weekSickDays).toBe(1);
+  });
+
+  it('survives a backup restore', async () => {
+    setSickDay(todayLocal(), true);
+    const text = exportBackup();
+    db = await openMemoryDb();
+    importBackup(text);
+    expect(listSickDays()).toEqual([todayLocal()]);
+  });
+});
+
+describe('getLastWorkoutXp', () => {
+  it('is null without finished workouts', () => {
+    session(work(3), { finished: false });
+    expect(getLastWorkoutXp()).toBeNull();
+  });
+
+  it('gives the most recently finished workout with the total before and after it', () => {
+    session(work(10));
+    const id = session([{ kg: 100 }]);
+    db.run('UPDATE workout_session SET finished_at = 3000 WHERE id = ?', [id]);
+    expect(getLastWorkoutXp()).toMatchObject({
+      sessionId: id, title: 'Freestyle', xp: 55, xpBefore: 100, xpAfter: 100 + 55 + 250 + 3000, levelBefore: 2, levelAfter: 9,
+    });
   });
 });

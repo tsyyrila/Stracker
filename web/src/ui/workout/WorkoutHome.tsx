@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { todayLocal } from '../../domain/dates';
 import { api } from '../../db/client';
 import { DEFAULT_SETTINGS } from '../../db/types';
 import { classNames } from '../common/classNames';
@@ -7,6 +8,7 @@ import { LogLabel } from '../common/LogLabel';
 import { MainActions } from '../common/MainActions';
 import { QuietButton } from '../common/QuietButton';
 import { SearchPicker } from '../common/SearchPicker';
+import { attempt, showToast } from '../common/toast';
 import { TopBar } from '../common/TopBar';
 import { useLiveQuery } from '../hooks/useLiveQuery';
 import { useSettings } from '../hooks/useSettings';
@@ -20,14 +22,21 @@ import { NextTemplate } from './NextTemplate';
 import { RestartSheet } from './RestartSheet';
 import { UpdateOneRmsSheet } from './UpdateOneRmsSheet';
 import { QuestsCard } from './QuestsCard';
+import { LastWorkoutXp } from './LastWorkoutXp';
+import { CalendarSheet } from '../stats/CalendarSheet';
 import { WeekProgress } from './WeekProgress';
 import styles from './WorkoutHome.module.css';
+
+const PROGRESS_TABLES = [
+  'workout_session', 'session_exercise', 'set_entry', 'exercise', 'exercise_muscle', 'bodyweight_entry', 'sick_day',
+] as const;
 
 /** Workout tab without a session in progress: the week strip, the template offered next, other templates, freestyle. */
 export function WorkoutHome() {
   const home = useLiveQuery(['program', 'program_slot', 'workout_template'], () => api.sessions.getHome(), []);
-  const week = useLiveQuery(['workout_session', 'workout_template', 'setting'], () => api.sessions.getWeek(), []);
-  const progress = useLiveQuery(['workout_session', 'session_exercise', 'set_entry', 'exercise', 'exercise_muscle', 'bodyweight_entry'], () => api.progress.getProgress(), []);
+  const week = useLiveQuery(['workout_session', 'workout_template', 'setting', 'sick_day'], () => api.sessions.getWeek(), []);
+  const progress = useLiveQuery(PROGRESS_TABLES, () => api.progress.getProgress(), []);
+  const lastWorkout = useLiveQuery(PROGRESS_TABLES, () => api.progress.getLastWorkoutXp(), []);
   const unit = useSettings()?.unit ?? DEFAULT_SETTINGS.unit;
   const [choosing, setChoosing] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -35,6 +44,9 @@ export function WorkoutHome() {
   const [dayOpen, setDayOpen] = useState(false);
   // Kept after the sheet closes so its title and rows stay while it slides out.
   const [chosenDay, setChosenDay] = useState<WeekDay | null>(null);
+  const [sickOpen, setSickOpen] = useState(false);
+  const [sickDay, setSickDay] = useState<WeekDay | null>(null);
+  const [pickingSickDay, setPickingSickDay] = useState(false);
 
   function openDay(day: WeekDay) {
     if (day.sessions.length === 1) {
@@ -43,6 +55,22 @@ export function WorkoutHome() {
     }
     setChosenDay(day);
     setDayOpen(true);
+  }
+
+  function openSickDay(day: WeekDay) {
+    setSickDay(day);
+    setSickOpen(true);
+  }
+
+  async function toggleSickDay(date: string, sick: boolean) {
+    const done = await attempt(() => api.sickDays.setSickDay(date, sick).then(() => true));
+    if (done) showToast(sick ? `${shortDate(date)} marked as a sick day` : `Sick day removed from ${shortDate(date)}`);
+  }
+
+  // Days outside the current week are picked from a calendar; picking a marked day clears it.
+  async function pickSickDay(date: string) {
+    const marked = await attempt(() => api.sickDays.listSickDays());
+    if (marked) await toggleSickDay(date, !marked.includes(date));
   }
 
   // With nothing to choose from, the button leads to where workouts are made.
@@ -60,7 +88,9 @@ export function WorkoutHome() {
             <WeekProgress progress={progress}>
               <div className={styles.week}>
                 {(week ?? []).map((day) => {
-                  const className = classNames(styles.day, day.trained && styles.trained, day.today && styles.today);
+                  const className = classNames(
+                    styles.day, day.trained && styles.trained, day.today && styles.today, !day.trained && day.sick && styles.sick,
+                  );
                   return day.trained ? (
                     <button
                       key={day.date}
@@ -68,6 +98,16 @@ export function WorkoutHome() {
                       className={className}
                       aria-label={`${day.date}, show workout`}
                       onClick={() => openDay(day)}
+                    >
+                      {narrowWeekday(day.date)}
+                    </button>
+                  ) : !day.future ? (
+                    <button
+                      key={day.date}
+                      type="button"
+                      className={className}
+                      aria-label={day.sick ? `${day.date}, sick day` : `${day.date}, mark as sick day`}
+                      onClick={() => openSickDay(day)}
                     >
                       {narrowWeekday(day.date)}
                     </button>
@@ -79,7 +119,27 @@ export function WorkoutHome() {
                 })}
               </div>
             </WeekProgress>
+            {lastWorkout && <LastWorkoutXp last={lastWorkout} />}
             <QuestsCard level={progress.level} />
+            <ActionSheet
+              open={sickOpen}
+              title={sickDay ? shortDate(sickDay.date) : ''}
+              actions={[
+                sickDay?.sick
+                  ? { label: 'Remove sick day', onClick: () => void toggleSickDay(sickDay.date, false), danger: true }
+                  : { label: 'Mark as sick day', onClick: () => sickDay && void toggleSickDay(sickDay.date, true) },
+                { label: 'Another day…', onClick: () => setPickingSickDay(true) },
+              ]}
+              onClose={() => setSickOpen(false)}
+            />
+            <CalendarSheet
+              open={pickingSickDay}
+              title="Mark or clear a sick day"
+              value={todayLocal()}
+              max={todayLocal()}
+              onPick={(date) => void pickSickDay(date)}
+              onClose={() => setPickingSickDay(false)}
+            />
             <ActionSheet
               open={dayOpen}
               title={chosenDay ? shortDate(chosenDay.date) : ''}

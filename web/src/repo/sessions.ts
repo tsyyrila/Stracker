@@ -75,6 +75,10 @@ export interface WeekDay {
   date: string;
   trained: boolean;
   today: boolean;
+  /** Marked as a sick day. */
+  sick: boolean;
+  /** After today. */
+  future: boolean;
   /** Finished sessions of the day, oldest first. */
   sessions: WeekSession[];
 }
@@ -639,9 +643,14 @@ export function getWeek(): WeekDay[] {
     list.push({ id: r.id, title: r.name ?? 'Freestyle', startedAt: r.started_at, finishedAt: r.finished_at });
     byDate.set(r.local_date, list);
   }
+  const sick = new Set(
+    getDb()
+      .all<{ local_date: string }>('SELECT local_date FROM sick_day WHERE local_date BETWEEN ? AND ?', [start, addDays(start, 6)])
+      .map((r) => r.local_date),
+  );
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(start, i);
     const sessions = byDate.get(date) ?? [];
-    return { date, trained: sessions.length > 0, today: date === today, sessions };
+    return { date, trained: sessions.length > 0, today: date === today, sick: sick.has(date), future: date > today, sessions };
   });
 }

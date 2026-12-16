@@ -15,7 +15,7 @@ interface QuestsCardProps {
 /** This week's quests; renders nothing below the quest level, and a note while workout XP alone has not reached it. */
 export function QuestsCard({ level }: QuestsCardProps) {
   const week = useLiveQuery(
-    ['workout_session', 'session_exercise', 'set_entry', 'exercise', 'exercise_muscle', 'bodyweight_entry'],
+    ['workout_session', 'session_exercise', 'set_entry', 'exercise', 'exercise_muscle', 'bodyweight_entry', 'sick_day'],
     () => api.quests.getWeekQuests(),
     [],
   );

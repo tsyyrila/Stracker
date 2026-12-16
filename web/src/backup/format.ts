@@ -9,7 +9,7 @@ import { guessExerciseType } from '../domain/exerciseType';
 import { FINISH_IDS, OUTFIT_IDS, THEME_IDS, TITLE_IDS } from '../domain/rewards';
 
 export const BACKUP_FORMAT = 'stracker-backup';
-export const CURRENT_BACKUP_SCHEMA = 5;
+export const CURRENT_BACKUP_SCHEMA = 6;
 
 export type BackupSettings = Omit<Settings, 'lastBackupAt'>;
 
@@ -35,6 +35,8 @@ export interface BackupFile {
   sessionExercises: SessionExercise[];
   sets: SetEntry[];
   bodyweightEntries: BackupBodyweight[];
+  /** Dates marked as sick days. */
+  sickDays: string[];
 }
 
 // The same data as database rows: instants as epoch milliseconds.
@@ -53,6 +55,7 @@ export interface BackupRows {
   sessionExercises: SessionExercise[];
   sets: SetEntry[];
   bodyweightEntries: BodyweightEntry[];
+  sickDays: string[];
 }
 
 export interface ParsedBackup {
@@ -109,6 +112,14 @@ function list<T>(file: Obj, key: string, row: (o: Obj, path: string) => T): T[] 
     if (!isObj(item)) bad(`${key}[${i}]`, 'must be an object');
     return row(item, `${key}[${i}]`);
   });
+}
+
+// Files before schema 6 have no sick days, so a missing list is empty.
+function dateList(file: Obj, key: string): string[] {
+  const v = file[key];
+  if (v === undefined) return [];
+  if (!Array.isArray(v)) bad(key, 'must be a list');
+  return v.map((item, i) => asDate(item) ?? bad(`${key}[${i}]`, DATE_TEXT));
 }
 
 const id = (o: Obj, p: string) => req(o, 'id', p, asInt, 'must be an integer');
@@ -284,6 +295,7 @@ function decode(f: Obj): BackupFile {
     sessionExercises: list(f, 'sessionExercises', decodeSessionExercise),
     sets: list(f, 'sets', decodeSet),
     bodyweightEntries: list(f, 'bodyweightEntries', decodeBodyweight),
+    sickDays: dateList(f, 'sickDays'),
   };
 }
 
@@ -319,6 +331,8 @@ function upgrade(file: BackupFile): BackupFile {
   // v3 -> v4 only added fields and the program maxes list, which have decode defaults.
   if (f.schemaVersion < 4) f = { ...f, schemaVersion: 4 };
   if (f.schemaVersion < 5) f = upgradeV4ToV5(f);
+  // v5 -> v6 only added the sick days list, which decodes to empty.
+  if (f.schemaVersion < 6) f = { ...f, schemaVersion: 6 };
   return f;
 }
 
@@ -432,6 +446,7 @@ function validateSingletons(f: BackupFile): void {
   if (f.programs.filter((p) => p.active).length > 1) fail('more than one active program');
   const dates = f.bodyweightEntries.map((e) => e.localDate);
   if (new Set(dates).size !== dates.length) fail('two bodyweight entries on one day');
+  if (new Set(f.sickDays).size !== f.sickDays.length) fail('a sick day listed twice');
 }
 
 function validate(f: BackupFile): void {
@@ -512,6 +527,7 @@ export function rowsToBackup(
     sessionExercises: rows.sessionExercises,
     sets: rows.sets,
     bodyweightEntries: rows.bodyweightEntries.map((e) => ({ ...e, measuredAt: new Date(e.measuredAt).toISOString() })),
+    sickDays: rows.sickDays,
   };
 }
 
@@ -537,6 +553,7 @@ export function backupToRows(file: BackupFile): ParsedBackup {
       sessionExercises: file.sessionExercises,
       sets: file.sets,
       bodyweightEntries: file.bodyweightEntries.map((e) => ({ ...e, measuredAt: Date.parse(e.measuredAt) })),
+      sickDays: file.sickDays,
     },
   };
 }

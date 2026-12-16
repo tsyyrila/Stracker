@@ -93,6 +93,7 @@ const rows: BackupRows = {
     },
   ],
   bodyweightEntries: [{ id: 1, localDate: '2026-01-01', measuredAt: 1_767_240_000_000, weightKg: 80.4, note: null }],
+  sickDays: ['2026-01-05'],
 };
 
 const settings = { ...DEFAULT_SETTINGS, unit: 'LB' as const, defaultRestSeconds: 90 };
@@ -112,7 +113,7 @@ describe('backup format', () => {
 
   it('v1 decodes with defaults', () => {
     const f = parseBackup(v1);
-    expect(f.schemaVersion).toBe(5);
+    expect(f.schemaVersion).toBe(6);
     expect(f.settings.defaultRestSeconds).toBe(120);
     expect(f.settings.restTimerEnabled).toBe(true);
     expect(f.templateExercises[0].restSeconds).toBeNull();
@@ -125,7 +126,7 @@ describe('backup format', () => {
 
   it('v3 decodes with the later defaults', () => {
     const f = parseBackup(v3);
-    expect(f.schemaVersion).toBe(5);
+    expect(f.schemaVersion).toBe(6);
     expect(f.programs[0]).toMatchObject({ kind: 'ROTATION', trainingMaxPercent: 100, notes: '' });
     expect(f.programSlots[0]).toMatchObject({ week: null, label: null });
     expect(f.templates[0].programId).toBeNull();
@@ -140,7 +141,7 @@ describe('backup format', () => {
 
   it('v2 gets exercise types from names', () => {
     const f = parseBackup(v2);
-    expect(f.schemaVersion).toBe(5);
+    expect(f.schemaVersion).toBe(6);
     expect(f.exercises.map((e) => e.type)).toEqual(['COMPOUND', 'ISOLATION']);
   });
 
@@ -198,7 +199,7 @@ describe('backup format', () => {
   });
 
   it('rejects a newer schema', () => {
-    expect(() => parseBackup(broken((f) => (f.schemaVersion = 6)))).toThrow(/newer app version/);
+    expect(() => parseBackup(broken((f) => (f.schemaVersion = 7)))).toThrow(/newer app version/);
   });
 
   it('rejects wrong format, bad JSON and unknown schema', () => {
@@ -220,6 +221,12 @@ describe('backup format', () => {
     expect(() => parseBackup(broken((f) => f.bodyweightEntries.push({ ...f.bodyweightEntries[0], id: 2 })))).toThrow(
       /two bodyweight entries/,
     );
+    expect(() => parseBackup(broken((f) => f.sickDays.push(f.sickDays[0])))).toThrow(/sick day listed twice/);
+    expect(() => parseBackup(broken((f) => (f.sickDays[0] = '5.1.2026')))).toThrow(/sickDays\[0\]/);
+  });
+
+  it('gives a file before schema 6 no sick days', () => {
+    expect(parseBackup(v3).sickDays).toEqual([]);
   });
 
   it('names the path of a bad field', () => {

@@ -21,12 +21,15 @@ interface WeekProgressProps {
 
 /** The week strip framed as the streak goal: days this week and the streak above, goal segments and level below. */
 export function WeekProgress({ progress, children }: WeekProgressProps) {
-  const { weekDays, streakWeeks, multiplier, level, totalXp, levelStartXp, nextLevelXp, freezes } = progress;
+  const { weekDays, weekSickDays, streakWeeks, multiplier, level, totalXp, levelStartXp, nextLevelXp, freezes } = progress;
   const settings = useSettings() ?? DEFAULT_SETTINGS;
   const equipped = resolveEquipped(settings, level);
   const titleName = REWARDS.find((r) => r.kind === 'title' && r.ref === equipped.title)?.name ?? '';
   const next = nextRewardLevel(level);
   const done = Math.min(weekDays, STREAK_DAYS);
+  // Sick days fill the segments after the training days.
+  const covered = Math.min(weekDays + weekSickDays, STREAK_DAYS);
+  const held = weekDays < STREAK_DAYS && covered >= STREAK_DAYS;
   const fraction = nextLevelXp === null ? 1 : (totalXp - levelStartXp) / (nextLevelXp - levelStartXp);
 
   return (
@@ -34,6 +37,8 @@ export function WeekProgress({ progress, children }: WeekProgressProps) {
       <div className={styles.row}>
         <LogLabel>
           This week <MonoText text={`${weekDays}/${STREAK_DAYS}`} />
+          {weekSickDays > 0 && <MonoText text={` +${weekSickDays} sick`} className={styles.sickText} />}
+          {held && ' · streak kept'}
         </LogLabel>
         <span className={classNames(styles.streak, streakWeeks > 0 && styles.active)}>
           <Icon name="flame" size={14} />
@@ -49,10 +54,13 @@ export function WeekProgress({ progress, children }: WeekProgressProps) {
         <div
           className={styles.goal}
           role="img"
-          aria-label={`${done} of ${STREAK_DAYS} training days this week`}
+          aria-label={`${done} of ${STREAK_DAYS} training days this week${covered > done ? `, ${covered - done} made up by sick days` : ''}`}
         >
           {Array.from({ length: STREAK_DAYS }, (_, i) => (
-            <span key={i} className={classNames(styles.segment, i < done && styles.filled)} />
+            <span
+              key={i}
+              className={classNames(styles.segment, i < done && styles.filled, i >= done && i < covered && styles.sick)}
+            />
           ))}
         </div>
       </div>

@@ -74,7 +74,7 @@ export function AppShell() {
   useScrollRestoration(main);
   const settings = useSettings();
   const progress = useLiveQuery(
-    ['workout_session', 'set_entry', 'session_exercise', 'exercise', 'exercise_muscle', 'bodyweight_entry'],
+    ['workout_session', 'set_entry', 'session_exercise', 'exercise', 'exercise_muscle', 'bodyweight_entry', 'sick_day'],
     () => api.progress.getProgress(),
     [],
   );

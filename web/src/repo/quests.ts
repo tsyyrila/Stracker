@@ -5,6 +5,7 @@ import {
   QUESTS_START, questsUnlocked, weekQuests, type Quest, type QuestExercise, type QuestSet,
 } from '../domain/quests';
 import { listAllMappings, listExercises } from './library';
+import { listSickDays } from './sickDays';
 
 export interface WeekQuests { weekStart: string; unlocked: boolean; quests: Quest[] }
 
@@ -31,6 +32,7 @@ interface QuestData {
   sets: SessionSet[];
   exercises: Map<number, QuestExercise>;
   bodyweightDates: string[];
+  sickDays: string[];
 }
 
 function loadData(): QuestData {
@@ -55,12 +57,12 @@ function loadData(): QuestData {
     listExercises(true).map((e) => [e.id, { name: e.name, primaryMuscles: primary.get(e.id) ?? [] }]),
   );
   const bodyweightDates = db.all<{ local_date: string }>('SELECT local_date FROM bodyweight_entry').map((r) => r.local_date);
-  return { sessions: finishedSessions(), sets, exercises, bodyweightDates };
+  return { sessions: finishedSessions(), sets, exercises, bodyweightDates, sickDays: listSickDays() };
 }
 
 /** Every quest of every eligible week, the finished ones marked; weeks before the quests began are skipped. */
 function evaluate(data: QuestData, today: string): DoneQuest[] {
-  const xpBefore = workoutXpBeforeWeeks(data.sessions, today);
+  const xpBefore = workoutXpBeforeWeeks(data.sessions, today, data.sickDays);
   const result: DoneQuest[] = [];
   for (const [weekStart, xp] of [...xpBefore].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     if (weekStart < QUESTS_START || !questsUnlocked(weekStart, xp)) continue;
@@ -75,7 +77,7 @@ export function getWeekQuests(): WeekQuests {
   const today = todayLocal();
   const weekStart = startOfWeek(today, 'MONDAY');
   const data = loadData();
-  const xp = workoutXpBeforeWeeks(data.sessions, today).get(weekStart) ?? 0;
+  const xp = workoutXpBeforeWeeks(data.sessions, today, data.sickDays).get(weekStart) ?? 0;
   if (!questsUnlocked(weekStart, xp)) return { weekStart, unlocked: false, quests: [] };
   return { weekStart, unlocked: true, quests: weekQuests({ weekStart, ...data }) };
 }

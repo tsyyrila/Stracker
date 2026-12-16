@@ -61,4 +61,4 @@ export const DEFAULT_SETTINGS: Settings = {
 export type TableName =
   | 'muscle_group' | 'exercise' | 'exercise_muscle' | 'workout_template' | 'template_exercise'
   | 'template_set' | 'program' | 'program_slot' | 'program_max' | 'program_week' | 'workout_session' | 'session_exercise'
-  | 'set_entry' | 'bodyweight_entry' | 'setting';
+  | 'set_entry' | 'bodyweight_entry' | 'setting' | 'sick_day';

@@ -24,6 +24,8 @@ Stracker is a personal web app for logging strength training: program design, wo
   one
 - Level rewards every few levels from 1 to 100: titles, squirrel outfits, metal finishes, themes, bonus views, advanced
   default programs and, from level 12, three weekly quests. Streak freezes and lifetime milestones apply to everyone
+- Sick days, marked on the Workout tab, which stand in for training days toward the weekly streak goal, and the XP the
+  last workout earned, from the total before it to the total after, on the Workout tab
 - User-editable exercise library and muscle library, with muscle targeting per exercise
 - Settings: highlight color (the app is always kg and Monday-first)
 - Backup export and import, and workout import from CSV
@@ -72,9 +74,10 @@ Domain        domain/*: pure functions, no database or DOM
   reports an error and the app shows it.
 ## Data model
 
-The schema is five migrations in `db/schema.ts`: migration 1 is the original schema, frozen, migration 2 adds
+The schema is six migrations in `db/schema.ts`: migration 1 is the original schema, frozen, migration 2 adds
 block programs, set prescriptions and program-owned templates, migration 3 resets the stored unit and week start to
-KG and Monday, migration 4 fixes the training max at 100% and migration 5 adds the program of a session. `PRAGMA user_version` holds the migration number.
+KG and Monday, migration 4 fixes the training max at 100%, migration 5 adds the program of a session and migration 6
+adds the `sick_day` table. `PRAGMA user_version` holds the migration number.
 Migrations are append-only and never drop user data; a database from a newer app is refused.
 
 ```mermaid
@@ -209,7 +212,8 @@ erDiagram
   }
 ```
 
-Settings are key/value rows in a `setting` table, outside the diagram.
+Settings are key/value rows in a `setting` table, outside the diagram. Sick days are one `sick_day` row per marked
+date (`local_date`, the primary key), also outside it and with no foreign keys.
 
 ### Rules
 
@@ -384,6 +388,17 @@ each with five weights in the tiers bronze, silver, gold, titanium and purple:
 - **Streak freezes.** Each 8 finished weeks with training on 4 or more days bank a freeze, at most 2. A finished week
   without that spends a freeze instead of breaking the streak; with none banked the streak resets, and the 8-week count
   starts again. The running week never spends one. Progress reports the freezes banked.
+- **Sick days.** A date marked as a sick day (`repo/sickDays.ts`, today or earlier) counts as one training day toward
+  the week's 4; a sick day on a date that also has training counts once. A finished week that reaches 4 only with
+  sick days, even 4 of them, keeps the streak as it was: it does not add a week, does not spend a freeze and does not
+  count toward the next one. A week with 4 training days counts as usual whatever sick days it has. The running week
+  adds to the streak only on training days. Progress reports this week's sick days, the Workout tab stripes them in
+  the week strip and the goal segments, and a tap on a day without training marks or clears it ("Another day…" opens
+  a calendar for earlier weeks). Sick days change no XP directly, only the streak multiplier of later weeks.
+- **Last workout XP.** Under the level, the Workout tab shows the most recently finished workout: the XP it earned in
+  all (workout, achievements, milestones and quests, as on Finish), the total XP before and after it, any level change,
+  and the week's multiplier (`getLastWorkoutXp` in `repo/progress.ts`). "Before" is the current total less what the
+  workout earned. A tap opens the workout in History.
 - **Weekly quests** open at level 12, counting only the workout XP earned before the week, and only for weeks starting
   on or after 2026-12-14. Each week has three quests, picked from the pool below by a hash of the week's start date.
   Their targets come from earlier sets only, so they do not change while the week runs. Progress uses
@@ -482,7 +497,7 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
 ```json
 {
   "format": "stracker-backup",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "exportedAt": "2026-12-12T10:15:00Z",
   "settings": {
     "unit": "KG",
@@ -509,7 +524,8 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
   "sessions": [],
   "sessionExercises": [],
   "sets": [],
-  "bodyweightEntries": []
+  "bodyweightEntries": [],
+  "sickDays": []
 }
 ```
 
@@ -519,9 +535,11 @@ One JSON file named `stracker-backup-YYYY-MM-DD.json`:
   takes the defaults.
 - Weights are always in kg, instants in UTC ISO 8601, dates as `YYYY-MM-DD`.
 - `schemaVersion` is the format number, `CURRENT_BACKUP_SCHEMA` in `backup/format.ts`, and is separate from the
-  database migration number. The app writes format 5 and reads formats 1 to 5. Format 2 added the rest fields,
+  database migration number. The app writes format 6 and reads formats 1 to 6. Format 2 added the rest fields,
   format 3 the exercise type (older files get it from the exercise name), format 4 block programs and set
-  prescriptions and format 5 the bodyweight type and the program of a session (older files get it from the workout); fields a file lacks take their defaults. A newer file is refused.
+  prescriptions, format 5 the bodyweight type and the program of a session (older files get it from the workout) and
+  format 6 the sick days, a list of dates (older files have none); fields a file lacks take their defaults. A newer
+  file is refused.
 - Import replaces all data after a confirmation; it does not merge. The default programs and workouts are not part
   of the data, so an import neither removes nor duplicates them. The file is validated in full (shapes,
   unique names, references, at most one session in progress and one active program) before anything is written, and
@@ -571,7 +589,7 @@ add button, and adding opens the new program or workout for editing.
 
 | Screen | Purpose |
 |---|---|
-| Workout | A strip of the current week with trained days filled, a tap opens that day's workout; offers the next workout of the active program (for a block, "Week 3 · Day 2") with its exercises and sets in a rounded panel, and Skip, a line summarising the last session of that workout, Choose a workout, which lists the others, and freestyle; the started workout has every planned set filled in and is fully editable, with an elapsed-time clock in the top bar; a completed block offers Update 1RMs and Restart |
+| Workout | A strip of the current week with trained days filled, a tap opens that day's workout and a tap on a day without training marks or clears a sick day; the last workout's XP, from the total before to the total after; offers the next workout of the active program (for a block, "Week 3 · Day 2") with its exercises and sets in a rounded panel, and Skip, a line summarising the last session of that workout, Choose a workout, which lists the others, and freestyle; the started workout has every planned set filled in and is fully editable, with an elapsed-time clock in the top bar; a completed block offers Update 1RMs and Restart |
 | History | Sessions grouped by year, years collapsed until tapped, each row with date, workout, its program when it was part of one, set count and volume; session detail, read-only with minutes, sets and volume tiles, and an edit mode for changing or deleting past sessions |
 | Programs | Two tabs. Training cycle lists the programs (training cycles and blocks) with the active one marked, a + that asks for the kind, and a collapsed Default programs section. Workouts lists the saved workouts with a Show archived chip and a collapsed Default workouts section |
 | Programs – training cycle | Ordered list of workouts with the next one marked; add, remove, reorder; notes; planned sets per muscle for one full cycle; planned tonnage per lift, with lifts switched on and off from the legend |

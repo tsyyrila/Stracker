@@ -209,3 +209,43 @@ describe('workout xp before each week', () => {
     expect(workoutXpBeforeWeeks([], MON).size).toBe(0);
   });
 });
+
+describe('sick days', () => {
+  const sick = (week: number, ...weekdays: number[]) => weekdays.map((d) => day(week, d));
+
+  it('keep the streak when sick days make up the four days, but do not add to it', () => {
+    const sessions = [...qualifiedWeek(0), ...qualifiedWeek(1), s(day(2, 0)), s(day(2, 1))];
+    expect(computeProgress(sessions, day(3, 0)).streakWeeks).toBe(0);
+    const p = computeProgress(sessions, day(3, 0), 0, sick(2, 4, 5));
+    expect(p.streakWeeks).toBe(2);
+    expect(p.multiplier).toBeCloseTo(1.2);
+  });
+
+  it('hold the streak through a week of four sick days', () => {
+    const sessions = [...qualifiedWeek(0), ...qualifiedWeek(2)];
+    expect(computeProgress(sessions, day(3, 0), 0, sick(1, 0, 1, 2, 3)).streakWeeks).toBe(2);
+  });
+
+  it('do not hold a week that is still short with them', () => {
+    const sessions = [...qualifiedWeek(0), s(day(1, 0))];
+    expect(computeProgress(sessions, day(2, 0), 0, sick(1, 1, 2)).streakWeeks).toBe(0);
+  });
+
+  it('count once on a day that also has training, and never spend a freeze', () => {
+    const weeks8 = Array.from({ length: 8 }, (_, w) => qualifiedWeek(w)).flat();
+    const short = [s(day(8, 0)), s(day(8, 1)), s(day(8, 2))];
+    expect(computeProgress([...weeks8, ...short], day(9, 0), 0, sick(8, 0)).freezes).toBe(0);
+    const p = computeProgress([...weeks8, ...short], day(9, 0), 0, sick(8, 3));
+    expect(p).toMatchObject({ streakWeeks: 8, freezes: 1 });
+  });
+
+  it('do not lengthen the running week, and are reported for it', () => {
+    const sessions = [...qualifiedWeek(0), s(day(1, 0)), s(day(1, 1))];
+    const p = computeProgress(sessions, day(1, 4), 0, sick(1, 2, 3));
+    expect(p).toMatchObject({ streakWeeks: 1, weekDays: 2, weekSickDays: 2 });
+  });
+
+  it('are reported without any sessions', () => {
+    expect(computeProgress([], MON, 0, [MON]).weekSickDays).toBe(1);
+  });
+});

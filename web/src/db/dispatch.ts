@@ -6,6 +6,7 @@ import * as programLibrary from '../repo/programLibrary';
 import * as workoutLibrary from '../repo/workoutLibrary';
 import * as sessions from '../repo/sessions';
 import * as bodyweight from '../repo/bodyweight';
+import * as sickDays from '../repo/sickDays';
 import * as progress from '../repo/progress';
 import * as quests from '../repo/quests';
 import * as achievements from '../repo/achievements';
@@ -27,6 +28,7 @@ const modules: Record<keyof Repos, object> = {
   workoutLibrary,
   sessions,
   bodyweight,
+  sickDays,
   progress,
   quests,
   achievements,

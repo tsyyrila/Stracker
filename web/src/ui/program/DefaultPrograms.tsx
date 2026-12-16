@@ -13,7 +13,7 @@ async function add(key: string) {
 /** The bundled programs; they never live in the database until added. */
 export function DefaultPrograms() {
   const items = useLiveQuery([], () => api.programLibrary.listLibraryPrograms(), []);
-  const progress = useLiveQuery(['workout_session', 'session_exercise', 'set_entry', 'exercise', 'exercise_muscle', 'bodyweight_entry'], () => api.progress.getProgress(), []);
+  const progress = useLiveQuery(['workout_session', 'session_exercise', 'set_entry', 'exercise', 'exercise_muscle', 'bodyweight_entry', 'sick_day'], () => api.progress.getProgress(), []);
   const level = progress?.level ?? 1;
   return (
     <DefaultsSection

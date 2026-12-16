@@ -43,7 +43,7 @@ export function ShareCard() {
   const svg = useRef<SVGSVGElement>(null);
   const settings = useSettings();
   const data = useLiveQuery(
-    ['workout_session', 'set_entry', 'session_exercise', 'exercise', 'bodyweight_entry'],
+    ['workout_session', 'set_entry', 'session_exercise', 'exercise', 'bodyweight_entry', 'sick_day'],
     async () => {
       const [progress, big, lifts] = await Promise.all([
         api.progress.getProgress(),
