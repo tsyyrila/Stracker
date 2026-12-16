@@ -2,17 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { addDays, dayOfWeek } from '../../src/domain/dates';
 import { xpForLevel } from '../../src/domain/progress';
 import {
-  QUESTS_LEVEL, QUESTS_START, questsUnlocked, weekQuests,
+  QUEST_SINCE, QUESTS_LEVEL, QUESTS_START, questsUnlocked, weekQuests,
   type Quest, type QuestExercise, type QuestId, type QuestInput, type QuestSet,
 } from '../../src/domain/quests';
 
 const SQUAT = 1;
 const BENCH = 2;
 const ROW = 3;
+const CALF = 4;
+const WRIST = 5;
+const CRUNCH = 6;
 const exercises = new Map<number, QuestExercise>([
   [SQUAT, { name: 'Squat', primaryMuscles: ['Quads'] }],
   [BENCH, { name: 'Bench press', primaryMuscles: ['Chest'] }],
   [ROW, { name: 'Barbell row', primaryMuscles: ['Back'] }],
+  [CALF, { name: 'Calf raise', primaryMuscles: ['calves'] }],
+  [WRIST, { name: 'Wrist curl', primaryMuscles: ['Forearms'] }],
+  [CRUNCH, { name: 'Crunch', primaryMuscles: ['Abs'] }],
 ]);
 
 const set = (localDate: string, exerciseId = SQUAT, weightKg: number | null = 50, reps = 5): QuestSet => ({
@@ -71,7 +77,22 @@ describe('picking', () => {
     for (let i = 0; i < 60; i++) for (const q of weekQuests(input(weekOf(i)))) xp.set(q.id, q.xp);
     expect(Object.fromEntries(xp)).toEqual({
       'muscle-sets': 150, weekday: 150, heavy: 250, 'five-days': 300, 'more-sets': 200, volume: 250, bodyweight: 150,
+      calves: 150, forearms: 150, abs: 200,
     });
+  });
+
+  it('keeps the draw of weeks before a quest was added', () => {
+    const late = new Set<QuestId>(Object.keys(QUEST_SINCE) as QuestId[]);
+    const old = new Map([...exercises].filter(([id]) => id <= ROW));
+    for (let i = 0; i < 20; i++) {
+      const w = weekOf(i);
+      const ids = weekQuests(input(w)).map((q) => q.id);
+      if (w < '2026-12-21') {
+        expect(ids.some((id) => late.has(id))).toBe(false);
+        expect(ids).toEqual(weekQuests({ ...input(w), exercises: old }).map((q) => q.id));
+      }
+    }
+    expect(Array.from({ length: 60 }, (_, i) => weekQuests(input(weekOf(i)))).flat().some((q) => late.has(q.id))).toBe(true);
   });
 
   it('skips templates it cannot fill and still draws three', () => {
@@ -108,6 +129,39 @@ describe('completion', () => {
     expect(done(weekStart, 'muscle-sets', times(7, () => set(weekStart, exerciseId)))).toMatchObject({ done: false, value: 7, target: 8 });
     expect(done(weekStart, 'muscle-sets', times(8, () => set(weekStart, exerciseId)))).toMatchObject({ done: true, value: 8 });
     expect(done(weekStart, 'muscle-sets', times(8, () => set(weekStart, ROW))).done).toBe(false);
+  });
+
+  it.each([
+    ['calves', CALF, 10, 'Calves'],
+    ['forearms', WRIST, 8, 'Forearms'],
+    ['abs', CRUNCH, 12, 'Abs'],
+  ] as const)('%s: a fixed number of sets with the muscle as primary, in any case', (id, exerciseId, target, muscle) => {
+    const { weekStart, quest } = find(id);
+    expect(weekStart >= QUEST_SINCE[id]!).toBe(true);
+    expect(quest.text).toBe(`${target} sets for ${muscle}`);
+    expect(done(weekStart, id, times(target - 1, () => set(weekStart, exerciseId)))).toMatchObject({ done: false, value: target - 1, target });
+    expect(done(weekStart, id, times(target, () => set(weekStart, exerciseId)))).toMatchObject({ done: true, value: target });
+    expect(done(weekStart, id, times(target, () => set(weekStart, ROW))).done).toBe(false);
+  });
+
+  it('fixed muscle quests: not offered without an exercise for the muscle', () => {
+    const bare = new Map([...exercises].filter(([id]) => id <= ROW));
+    for (let i = 0; i < 60; i++) {
+      const ids = weekQuests({ ...input(weekOf(i)), exercises: bare }).map((q) => q.id);
+      for (const id of ['calves', 'forearms', 'abs'] as const) expect(ids).not.toContain(id);
+    }
+  });
+
+  it('never asks for the same muscle twice in a week', () => {
+    // Calves trained in the weeks before makes muscle-sets able to pick them too.
+    const past = [1, 2, 3, 4].flatMap((k) => times(5, () => set(addDays(weekOf(0), -7 * k), CALF)));
+    for (let i = 0; i < 100; i++) {
+      const w = weekOf(i);
+      const texts = weekQuests(input(w, [], [], [...history(w), ...past.map((s) => ({ ...s, localDate: addDays(s.localDate, 7 * i) }))]))
+        .map((q) => q.text.split(' for ')[1]?.toLowerCase())
+        .filter(Boolean);
+      expect(new Set(texts).size).toBe(texts.length);
+    }
   });
 
   it('weekday: a training day on that weekday', () => {

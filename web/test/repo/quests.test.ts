@@ -100,14 +100,14 @@ describe('quest xp and the session award', () => {
     const base = getProgress().totalXp;
     expect(getQuestXp()).toBe(0);
 
-    for (let d = 0; d < 4; d++) session(addDays(WEEK, d), work(20));
+    for (let d = 0; d < 4; d++) session(addDays(WEEK, d), work(4));
     for (let d = 0; d < 3; d++) db.run("INSERT INTO bodyweight_entry (local_date, measured_at, weight_kg) VALUES (?, 1, 80)", [addDays(WEEK, d)]);
     const doneBefore = getWeekQuests().quests.filter((q) => q.done);
     const xpBefore = getProgress().totalXp;
     const quest = getQuestXp();
     expect(quest).toBe(doneBefore.reduce((sum, q) => sum + q.xp, 0));
 
-    // The week's Saturday quest, drawn by hash, is what this session completes.
+    // The week draws "20 working sets" by hash; 16 sets so far, and this session completes it.
     const last = session(addDays(WEEK, 5), work(20));
     const doneAfter = getWeekQuests().quests.filter((q) => q.done);
     const award = getSessionAward(last)!;

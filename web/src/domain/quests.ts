@@ -5,7 +5,9 @@ export const QUESTS_LEVEL = 12;
 /** A Monday. Weeks before it never have quests, so importing old history earns no quest XP. */
 export const QUESTS_START = '2026-12-14';
 
-export type QuestId = 'muscle-sets' | 'weekday' | 'heavy' | 'five-days' | 'more-sets' | 'volume' | 'bodyweight';
+export type QuestId =
+  | 'muscle-sets' | 'weekday' | 'heavy' | 'five-days' | 'more-sets' | 'volume' | 'bodyweight'
+  | 'calves' | 'forearms' | 'abs';
 
 export interface Quest {
   id: QuestId;
@@ -32,8 +34,20 @@ export interface QuestInput {
 
 const QUEST_XP: Record<QuestId, number> = {
   'muscle-sets': 150, weekday: 150, heavy: 250, 'five-days': 300, 'more-sets': 200, volume: 250, bodyweight: 150,
+  calves: 150, forearms: 150, abs: 200,
 };
-const POOL: readonly QuestId[] = ['muscle-sets', 'weekday', 'heavy', 'five-days', 'more-sets', 'volume', 'bodyweight'];
+const POOL: readonly QuestId[] = [
+  'muscle-sets', 'weekday', 'heavy', 'five-days', 'more-sets', 'volume', 'bodyweight', 'calves', 'forearms', 'abs',
+];
+/** First week of quests added after launch, so weeks already drawn keep their quests and XP. */
+export const QUEST_SINCE: Partial<Record<QuestId, string>> = {
+  calves: '2026-12-21', forearms: '2026-12-21', abs: '2026-12-21',
+};
+const FIXED_MUSCLE: Partial<Record<QuestId, { muscle: string; sets: number }>> = {
+  calves: { muscle: 'Calves', sets: 10 },
+  forearms: { muscle: 'Forearms', sets: 8 },
+  abs: { muscle: 'Abs', sets: 12 },
+};
 
 const QUESTS_PER_WEEK = 3;
 const LOOKBACK_WEEKS = 4;
@@ -73,6 +87,8 @@ interface Context {
   days: Set<string>;
   exercises: ReadonlyMap<number, QuestExercise>;
   bodyweightCount: number;
+  /** Lower-case muscles of the muscle quests drawn so far, so one week never asks for the same muscle twice. */
+  takenMuscles: Set<string>;
 }
 
 function make(id: QuestId, text: string, target: number, raw: number, round = (n: number) => n): Quest {
@@ -86,12 +102,26 @@ function pick<T>(list: readonly T[], weekStart: string, id: QuestId): T {
 
 const kg = (s: QuestSet) => (s.weightKg ?? 0) * s.reps;
 
+const hasPrimary = (c: Context, exerciseId: number, muscle: string) =>
+  c.exercises.get(exerciseId)?.primaryMuscles.some((m) => m.toLowerCase() === muscle.toLowerCase()) ?? false;
+
+/** Called only while the week still needs quests, and every quest it returns is drawn. */
 function resolve(id: QuestId, c: Context): Quest | null {
+  const fixed = FIXED_MUSCLE[id];
+  if (fixed) {
+    const key = fixed.muscle.toLowerCase();
+    if (c.takenMuscles.has(key) || ![...c.exercises.keys()].some((e) => hasPrimary(c, e, key))) return null;
+    c.takenMuscles.add(key);
+    const sets = c.week.filter((s) => hasPrimary(c, s.exerciseId, key)).length;
+    return make(id, `${fixed.sets} sets for ${fixed.muscle}`, fixed.sets, sets);
+  }
   switch (id) {
     case 'muscle-sets': {
       const muscles = [...new Set(c.previous.flatMap((s) => c.exercises.get(s.exerciseId)?.primaryMuscles ?? []))].sort();
       if (muscles.length === 0) return null;
       const muscle = pick(muscles, c.weekStart, id);
+      if (c.takenMuscles.has(muscle.toLowerCase())) return null;
+      c.takenMuscles.add(muscle.toLowerCase());
       const sets = c.week.filter((s) => c.exercises.get(s.exerciseId)?.primaryMuscles.includes(muscle)).length;
       return make(id, `${MUSCLE_SETS} sets for ${muscle}`, MUSCLE_SETS, sets);
     }
@@ -129,6 +159,8 @@ function resolve(id: QuestId, c: Context): Quest | null {
     }
     case 'bodyweight':
       return make(id, `Log your bodyweight ${BODYWEIGHT_ENTRIES} times`, BODYWEIGHT_ENTRIES, c.bodyweightCount);
+    default:
+      return null;
   }
 }
 
@@ -149,8 +181,11 @@ export function weekQuests(input: QuestInput): Quest[] {
     days: new Set(week.map((s) => s.localDate)),
     exercises: input.exercises,
     bodyweightCount: input.bodyweightDates.filter((d) => d >= weekStart && d < weekEnd).length,
+    takenMuscles: new Set(),
   };
-  const order = POOL.map((id) => ({ id, h: hash(`${weekStart}:${id}`) })).sort((a, b) => a.h - b.h || (a.id < b.id ? -1 : 1));
+  // Filtering keeps the hash order of the rest, so a week keeps its draw after quests are added.
+  const pool = POOL.filter((id) => !QUEST_SINCE[id] || weekStart >= QUEST_SINCE[id]);
+  const order = pool.map((id) => ({ id, h: hash(`${weekStart}:${id}`) })).sort((a, b) => a.h - b.h || (a.id < b.id ? -1 : 1));
   const quests: Quest[] = [];
   for (const { id } of order) {
     if (quests.length === QUESTS_PER_WEEK) break;

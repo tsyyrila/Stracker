@@ -413,6 +413,12 @@ each with five weights in the tiers bronze, silver, gold, titanium and purple:
 | Working sets, at least 20 or 1.1 times the previous 4 weeks' average | Working sets at or above the target | 200 |
 | Tonnage of 1.1 times the previous 4 weeks' average, rounded to 0.5 t, skipped if that is 0 | Working tonnage at or above the target | 250 |
 | Log your bodyweight 3 times | 3 bodyweight entries dated in the week | 150 |
+| 10 sets for Calves, from the week of 2026-12-21 | 10 or more working sets of exercises with calves as primary | 150 |
+| 8 sets for Forearms, from the week of 2026-12-21 | 8 or more working sets of exercises with forearms as primary | 150 |
+| 12 sets for Abs, from the week of 2026-12-21 | 12 or more working sets of exercises with abs as primary | 200 |
+
+The fixed-muscle quests are skipped when no exercise has that muscle as primary, and a week never asks for the same
+muscle twice. A quest added later joins the pool from a set week on, so the weeks before it keep their draw and XP.
 
 Quest XP is recomputed from history, so editing a muscle mapping can change past quests; stored 1RMs do not affect it.
 
